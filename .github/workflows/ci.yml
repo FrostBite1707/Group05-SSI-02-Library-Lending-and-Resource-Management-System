@@ -7,6 +7,51 @@ on:
     branches: [main, develop]
 
 jobs:
+  code-quality:
+    name: Code Quality & Format Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify editorconfig and ruff.toml presence
+        run: |
+          set -euo pipefail
+          for f in ".editorconfig" "ruff.toml"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing required config file: $f"
+              exit 1
+            fi
+          done
+          echo "Verified: .editorconfig and ruff.toml are present."
+
+      - name: Validate YAML files
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          python3 - <<'EOF'
+          import glob, yaml
+          files = ["docker-compose.yml"] + sorted(glob.glob(".github/workflows/*.yml"))
+          for path in files:
+              with open(path, "r", encoding="utf-8") as fh:
+                  yaml.safe_load(fh)
+              print(f"YAML OK: {path}")
+          EOF
+
+      - name: Conditional Ruff lint and format check (Python)
+        shell: bash
+        run: |
+          set -euo pipefail
+          py_files="$(find . -name '*.py' -not -path './.git/*' || true)"
+          if [ -n "$py_files" ]; then
+            python3 -m pip install --quiet ruff
+            ruff check .
+            ruff format --check .
+          else
+            echo "INFO: No Python files found yet. Ruff check will run automatically when *.py scripts are added."
+          fi
+
   infrastructure-check:
     name: Infrastructure & Contract Check
     runs-on: ubuntu-latest
@@ -131,6 +176,9 @@ jobs:
   #     - name: Restore dependencies
   #       run: dotnet restore LibraryManagement.sln
   #
+  #     - name: Check C# code formatting (.editorconfig)
+  #       run: dotnet format LibraryManagement.sln --verify-no-changes --verbosity diagnostic
+  #
   #     - name: Build solution
   #       run: dotnet build LibraryManagement.sln --no-restore --configuration Release
   #
@@ -139,3 +187,35 @@ jobs:
   #
   #     - name: Build Backend Docker image
   #       run: docker build -f docker/backend.Dockerfile -t ssi02-backend:ci-check .
+
+  # ---------------------------------------------------------------------------
+  # Frontend Lint & Build Template (For TV3 once src/Frontend exists)
+  # ---------------------------------------------------------------------------
+  # Uncomment this job once TV3 initializes src/Frontend/ with ESLint & Vite.
+  #
+  # frontend-lint-build:
+  #   name: Frontend Lint & Build Check
+  #   runs-on: ubuntu-latest
+  #   defaults:
+  #     run:
+  #       working-directory: src/Frontend
+  #
+  #   steps:
+  #     - name: Checkout repository
+  #       uses: actions/checkout@v4
+  #
+  #     - name: Setup Node.js 20
+  #       uses: actions/setup-node@v4
+  #       with:
+  #         node-version: "20"
+  #         cache: "npm"
+  #         cache-dependency-path: src/Frontend/package-lock.json
+  #
+  #     - name: Install dependencies
+  #       run: npm ci
+  #
+  #     - name: Run ESLint
+  #       run: npm run lint
+  #
+  #     - name: Build production bundle
+  #       run: npm run build

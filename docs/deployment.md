@@ -109,9 +109,11 @@ dotnet ef database update
 ## 6. Quy trình CI/CD (GitHub Actions)
 
 ### CI hiện tại (`.github/workflows/ci.yml`)
-1. `infrastructure-check`: Kiểm tra cấu trúc repository bắt buộc, đảm bảo không commit file `.env`, kiểm tra cú pháp `docker-compose.yml`, và chạy `xmllint` kiểm tra XML/XSD ngay khi có thư mục `schemas/` và `samples/xml/`.
-2. `sqlserver-smoke-test`: Khởi động container SQL Server trên GitHub runner, chờ healthcheck xanh, thực thi truy vấn `SELECT @@VERSION` và dọn dẹp container.
-3. *(Template chờ TV1)* `backend-build-test`: Sẽ bỏ comment ngay khi TV1 tạo project ASP.NET Core để chạy `dotnet restore`, `dotnet build`, `dotnet test`.
+1. `code-quality`: Kiểm tra sự tồn tại của `.editorconfig` và `ruff.toml`, validate cú pháp các file YAML (`docker-compose.yml`, `.github/workflows/*.yml`), và tự động chạy `ruff check .` + `ruff format --check .` khi repository có file `*.py`.
+2. `infrastructure-check`: Kiểm tra cấu trúc repository bắt buộc, đảm bảo không commit file `.env`, kiểm tra cú pháp `docker-compose.yml`, và chạy `xmllint` kiểm tra XML/XSD ngay khi có thư mục `schemas/` và `samples/xml/`.
+3. `sqlserver-smoke-test`: Khởi động container SQL Server trên GitHub runner, chờ healthcheck xanh, thực thi truy vấn `SELECT @@VERSION` và dọn dẹp container.
+4. *(Template chờ TV1)* `backend-build-test`: Sẽ bỏ comment ngay khi TV1 tạo project ASP.NET Core để chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build`, `dotnet test`.
+5. *(Template chờ TV3)* `frontend-lint-build`: Sẽ bỏ comment ngay khi TV3 khởi tạo `src/Frontend/` để chạy `npm ci`, `npm run lint` (ESLint) và `npm run build`.
 
 ### CD Template (`.github/workflows/cd-backend.yml.template`)
 - Chuẩn bị sẵn mẫu workflow deploy khi nhóm chốt nền tảng hosting và cấu hình GitHub Secrets (`DEPLOY_HOOK_URL`, `CONNECTION_STRING`, v.v.).
