@@ -17,10 +17,10 @@ Cài đặt các công cụ tối thiểu sau trên máy phát triển:
 
 ## 2. Cấu hình Docker Compose & SQL Server
 
-File [docker-compose.yml](file:///home/vxh/.gemini/antigravity/scratch/Group05-SSI-02-Library-Lending-and-Resource-Management-System/docker-compose.yml) đã chuẩn bị cấu hình cho cả 3 services thông qua Docker Compose `profiles`:
+File [docker-compose.yml](../docker-compose.yml) đã chuẩn bị cấu hình cho cả 3 services thông qua Docker Compose `profiles`:
 - **`sqlserver`** *(mặc định luôn chạy)*: `mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04` (`ssi02-sqlserver`), persistent volume `sqlserver_data:/var/opt/mssql`, port `${SQLSERVER_PORT:-1433}:1433`, healthcheck bằng `/opt/mssql-tools18/bin/sqlcmd`. Dùng `docker compose up -d sqlserver` hoặc `docker compose up -d --wait` để phát triển local.
 - **`backend`** *(profile `backend` / `full` — đang `BLOCKED` chờ TV1)*: Build từ `docker/backend.Dockerfile`, chờ `sqlserver` healthy, chạy ở port `${BACKEND_PORT:-8080}:8080`, healthcheck `/health`.
-- **`frontend`** *(profile `frontend` / `full` — đang `BLOCKED` chờ TV3)*: Build từ `docker/frontend.Dockerfile` + [nginx.conf](file:///home/vxh/.gemini/antigravity/scratch/Group05-SSI-02-Library-Lending-and-Resource-Management-System/docker/nginx.conf), chờ `backend` healthy, phục vụ React/Vite SPA ở port `${FRONTEND_PORT:-3000}:80` và reverse proxy `/api/` -> `http://backend:8080`.
+- **`frontend`** *(profile `frontend` / `full` — đang `BLOCKED` chờ TV3)*: Build từ `docker/frontend.Dockerfile` + [nginx.conf](../docker/nginx.conf), chờ `backend` healthy, phục vụ React/Vite SPA ở port `${FRONTEND_PORT:-3000}:80` và reverse proxy `/api/` -> `http://backend:8080`.
 
 ### Cách kích hoạt chạy toàn bộ bằng một lệnh `docker compose up -d --build`
 1. **Hiện tại (chưa có source code BE/FE):** `backend` và `frontend` chưa được kích hoạt mặc định để không làm lỗi `docker compose up` và CI. Dùng `./scripts/up.sh` hoặc `docker compose up -d sqlserver`.
@@ -45,8 +45,15 @@ Các biến chính trong `.env.example`:
 | `MSSQL_SA_PASSWORD` | Mật khẩu tài khoản `sa` | Phải đủ độ phức tạp (>=8 ký tự, hoa, thường, số, ký tự đặc biệt) |
 | `SQLSERVER_PORT` | Port SQL Server trên host | Mặc định `1433` |
 | `SQLSERVER_DB` | Tên Database của dự án | `LibraryManagementDb` |
+| `ASPNETCORE_ENVIRONMENT` | Môi trường ASP.NET Core | `Development` (local) / `Production` (deploy) |
+| `BACKEND_PORT` | Port Backend container map ra host | Mặc định `8080` |
+| `FRONTEND_PORT` | Port Frontend Nginx container map ra host | Mặc định `3000` |
+| `VITE_API_BASE_URL` | API URL cho Vite dev server (`npm run dev`) | Mặc định `http://localhost:8080/api` (hoặc port Kestrel / Deployed BE URL) |
+| `DOCKER_VITE_API_BASE_URL` | API URL build vào Docker Nginx Frontend | Mặc định `/api` (đi qua Nginx reverse proxy) |
 | `JWT_SECRET` | Khóa ký JWT token (>=32 ký tự) | Không dùng key mẫu lên Production |
-| `CORS_ALLOWED_ORIGINS` | Origin của Frontend được phép gọi API | Ví dụ `http://localhost:5173` hoặc URL deployed Frontend |
+| `JWT_ISSUER` | `Jwt:Issuer` hợp lệ cho token | Mặc định `LibraryManagementApi` |
+| `JWT_AUDIENCE` | `Jwt:Audience` hợp lệ cho token | Mặc định `LibraryManagementClient` |
+| `CORS_ALLOWED_ORIGINS` | Các origin Frontend được phép gọi API | Mặc định `http://localhost:5173,http://localhost:3000` + URL deployed FE |
 
 ---
 

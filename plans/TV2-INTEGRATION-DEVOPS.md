@@ -2,7 +2,7 @@
 
 - **Owner:** TV2 (Integration, Data & DevOps)
 - **Objective:** Thiết lập hạ tầng repository, Docker/SQL Server, CI/CD, xây dựng giải pháp XML/XSD (import/export an toàn transaction), xây dựng các API tổng hợp dữ liệu (Aggregation & Reporting APIs + Export), hỗ trợ tích hợp FE–BE và triển khai Backend + Database lên môi trường thật.
-- **Dependencies:** TV1 tạo `Models/`, `LibraryDbContext`, Backend solution và `src/Backend/**/*.csproj` (cho Phase 2 full-stack Compose, Phase 3 `backend-ci`, Phase 5–6); TV3 tạo `src/Frontend/` (cho Phase 2 Frontend Dockerfile/Nginx integration, Phase 7–8 CORS & deploy).
+- **Dependencies:** TV1 tạo `Models/`, `LibraryDbContext`, Backend solution và `src/Backend/**/*.csproj` (cho bước kích hoạt full-stack Compose/CI ở Phase 2–3 và cho XML/Report Services ở Phase 5–6); TV3 tạo `src/Frontend/` (cho bước kích hoạt Frontend Compose/CI và CORS). *(Lưu ý: Hạ tầng SQL Server Docker và Infra CI đã sẵn sàng, không chặn TV1/TV3 bắt đầu Phase 1.)*
 - **Current status:** `IN PROGRESS`
 - **Danh sách Phase:**
   - Phase 1: Repository & Development Environment
@@ -102,7 +102,7 @@
 
 ## Phase 4 – XML Data Contract & XSD
 
-1. **Mục tiêu:** Thiết kế chuẩn `library-catalog.xsd` kiểm tra ISBN, title, authors, category, year, copy code và status; tạo 1 XML hợp lệ và 2 XML không hợp lệ theo yêu cầu SSI-02.
+1. **Mục tiêu:** Thiết kế chuẩn `library-catalog.xsd` kiểm tra ISBN, title, authors, category, year, copy code và status; tạo 1 XML hợp lệ và 2 XML không hợp lệ theo yêu cầu SSI-02 *(lưu ý theo Mục II đề bài: XSLT không bắt buộc, giữ đúng phạm vi đơn giản)*.
 2. **Điều kiện tiên quyết:** Thống nhất định dạng danh mục từ `docs/integration.md` (có thể làm song song ngay sau Phase 3).
 3. **Checklist nhiệm vụ:**
    - [ ] TV2-P4-T1: Viết file `schemas/library-catalog.xsd` (và copy vào `src/Backend/LibraryManagement.Api/Schemas/` khi có Backend).
@@ -156,6 +156,7 @@
    - [ ] TV2-P6-T2: Cài đặt `GET /api/reports/popular-titles` và `GET /api/reports/inactive-items`.
    - [ ] TV2-P6-T3: Cài đặt `GET /api/reports/drill-down` hỗ trợ click xem danh sách chi tiết theo category/tháng/overdue.
    - [ ] TV2-P6-T4: Cài đặt `GET /api/reports/export` hỗ trợ định dạng `csv`, `json`, `xml`.
+   - [ ] TV2-P6-T5: Cập nhật bảng bộ dữ liệu mẫu & kết quả kỳ vọng trong `docs/integration.md` khớp đúng Seed Data thật của TV1 (nêu rõ công thức, grouping dimensions, date boundaries và cách xử lý cancelled/inactive records).
 4. **Files cần tạo hoặc chỉnh sửa:**
    - `src/Backend/LibraryManagement.Api/Services/ReportService.cs`
    - `src/Backend/LibraryManagement.Api/Controllers/ReportsController.cs`
@@ -195,18 +196,19 @@
 1. **Mục tiêu:** Triển khai ASP.NET Core Web API và SQL Server lên môi trường public (không chỉ localhost), chạy migration và seed data, cập nhật Dockerfile/CD nếu cần.
 2. **Điều kiện tiên quyết:** Cả nhóm chốt nền tảng hosting; TV1 Phase 7 và TV2 Phase 7 `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV2-P8-T1: Hoàn thiện `Dockerfile` thực tế từ `docker/backend.Dockerfile.template`.
-   - [ ] TV2-P8-T2: Thiết lập SQL Server và Backend service trên hosting đã chọn kèm biến môi trường Production.
-   - [ ] TV2-P8-T3: Chạy EF Core Migrations & Seed Data lên Database production.
-   - [ ] TV2-P8-T4: Kích hoạt hoặc cập nhật workflow CD nếu dùng GitHub Actions.
-4. **Files cần tạo hoặc chỉnh sửa:** `src/Backend/LibraryManagement.Api/Dockerfile`, `.github/workflows/cd-backend.yml`, `docs/deployment.md` (ghi URL thật).
+   - [ ] TV2-P8-T1: Hoàn thiện `docker/backend.Dockerfile` từ `docker/backend.Dockerfile.template` (kèm copy `schemas/library-catalog.xsd`).
+   - [ ] TV2-P8-T2: Thiết lập SQL Server và Backend service trên hosting đã chọn kèm biến môi trường Production (`CORS_ALLOWED_ORIGINS` tạm cho phép local dev hoặc wildcard an toàn trước khi có URL Frontend).
+   - [ ] TV2-P8-T3: Chạy EF Core Migrations & Seed Data lên Database production và gửi **Deployed Backend URL** cho TV3 (Phase 7) để deploy Frontend; sau khi nhận **Deployed Frontend URL** từ TV3, cập nhật `CORS_ALLOWED_ORIGINS` khớp chính xác URL đó.
+   - [ ] TV2-P8-T4: Kích hoạt hoặc cập nhật workflow CD (`cd-backend.yml`) nếu dùng GitHub Actions.
+   - [ ] TV2-P8-T5: Ghi nhận đầy đủ nhật ký sử dụng AI của TV2 vào `AI-Usage/` cho các hạng mục bắt buộc của SSI-02 (`reports`, `deployment`).
+4. **Files cần tạo hoặc chỉnh sửa:** `docker/backend.Dockerfile`, `.github/workflows/cd-backend.yml`, `docs/deployment.md` (ghi URL thật).
 5. **Các bước thực hiện:** Build image, cấu hình env secrets trên host, deploy API, chạy migration và kiểm tra `/health`, `/swagger`.
 6. **Output:** Deployed Backend API URL và Database hoạt động public qua HTTPS.
 7. **Acceptance criteria:**
    - [ ] `/health` và `/swagger` truy cập được từ Internet.
    - [ ] 4 demo accounts đăng nhập được trên môi trường deployed.
-8. **Cách kiểm thử:** Gọi API deployed từ Postman/curl và từ Deployed Frontend của TV3.
-9. **Dependencies hoặc blockers:** Cần tài khoản hosting và URL Frontend từ TV3 để set CORS.
+8. **Cách kiểm thử:** Gọi API deployed từ Postman/curl và xác nhận không lỗi CORS khi Deployed Frontend của TV3 gọi vào.
+9. **Dependencies hoặc blockers:** Không bị chặn bởi TV3 để deploy Backend; chỉ cần URL Frontend từ TV3 ở bước cập nhật lại `CORS_ALLOWED_ORIGINS` sau khi TV3 Phase 7 deploy xong.
 10. **Trạng thái hoàn thành:** `TODO`
 
 ---

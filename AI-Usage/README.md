@@ -27,7 +27,7 @@
 |---|---|
 | [01-ai-tool-register.md](01-ai-tool-register.md) | Sổ đăng ký tổng hợp các lần sử dụng AI (đúng 5 cột chuẩn Section VII) |
 | [02-progress-timeline.md](02-progress-timeline.md) | Nhật ký tiến trình chi tiết theo 8 trường chuẩn Section VIII |
-| [03-prompt-log.md](03-prompt-log.md) | Lưu tóm tắt ngữ cảnh prompt & yêu cầu đầu vào (không chứa secrets) |
+| [03-prompt-log.md](03-prompt-log.md) | Lưu **complete prompt log** (nguyên văn prompt & ràng buộc, đã che/loại bỏ secrets) |
 | [04-output-evaluation.md](04-output-evaluation.md) | Đánh giá chất lượng output của AI (điểm đúng, điểm sai/dư thừa, chỉnh sửa của người) |
 | [05-human-verification.md](05-human-verification.md) | Bằng chứng kiểm chứng thực tế do thành viên thực hiện (build, test, Docker, SQL, UI) |
 | [06-contribution-map.md](06-contribution-map.md) | Bản đồ phân công deliverables TV1–TV4 (phần AI hỗ trợ vs phần thành viên xác minh) |

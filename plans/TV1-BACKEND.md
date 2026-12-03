@@ -50,8 +50,8 @@
 1. **Mục tiêu:** Chốt ERD chính thức, cài đặt đầy đủ 13 core entities SSI-02 + `User` + `LoanStatusHistory`, cấu hình `LibraryDbContext` và tạo EF Core Migration đầu tiên lên SQL Server Docker.
 2. **Điều kiện tiên quyết:** TV1 Phase 1 `DONE`; SQL Server container của TV2 đang chạy healthy.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV1-P2-T1: Tạo 13 core entities (`Book`, `Author`, `Publisher`, `Category`, `Copy`, `Reader`, `Membership`, `Loan`, `Return`, `Renewal`, `Reservation`, `Penalty`, `Payment`) và `User`, `LoanStatusHistory`, `BookAuthor`.
-   - [ ] TV1-P2-T2: Cấu hình `LibraryDbContext` với Fluent API (unique index cho `Book.ISBN`, `Copy.CopyCode`, `User.Email`, quan hệ FK rõ ràng, tránh multiple cascade paths của SQL Server).
+   - [ ] TV1-P2-T1: Tạo 13 core entities (`Book`, `Author`, `Publisher`, `Category`, `Copy`, `Reader`, `Membership` dùng `Tier`, `Loan`, `Return` map bảng `Returns` với `ProcessedByUserId`, `Renewal`, `Reservation`, `Penalty` với `WaiveReason` & `CreatedAt`, `Payment` dùng `Method` & `ReceivedByUserId`) và `User`, `LoanStatusHistory`, `BookAuthor`.
+   - [ ] TV1-P2-T2: Cấu hình `LibraryDbContext` với Fluent API (unique index cho `Book.ISBN`, `Copy.CopyCode`, `User.Username`, `User.Email`, `Reader.ReaderCode`; `decimal(18,2)` cho `Penalty.Amount` và `Payment.PaidAmount`; dùng `DeleteBehavior.Restrict` tránh multiple cascade paths của SQL Server).
    - [ ] TV1-P2-T3: Chạy `dotnet ef migrations add InitialCreate` và `dotnet ef database update` lên SQL Server container.
    - [ ] TV1-P2-T4: Cập nhật ERD chính thức vào `docs/architecture.md` nếu có điều chỉnh.
 4. **Files cần tạo hoặc chỉnh sửa:**
@@ -75,8 +75,9 @@
 2. **Điều kiện tiên quyết:** TV1 Phase 2 `DONE`.
 3. **Checklist nhiệm vụ:**
    - [ ] TV1-P3-T1: Tạo `AuthService` (hash password bằng `BCrypt` hoặc `PasswordHasher<User>`, sinh JWT token).
-   - [ ] TV1-P3-T2: Tạo `AuthController` (`POST /api/auth/login`, `POST /api/auth/register`, `GET /api/auth/me`).
-   - [ ] TV1-P3-T3: Gắn `[Authorize(Roles = ...)]` chuẩn cho các nhóm endpoint theo `docs/api-contract.md`.
+   - [ ] TV1-P3-T2: Tạo `AuthController` (`POST /api/auth/login`, `POST /api/auth/register` **luôn gán cứng `Role = Reader`**, tự tạo kèm `Reader` + `Membership` `Standard` và bỏ qua mọi field `role` nếu client gửi lên, `GET /api/auth/me`).
+   - [ ] TV1-P3-T3: Gắn `[Authorize(Roles = ...)]` chuẩn cho các nhóm endpoint theo `docs/api-contract.md` và cài đặt kiểm tra **ownership** (khi role là `Reader`, chỉ truy cập/gia hạn/hủy dữ liệu của chính mình, khác ID trả `403`).
+   - [ ] TV1-P3-T4: Tạo endpoint quản trị tài khoản/vai trò chỉ dành cho `Administrator` (`GET /api/users`, `POST /api/users`, `PUT /api/users/{id}/role`, `PUT /api/users/{id}/status`) để thể hiện rõ khác biệt phân quyền giữa `Administrator` và `Librarian`.
 4. **Files cần tạo hoặc chỉnh sửa:**
    - `src/Backend/LibraryManagement.Api/Services/AuthService.cs`
    - `src/Backend/LibraryManagement.Api/Controllers/AuthController.cs`
@@ -86,7 +87,7 @@
 7. **Acceptance criteria:**
    - [ ] Request không có token tới endpoint bảo vệ trả `401`.
    - [ ] Request sai role trả `403`.
-8. **Cách kiểm thử:** Test qua Swagger Authorize hoặc curl/HTTP client với token từng role.
+8. **Cách kiểm thử:** Test qua Swagger Authorize hoặc curl/HTTP client với token từng role (`401` khi thiếu token, `403` khi sai role hoặc `Reader` truy cập phiếu/hồ sơ của độc giả khác, và `POST /api/auth/register` không thể tự cấp quyền `Administrator`).
 9. **Dependencies hoặc blockers:** Không có.
 10. **Trạng thái hoàn thành:** `TODO`
 
@@ -121,9 +122,9 @@
 2. **Điều kiện tiên quyết:** TV1 Phase 4 `DONE` và nhóm chốt các tham số số học (giới hạn mượn, số ngày mượn, số lần gia hạn).
 3. **Checklist nhiệm vụ:**
    - [ ] TV1-P5-T1: Tạo `LoansController` & `LoanService` (`POST /api/loans`: kiểm tra membership active, giới hạn mượn, bản sao `Available` hoặc thuộc reservation đầu hàng đợi của đúng reader; ghi `LoanStatusHistory`).
-   - [ ] TV1-P5-T2: Triển khai `POST /api/loans/{id}/return` (cập nhật `Return`, chuyển trạng thái `Loan -> Returned`, nếu có `Reservation` đang chờ thì chuyển `Copy -> Reserved` và giữ cho người đầu hàng đợi; nếu không thì `Copy -> Available`).
-   - [ ] TV1-P5-T3: Triển khai `POST /api/loans/{id}/renew` (chặn nếu quá hạn, chặn nếu có `Reservation` khác đang chờ, chặn nếu vượt số lần gia hạn tối đa; ghi `Renewal` và `LoanStatusHistory`).
-   - [ ] TV1-P5-T4: Triển khai `ReservationsController` (tạo đặt trước FIFO, hủy đặt trước).
+   - [ ] TV1-P5-T2: Triển khai `POST /api/loans/{id}/return` (cập nhật `Return`, chuyển trạng thái `Loan -> Returned`, kiểm tra reservation hết hạn `HoldExpiresAt`, nếu có `Reservation` `Pending` thì chuyển `Copy -> Reserved` & `ReadyForPickup` cho người đầu hàng đợi; nếu không thì `Copy -> Available`; gọi hook `PenaltyService` từ Phase 6 nếu trả trễ).
+   - [ ] TV1-P5-T3: Triển khai `POST /api/loans/{id}/renew` (chặn nếu quá hạn, chặn nếu có `Reservation` `Pending`/`ReadyForPickup` của độc giả khác, chặn nếu vượt số lần gia hạn tối đa; chuyển `Loan.Status -> Renewed` hoặc theo bảng chuyển trạng thái trong `docs/architecture.md`; ghi `Renewal` và `LoanStatusHistory`).
+   - [ ] TV1-P5-T4: Triển khai `ReservationsController` (tạo đặt trước FIFO, hủy đặt trước; kiểm tra ownership của `Reader`).
 4. **Files cần tạo hoặc chỉnh sửa:**
    - `Controllers/LoansController.cs`, `Controllers/ReservationsController.cs`
    - `Services/LoanService.cs`, `Services/ReservationService.cs`
@@ -145,7 +146,7 @@
 1. **Mục tiêu:** Xử lý quá hạn, tự động tính tiền phạt khi trả trễ (hoặc đồng bộ trạng thái quá hạn), thu tiền phạt (`Payment`) và miễn phạt (`Waive`).
 2. **Điều kiện tiên quyết:** TV1 Phase 5 `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV1-P6-T1: Tạo `PenaltyService` tính tiền phạt theo số ngày quá hạn (`(ReturnDate.Date - DueDate.Date).Days * DailyFineRate`).
+   - [ ] TV1-P6-T1: Tạo `PenaltyService` sở hữu logic tính & tạo phạt quá hạn (`CalculateAndCreateOverduePenaltyAsync`: `(ReturnDate.Date - DueDate.Date).Days * DailyFineRate`) để `LoansController.Return` gọi dùng chung, đồng bộ trạng thái `Overdue` động khi truy vấn (`DueDate < DateTime.UtcNow && Return == null`).
    - [ ] TV1-P6-T2: Tạo `PenaltiesController` (`GET /api/penalties`, `POST /api/penalties/{id}/pay`, `POST /api/penalties/{id}/waive`).
    - [ ] TV1-P6-T3: Đảm bảo chỉ `LibraryManager` hoặc `Administrator` được `Waive`, bắt buộc có lý do.
 4. **Files cần tạo hoặc chỉnh sửa:**
@@ -169,9 +170,10 @@
 2. **Điều kiện tiên quyết:** TV1 Phase 6 `DONE`; phối hợp TV2 về dữ liệu mẫu phục vụ 7 chỉ số báo cáo.
 3. **Checklist nhiệm vụ:**
    - [ ] TV1-P7-T1: Rà soát Data Annotations & server-side validation cho tất cả DTOs.
-   - [ ] TV1-P7-T2: Tạo `DbInitializer` / `SeedData.cs` với 4 demo accounts, >= 10 đầu sách, >= 20 bản sao (đủ các trạng thái), nhiều tháng dữ liệu mượn/trả, sách inactive, phiếu quá hạn và tiền phạt.
+   - [ ] TV1-P7-T2: Tạo `DbInitializer` / `SeedData.cs` với 4 demo accounts (`admin`, `librarian`, `manager`, `reader1` — công khai mật khẩu demo rõ ràng), >= 10 đầu sách, >= 20 bản sao (đủ `Available`, `Loaned`, `Reserved`, `Damaged`, `Lost`, `Inactive`), dữ liệu mượn/trả rải nhiều tháng khớp bảng mẫu trong `docs/integration.md`, sách inactive, phiếu quá hạn và tiền phạt.
    - [ ] TV1-P7-T3: Viết unit/integration tests cho các business rules cốt lõi trong `tests/LibraryManagement.Tests/`.
    - [ ] TV1-P7-T4: Chạy `dotnet test` và xác nhận xanh toàn bộ trước khi báo TV2 kích hoạt CI Backend.
+   - [ ] TV1-P7-T5: Ghi nhận đầy đủ nhật ký sử dụng AI của TV1 vào `AI-Usage/` cho các hạng mục bắt buộc của SSI-02 (`catalogue`, `search`, `overdue logic`) và lập danh sách thông tin đăng nhập 4 demo accounts cho nhóm/giảng viên.
 4. **Files cần tạo hoặc chỉnh sửa:**
    - `src/Backend/LibraryManagement.Api/Data/SeedData.cs`
    - `tests/LibraryManagement.Tests/*.cs`

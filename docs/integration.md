@@ -44,31 +44,33 @@ Ví dụ cấu trúc XML mục tiêu (sẽ chuẩn hóa chính thức thành `li
 
 ### 2. Quy tắc kiểm tra XSD (`library-catalog.xsd`)
 
+> **Lưu ý kỹ thuật W3C XSD 1.0:** `<xs:pattern>` tự động neo cả đầu và cuối chuỗi; **tuyệt đối không đặt `^` hoặc `$`** trong pattern của XSD (vì XSD 1.0 coi `^` và `$` là ký tự thường).
+
 | Phần tử / Thuộc tính | Ràng buộc XSD |
 |---|---|
-| `ISBN` | Pattern chuẩn ISBN-10 hoặc ISBN-13 (ví dụ `^(97[89][- ]?)?[0-9]{9,13}[0-9Xx]?$` hoặc chuỗi non-empty giới hạn 10–20 ký tự) |
-| `Title` | `xs:string`, `minLength = 1`, `maxLength = 255` |
+| `ISBN` | Pattern XSD 1.0: `(97[89][- ]?)?[0-9]{1,5}[- ]?[0-9]{1,7}[- ]?[0-9]{1,7}[- ]?[0-9Xx]` |
+| `Title` | `xs:string`, `minLength = 1`, `maxLength = 255`, không toàn khoảng trắng (`.*\S.*`) |
 | `Authors/Author` | Ít nhất 1 phần tử (`minOccurs="1"`), `minLength = 1` |
 | `Category` | `xs:string`, `minLength = 1`, `maxLength = 100` |
-| `Publisher` | `xs:string`, `minLength = 1`, `maxLength = 150` |
+| `Publisher` | `xs:string` (bắt buộc trong `<Publication>`), `minLength = 1`, `maxLength = 150` |
 | `Year` | `xs:integer`, khoảng hợp lệ từ `1450` đến `2100` |
-| `Copy/@code` | `xs:string`, bắt buộc, pattern `^[A-Za-z0-9\-_]{3,50}$` |
+| `Copy/@code` | `xs:string`, bắt buộc, pattern XSD 1.0: `[A-Za-z0-9\-_]{3,50}` |
 | `Copy/@status` | Enumeration: `Available`, `Loaned`, `Reserved`, `Damaged`, `Lost`, `Inactive` |
 
 ### 3. Quy trình XML Import & Transaction Handling (Zero Partial Update)
 
 1. **Bước 1 — Validate XSD trước khi đụng Database:**
+   - Endpoint `POST /api/xml/catalog/import` nhận `multipart/form-data` với field `file` (tùy chọn nhận thêm raw XML body).
    - Đọc stream XML qua `XmlReader` kết hợp `XmlSchemaSet` (`ValidationType.Schema`).
    - Thu thập toàn bộ `ValidationEventArgs` (bao gồm `LineNumber`, `LinePosition`, `Severity`, `Message`).
-   - Nếu có **bất kỳ lỗi nào**, trả ngay `400 Bad Request` kèm danh sách lỗi chi tiết. Không mở transaction, không ghi bất kỳ dòng nào vào SQL Server.
+   - Nếu có **bất kỳ lỗi nào**, trả ngay `400 Bad Request` theo error envelope chuẩn kèm mảng `errors`. Không mở transaction, không ghi bất kỳ dòng nào vào SQL Server.
 2. **Bước 2 — Kiểm tra logic nghiệp vụ & trùng lặp trong Transaction:**
    - Mở transaction: `await using var tx = await _db.Database.BeginTransactionAsync();`
-   - Kiểm tra trùng `CopyCode` trong file XML và trong Database hiện tại.
+   - Kiểm tra trùng `CopyCode` trong cùng file XML và trong Database hiện tại; nếu trùng gọi `await tx.RollbackAsync()` và trả `409 Conflict` (**zero partial updates**).
    - Với `Category`, `Publisher`, `Author`: tìm theo tên (case-insensitive), tạo mới nếu chưa tồn tại.
-   - Với `Book`: tìm theo `ISBN` (hoặc tạo mới), gắn các `Copy`.
-   - Nếu xảy ra lỗi (ví dụ trùng `CopyCode` ở bản ghi thứ 3), gọi `await tx.RollbackAsync()` và trả `409 Conflict` / `400 Bad Request` với thông báo cụ thể. **Không cập nhật Database một phần.**
+   - Với `Book`: tìm theo `ISBN` — nếu chưa có thì tạo `Book` mới, nếu đã có thì giữ thông tin `Book` hiện tại và gắn thêm các `Copy` mới vào sách đó.
 3. **Bước 3 — Commit:**
-   - Nếu toàn bộ hợp lệ, gọi `await _db.SaveChangesAsync()` và `await tx.CommitAsync()`.
+   - Nếu toàn bộ hợp lệ, gọi `await _db.SaveChangesAsync()` và `await tx.CommitAsync()`, trả `200 OK` với `{ publicationsProcessed, booksCreated, copiesCreated, message }`.
 
 ### 4. Mapping XML vào Entity của TV1
 
@@ -93,58 +95,58 @@ Ví dụ cấu trúc XML mục tiêu (sẽ chuẩn hóa chính thức thành `li
 
 ## Phần B. Data Aggregation, Dashboard & Reports
 
-### 1. Công thức thống kê cho 7 chỉ số SSI-02
+### 1. Công thức thống kê thống nhất cho 7 chỉ số SSI-02
 
-Quy ước chung:
-- Tham số lọc ngày: `fromDate` (mặc định đầu năm/30 ngày gần nhất, tính từ `00:00:00Z`) và `toDate` (tính đến `23:59:59.999Z` cùng ngày — **inclusive boundary**).
-- Tham số chiều nghiệp vụ (business dimension): `categoryId` (tùy chọn), `loanStatus` (tùy chọn).
-- `AsOfDate` cho trạng thái hiện tại là thời điểm UTC hiện tại (`DateTime.UtcNow`).
+> **Trạng thái quy ước:** Các quy ước dưới đây là **đề xuất đơn giản, nhất quán** cho toàn nhóm; nếu nhóm điều chỉnh lựa chọn nào trước TV2 Phase 6 cần cập nhật đồng bộ tại đây và `docs/api-contract.md`.
 
-| # | Chỉ số SSI-02 | Công thức & Logic tính toán |
+**Quy ước lọc & biên thời gian (Date Boundaries & Dimensions):**
+- `fromDate` mặc định `DateTime.UtcNow.AddMonths(-6).Date` (`00:00:00.000Z`), `toDate` mặc định `DateTime.UtcNow.Date` (`23:59:59.999Z`) — **inclusive boundary**.
+- `categoryId` (tùy chọn): áp dụng cho cả **Snapshot KPIs** và **Period Metrics**.
+- **Phân tách phạm vi Date filter:**
+  - **Snapshot KPIs (`ActiveLoans`, `OverdueLoans`, `Availability`):** Tính tại thời điểm hiện tại (`AsOfDate = DateTime.UtcNow`), lọc theo `categoryId` (nếu chọn), **không cắt theo `fromDate`/`toDate`** để phản ánh đúng tồn kho & số sách đang giữ hiện hành.
+  - **Period Metrics (`MonthlyLendingVolume`, `PopularTitles`, `InactiveItems`, `AverageLoanDurationDays`, `GroupedByCategory.LoanCount`):** Lọc theo khoảng `[fromDate, toDate]` và `categoryId`.
+- Lưu ý quan hệ dữ liệu: Phiếu mượn đã trả được xác định bằng **sự tồn tại của bản ghi `Return` (`Loan.Return != null`)**, không có cột `ReturnDate` trực tiếp trên bảng `Loan`.
+
+| # | Chỉ số SSI-02 | Công thức thống nhất |
 |---|---|---|
-| 1 | **Active loans** | Số bản ghi `Loan` có `Status IN ('Active', 'Renewed')` (hoặc chưa có `ReturnDate`), lọc theo `Category` nếu chọn filter. |
-| 2 | **Overdue loans** | Số bản ghi `Loan` chưa trả (`ReturnDate IS NULL`) và `DueDate < DateTime.UtcNow` (hoặc `Status == 'Overdue'`). |
-| 3 | **Availability** | `AvailableCopies = COUNT(Copy WHERE Status == 'Available')`.<br>`ActiveInventoryCopies = COUNT(Copy WHERE Status NOT IN ('Lost', 'Inactive'))`.<br>`AvailabilityRate (%) = ActiveInventoryCopies == 0 ? 0 : ROUND((AvailableCopies * 100.0) / ActiveInventoryCopies, 2)`. |
-| 4 | **Monthly lending volume** | Nhóm các bản ghi `Loan` có `LoanDate BETWEEN fromDate AND toDate` theo `(Year(LoanDate), Month(LoanDate))`, đếm `COUNT(Loan.Id)`. |
-| 5 | **Popular titles** | Nhóm `Loan` (trong `fromDate..toDate`) theo `BookId`, đếm số lượt mượn `BorrowCount`, sắp xếp giảm dần theo `BorrowCount`, lấy Top N (mặc định Top 5 hoặc Top 10). |
-| 6 | **Inactive items** | Các `Book` hoặc `Copy` không có lượt `Loan` nào trong khoảng `[fromDate, toDate]`, hoặc `Copy.Status IN ('Inactive', 'Damaged', 'Lost')` (hiển thị kèm lý do/trạng thái phân biệt rõ). |
-| 7 | **Average loan duration** | Tính trên các `Loan` đã có `ReturnDate` trong khoảng `[fromDate, toDate]`: `AVG(DATEDIFF(DAY, LoanDate, ReturnDate))` (hoặc tính theo giờ chia 24.0 làm tròn 2 chữ số thập phân; giá trị tối thiểu 0 ngày). |
+| 1 | **Active loans** | Tổng số `Loan` đang mở chưa trả: `COUNT(Loan WHERE Loan.Return == null)` (bao gồm cả `Active`, `Renewed` và tập con `Overdue` đang chưa trả; UI hiển thị rõ số `Overdue` ngay bên cạnh). |
+| 2 | **Overdue loans** | Tập con của các phiếu chưa trả đã quá hạn: `COUNT(Loan WHERE Loan.Return == null AND Loan.DueDate < DateTime.UtcNow)`. |
+| 3 | **Availability** | `AvailableCopies = COUNT(Copy WHERE Copy.Status == 'Available')`.<br>`ActiveInventoryCopies = COUNT(Copy WHERE Copy.Status NOT IN ('Lost', 'Inactive'))` *(giữ `Damaged` trong mẫu số tài sản hiện hữu nhưng không `Available` — chờ nhóm xác nhận nếu muốn loại thêm `Damaged`)*.<br>`AvailabilityRatePercent = ActiveInventoryCopies == 0 ? 0 : ROUND((AvailableCopies * 100.0) / ActiveInventoryCopies, 2)`. |
+| 4 | **Monthly lending volume** | Nhóm các `Loan` có `Loan.LoanDate BETWEEN fromDate AND toDate` theo `(Year(LoanDate), Month(LoanDate))` định dạng `yyyy-MM`, đếm `COUNT(Loan.Id)`. |
+| 5 | **Popular titles** | Nhóm `Loan` có `Loan.LoanDate BETWEEN fromDate AND toDate` theo `BookId`, đếm `BorrowCount = COUNT(Loan.Id)`, sắp xếp giảm dần theo `BorrowCount` (rồi tăng dần theo `Title`), mặc định lấy **Top 5** (`top=5`). |
+| 6 | **Inactive items** | Thống kê ở **mức `Book`**: trả về các `Book` có `LoansInPeriod == 0` (trong `[fromDate, toDate]`) **hoặc** có `InactiveOrLostCopies > 0` (số `Copy` thuộc `Book` có `Status IN ('Inactive', 'Lost', 'Damaged')`). |
+| 7 | **Average loan duration** | Tính trên các `Loan` đã trả có `Loan.Return.ReturnDate BETWEEN fromDate AND toDate`: `ROUND(AVG(MAX(0, (Loan.Return.ReturnDate - Loan.LoanDate).TotalHours / 24.0)), 2)` (SQL: `ROUND(AVG(CASE WHEN ReturnDate > LoanDate THEN DATEDIFF(MINUTE, LoanDate, ReturnDate) / 1440.0 ELSE 0 END), 2)`). |
 
 ### 2. Xử lý Cancelled / Inactive Records
 
-- **Cancelled `Reservation`:** Không tính vào hàng đợi đang chờ, không chặn gia hạn sách.
-- **Inactive / Lost `Copy`:** Loại khỏi mẫu số `ActiveInventoryCopies` khi tính tỷ lệ `Availability` để phản ánh đúng số sách có thể phục vụ, đồng thời vẫn thống kê riêng trong danh sách **Inactive items** để `LibraryManager` theo dõi.
-- **Waived `Penalty`:** Không cộng vào tổng tiền đã thu (`Payment`), giữ riêng trạng thái `Waived` để audit.
+- **Cancelled / Expired `Reservation`:** Không tính vào hàng đợi đang chờ, không chặn gia hạn sách.
+- **Inactive / Lost `Copy`:** Loại khỏi mẫu số `ActiveInventoryCopies` khi tính `AvailabilityRatePercent`, đồng thời hiển thị trong bảng `InactiveItems` ở mức `Book` để `LibraryManager` theo dõi.
+- **Damaged `Copy`:** Không tính là `Available`, vẫn giữ trong `ActiveInventoryCopies` và được đánh dấu ở cột `InactiveOrLostCopies` của `InactiveItems` (chờ nhóm xác nhận lại nếu muốn tách riêng).
+- **Waived `Penalty`:** Không cộng vào tổng tiền đã thu (`Payment`), giữ riêng trạng thái `Waived` kèm `WaiveReason`.
 
 ### 3. Yêu cầu Dashboard & Reports
 
-- **Ít nhất 3 KPIs:**
-  1. `Active Loans` (Số phiếu đang mượn)
-  2. `Overdue Loans` (Số phiếu quá hạn)
-  3. `Availability Rate (%)` (Tỷ lệ bản sao sẵn sàng)
-  4. *(Bổ sung)* `Average Loan Duration (days)`
-- **1 Grouped Summary Table:** Thống kê theo `Category` (`CategoryName`, `TotalCopies`, `AvailableCopies`, `LoanCount`, `OverdueCount`).
+- **Ít nhất 3 KPIs:** `ActiveLoans`, `OverdueLoans`, `AvailabilityRatePercent` (+ `AverageLoanDurationDays`).
+- **1 Grouped Summary Table:** Thống kê theo `Category` (`categoryId`, `categoryName`, `totalCopies` = `ActiveInventoryCopies` của thể loại, `availableCopies`, `loanCount` trong `[fromDate, toDate]`, `overdueCount` đang quá hạn).
 - **2 loại biểu đồ:**
-  1. **Bar / Line Chart:** `Monthly Lending Volume` (Lưu lượng mượn theo tháng).
-  2. **Horizontal Bar / Doughnut Chart:** `Popular Titles` hoặc `Copy Status / Category Availability`.
-- **Filters:**
-  - Date filter: `fromDate`, `toDate`.
-  - Business-dimension filter: `categoryId` (Thể loại) / `status`.
-- **Drill-down:** Click vào một dòng trong bảng thống kê theo `Category`, hoặc thẻ KPI `Overdue Loans`, hoặc cột tháng -> gọi `GET /api/reports/drill-down` hiển thị danh sách bản ghi `Loan` / `Copy` chi tiết tương ứng.
-- **Export:** Tải xuống báo cáo tổng hợp ở định dạng `CSV`, `JSON` hoặc `XML` qua `GET /api/reports/export?format=csv`.
+  1. **Bar / Line Chart:** `MonthlyLendingVolume`.
+  2. **Pie / Horizontal Bar Chart:** `PopularTitles` (Top 5).
+- **Filters:** Date filter (`fromDate`, `toDate`) + Business-dimension filter (`categoryId`).
+- **Drill-down:** `GET /api/reports/drill-down?dimension=active|overdue|category|month|all&value=...&fromDate=...&toDate=...&categoryId=...` trả danh sách `LoanDto` chi tiết khi click vào KPI, cột biểu đồ tháng hoặc dòng `Category`.
+- **Export:** `GET /api/reports/export?format=csv|json|xml&fromDate=...&toDate=...&categoryId=...`.
 
 ---
 
-## 4. Bộ dữ liệu mẫu kiểm thử công thức thống kê (Cho TV4 đối chiếu)
+## 4. Bộ dữ liệu mẫu kiểm thử công thức thống kê (Khớp 100% công thức trên)
 
-Giả sử trong Seed Data (khi filter từ `2026-10-01` đến `2026-12-31`, `Category = All`):
+Giả sử trong Seed Data (filter `fromDate=2026-10-01`, `toDate=2026-12-31`, `categoryId=All`):
 
 | Kịch bản dữ liệu mẫu | Giá trị mong đợi |
 |---|---|
-| 10 `Copy` đang lưu thông (`Available`: 6, `Loaned`: 3, `Reserved`: 1), 2 `Copy` `Inactive`/`Lost` | `ActiveInventoryCopies = 10`, `AvailableCopies = 6`, `AvailabilityRate = 60.00%` |
-| 3 `Loan` chưa trả: 2 phiếu còn hạn, 1 phiếu quá hạn | `ActiveLoans` (đang mở chưa trả) = 3 (trong đó `OverdueLoans` = 1; tách rõ 2 `Active` + 1 `Overdue` trên UI) |
-| 2 `Loan` đã trả trong kỳ: phiếu A mượn 4 ngày, phiếu B mượn 8 ngày | `AverageLoanDurationDays = (4 + 8) / 2 = 6.00` ngày |
-| Tháng 10 có 2 phiếu mượn, Tháng 11 có 3 phiếu mượn | `MonthlyVolume`: `2026-10 -> 2`, `2026-11 -> 3` |
-| Sách X mượn 3 lần, Sách Y mượn 2 lần, Sách Z mượn 0 lần | `PopularTitles`: #1 Sách X (3), #2 Sách Y (2); `InactiveItems`: có Sách Z |
+| 10 `Copy` hoạt động (`Available`: 6, `Loaned`: 3, `Reserved`: 1), 1 `Copy` `Damaged` (không Available), 2 `Copy` `Inactive`/`Lost` | `ActiveInventoryCopies = 11` (nếu giữ `Damaged`), `AvailableCopies = 6`, `AvailabilityRatePercent = ROUND(6 * 100.0 / 11, 2) = 54.55%` *(nếu bỏ `Damaged` sẽ là `60.00%` — TV2 & TV4 kiểm tra theo lựa chọn đã chốt của nhóm)* |
+| 3 `Loan` chưa trả (`Loan.Return == null`): 2 phiếu còn hạn, 1 phiếu quá hạn (`DueDate < UtcNow`) | `ActiveLoans = 3`, `OverdueLoans = 1` |
+| 2 `Loan` đã trả (`Loan.Return != null`) trong kỳ: phiếu A đúng `96 giờ` (`4.00 ngày`), phiếu B đúng `192 giờ` (`8.00 ngày`) | `AverageLoanDurationDays = (4.00 + 8.00) / 2 = 6.00` ngày |
+| Tháng 10 có 2 phiếu mượn, Tháng 11 có 3 phiếu mượn | `MonthlyLendingVolume`: `2026-10 -> 2`, `2026-11 -> 3` |
+| Sách X mượn 3 lần, Sách Y mượn 2 lần, Sách Z mượn 0 lần | `PopularTitles` (Top 5): #1 Sách X (3), #2 Sách Y (2); `InactiveItems` (Book-level): có Sách Z (`loansInPeriod = 0`) |
 
 *(Khi TV1 hoàn thiện Seed Data chính thức ở Phase 7, TV2 và TV4 sẽ cập nhật lại bảng đối chiếu theo đúng dữ liệu seed thực tế.)*

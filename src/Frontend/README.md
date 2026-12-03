@@ -8,7 +8,7 @@
 ## 1. Công nghệ & Phạm vi màn hình
 
 - **Stack đề xuất:** React + TypeScript + Vite (đơn giản, dễ deploy Cloudflare Pages / Vercel / GitHub Pages).
-- **Biến môi trường:** Tạo `src/Frontend/.env.example` chứa `VITE_API_BASE_URL=http://localhost:5000/api` (không commit `.env`).
+- **Biến môi trường:** Tạo `src/Frontend/.env.example` chứa `VITE_API_BASE_URL=http://localhost:8080/api` (khi Backend chạy Docker ở port `8080`, hoặc theo port Kestrel trong `launchSettings.json` khi chạy `dotnet run`; còn bản chạy trong Nginx Docker Compose dùng `/api` qua reverse proxy). Tuyệt đối không commit `.env`.
 - **Tối thiểu >= 5 màn hình nghiệp vụ:**
   1. Login / Register & Role-based Navigation (`Administrator`, `Librarian`, `Reader`, `LibraryManager`)
   2. Catalogue & Copies (CRUD, search, filter, sort, pagination, detail view)

@@ -16,7 +16,7 @@ Hệ thống **Library Lending and Resource Management System (SSI-02)** quản 
 
 ## 2. Yêu cầu nghiệp vụ (Business Requirements)
 
-Theo tài liệu `Software Systems Integration Final Test Requirements(1).docx` (Mục I – SSI-02):
+Theo tài liệu `Software Systems Integration Final Test Requirements.docx` (Mục I – SSI-02):
 
 1. **Quản lý danh mục ấn phẩm và bản sao:**
    - Quản lý `Book` (ấn phẩm/sách), `Author` (tác giả), `Publisher` (nhà xuất bản), `Category` (thể loại), và `Copy` (bản sao vật lý với mã bản sao riêng và trạng thái lưu thông).
@@ -56,13 +56,13 @@ Theo tài liệu `Software Systems Integration Final Test Requirements(1).docx` 
 4. `Category`: Thể loại sách.
 5. `Copy`: Bản sao vật lý của `Book` (CopyCode duy nhất, Status: `Available`, `Loaned`, `Reserved`, `Damaged`, `Lost`, `Inactive`).
 6. `Reader`: Hồ sơ độc giả (mã độc giả, họ tên, email, SĐT, liên kết tài khoản `User`).
-7. `Membership`: Thẻ/hạng thành viên của `Reader` (MembershipType, StartDate, ExpiryDate, MaxBorrowLimit, Status).
-8. `Loan`: Phiếu mượn (ReaderId, CopyId, LoanDate, DueDate, Status, RenewalCount).
-9. `Return`: Phiếu/bản ghi trả sách gắn với `Loan` (ReturnDate, ConditionNote, ProcessedByUserId).
-10. `Renewal`: Bản ghi gia hạn gắn với `Loan` (RenewedAt, OldDueDate, NewDueDate).
-11. `Reservation`: Đặt trước ấn phẩm theo hàng đợi FIFO (ReaderId, BookId, ReservedAt, QueuePosition, Status, HoldExpiresAt).
-12. `Penalty`: Khoản phạt phát sinh do quá hạn hoặc hư hỏng/mất sách (LoanId, ReaderId, Amount, Reason, Status: `Unpaid`, `Paid`, `Waived`).
-13. `Payment`: Giao dịch thanh toán cho `Penalty` (PenaltyId, PaidAmount, PaidAt, PaymentMethod, ReceivedByUserId).
+7. `Membership`: Thẻ/hạng thành viên của `Reader` (`Tier` (`Standard`/`Premium`), `StartDate`, `ExpiryDate`, `MaxBorrowLimit`, `Status`).
+8. `Loan`: Phiếu mượn (`ReaderId`, `CopyId`, `LoanDate`, `DueDate`, `Status`, `RenewalCount`).
+9. `Return`: Phiếu/bản ghi trả sách gắn 1-1 với `Loan` (`LoanId`, `ReturnDate`, `ConditionNote`, `ProcessedByUserId`).
+10. `Renewal`: Bản ghi gia hạn gắn với `Loan` (`LoanId`, `RenewedAt`, `OldDueDate`, `NewDueDate`).
+11. `Reservation`: Đặt trước ấn phẩm theo hàng đợi FIFO (`ReaderId`, `BookId`, `ReservedAt`, `QueuePosition`, `Status`, `HoldExpiresAt`).
+12. `Penalty`: Khoản phạt phát sinh do quá hạn hoặc hư hỏng/mất sách (`LoanId`, `ReaderId`, `Amount`, `Reason`, `Status`: `Unpaid`, `Paid`, `Waived`, `WaiveReason`, `CreatedAt`).
+13. `Payment`: Giao dịch thanh toán cho `Penalty` (`PenaltyId`, `PaidAmount`, `PaidAt`, `Method`, `ReceivedByUserId`).
 
 Entities hỗ trợ theo yêu cầu kỹ thuật chung:
 - `User`: Tài khoản đăng nhập (Username/Email, PasswordHash, Role, IsActive).
@@ -75,13 +75,13 @@ Entities hỗ trợ theo yêu cầu kỹ thuật chung:
 ## 5. Business Rules & Tham số nghiệp vụ
 
 ### Quy tắc bắt buộc từ đề bài
-1. **Kiểm tra giới hạn mượn sách (`Borrowing Limit`):** Không cho phép tạo `Loan` mới nếu số phiếu mượn đang mở (`Active`/`Overdue`) của độc giả đạt ngưỡng tối đa theo `Membership`, hoặc độc giả có thẻ hết hạn/bị khóa, hoặc đang có tiền phạt chưa thanh toán vượt ngưỡng.
-2. **Tuân thủ hàng đợi đặt trước (`Reservation Queue`):** Khi bản sao được trả lại (`Return`) mà ấn phẩm (`Book`) đang có `Reservation` ở trạng thái chờ (`Pending`), bản sao được giữ cho độc giả đứng đầu hàng đợi (FIFO theo `ReservedAt`); người khác không được mượn trực tiếp bản sao này.
-3. **Chặn gia hạn khi quá hạn (`Block Renewal When Overdue`):** Không cho phép `Renewal` nếu `Loan` đã quá hạn (`CurrentDate > DueDate` hoặc `Status == Overdue`).
-4. **Chặn gia hạn khi có độc giả khác đang chờ (`Block Renewal When Reserved`):** Không cho phép `Renewal` nếu `Book` tương ứng đang có `Reservation` đang chờ (`Pending`) của độc giả khác.
-5. **Xử lý quá hạn & miễn phạt:** Khi trả sách trễ hạn (`ReturnDate > DueDate`), tự động tạo `Penalty`. Chỉ `LibraryManager` hoặc `Administrator` mới có quyền miễn phạt (`Waive`) và phải ghi lý do.
+1. **Kiểm tra giới hạn mượn sách (`Borrowing Limit`):** Không cho phép tạo `Loan` mới nếu số phiếu mượn đang mở (`Loan.Return == null`, gồm `Active`, `Renewed`, `Overdue`) của độc giả đạt ngưỡng tối đa theo `Membership.MaxBorrowLimit`, hoặc thẻ hết hạn/không `Active`, hoặc đang có tiền phạt chưa thanh toán vượt ngưỡng cho phép.
+2. **Tuân thủ hàng đợi đặt trước (`Reservation Queue`):** Khi bản sao được trả lại (`Return`) mà ấn phẩm (`Book`) đang có `Reservation` ở trạng thái chờ (`Pending`), bản sao chuyển sang `Reserved` và giữ cho độc giả đứng đầu hàng đợi (FIFO theo `QueuePosition`/`ReservedAt`, cập nhật `Status = ReadyForPickup`, `HoldExpiresAt`); người khác không được mượn trực tiếp bản sao này.
+3. **Chặn gia hạn khi quá hạn (`Block Renewal When Overdue`):** Không cho phép `Renewal` nếu `Loan` đã quá hạn (`DateTime.UtcNow > DueDate` hoặc `Status == Overdue`).
+4. **Chặn gia hạn khi có độc giả khác đang chờ (`Block Renewal When Reserved`):** Không cho phép `Renewal` nếu `Book` tương ứng đang có `Reservation` của độc giả khác ở trạng thái `Pending` hoặc `ReadyForPickup`.
+5. **Xử lý quá hạn & miễn phạt:** Khi trả sách trễ hạn (`ReturnDate.Date > DueDate.Date`), tự động tạo `Penalty` với `Amount = (ReturnDate.Date - DueDate.Date).Days * DailyFineRate`. Chỉ `LibraryManager` hoặc `Administrator` mới có quyền miễn phạt (`Waive`) và bắt buộc nhập `WaiveReason`.
 
-### Tham số số học (Đề xuất — chờ nhóm thống nhất)
+### Tham số số học (Đề xuất đơn giản — chờ nhóm thống nhất)
 
 | Tham số | Giá trị đề xuất | Trạng thái |
 |---|---|---|
@@ -89,9 +89,9 @@ Entities hỗ trợ theo yêu cầu kỹ thuật chung:
 | Số sách mượn tối đa — `Premium` | 8 cuốn | Đề xuất — chờ nhóm thống nhất |
 | Thời hạn mượn mặc định | 14 ngày | Đề xuất — chờ nhóm thống nhất |
 | Số lần gia hạn tối đa / phiếu | 1 lần (+7 ngày) | Đề xuất — chờ nhóm thống nhất |
-| Thời gian giữ chỗ khi sách về | 3 ngày kể từ khi thông báo | Đề xuất — chờ nhóm thống nhất |
+| Thời gian giữ chỗ khi sách về | 3 ngày kể từ khi trả sách | Đề xuất — chờ nhóm thống nhất |
 | Mức phạt quá hạn | 5.000 VND / ngày / bản sao | Đề xuất — chờ nhóm thống nhất |
-| Giới hạn phạt chưa đóng chặn mượn mới | > 0 VND (hoặc > 50.000 VND) | Đề xuất — chờ nhóm thống nhất |
+| Ngưỡng phạt chưa đóng chặn mượn mới | `> 0 VND` (có bất kỳ phạt `Unpaid` nào) | Đề xuất đơn giản — chờ nhóm thống nhất |
 
 ---
 
@@ -116,7 +116,7 @@ Entities hỗ trợ theo yêu cầu kỹ thuật chung:
 - **Aggregation & Reports:**
   - Đầy đủ 7 chỉ số SSI-02: `Active loans`, `Overdue loans`, `Availability`, `Monthly lending volume`, `Popular titles`, `Inactive items`, `Average loan duration`.
   - Dashboard có: >= 3 KPIs, >= 1 grouped summary table, >= 2 loại biểu đồ, Date filter, Business-dimension filter (ví dụ Category/Status), Drill-down tới bản ghi chi tiết, Aggregate API endpoint, và Export (CSV/JSON/XML).
-  - Tài liệu hóa rõ công thức, grouping, date boundaries và cách xử lý cancelled/inactive records (chi tiết tại [integration.md](file:///home/vxh/.gemini/antigravity/scratch/Group05-SSI-02-Library-Lending-and-Resource-Management-System/docs/integration.md)).
+  - Tài liệu hóa rõ công thức, grouping, date boundaries và cách xử lý cancelled/inactive records (chi tiết tại [integration.md](integration.md)).
 - **Deployment:**
   - Backend + SQL Server deploy lên môi trường phù hợp; Web Frontend deploy và gọi được deployed Backend; không chỉ demo trên localhost.
 - **End-to-End Evidence:**

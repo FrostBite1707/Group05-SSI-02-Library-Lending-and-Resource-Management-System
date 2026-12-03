@@ -65,9 +65,9 @@
 1. **Mục tiêu:** Xây dựng màn hình quản lý danh mục sách (`Book`, `Author`, `Publisher`, `Category`, `Copy`) và quản lý độc giả/thẻ thành viên (`Reader`, `Membership`).
 2. **Điều kiện tiên quyết:** TV3 Phase 2 `DONE`; TV1 Phase 4 sẵn sàng.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV3-P3-T1: Màn hình Danh mục sách (search, lọc thể loại/NXB/còn sách, sort, pagination, xem chi tiết bản sao).
-   - [ ] TV3-P3-T2: Form Thêm/Sửa sách & Quản lý bản sao (`CopyCode`, `Status`) có client-side validation (dành cho `Admin`/`Librarian`).
-   - [ ] TV3-P3-T3: Màn hình Quản lý Độc giả & Cấp/Gia hạn thẻ `Membership`.
+   - [ ] TV3-P3-T1: Màn hình Danh mục sách (search, lọc thể loại/NXB/còn sách, sort, pagination, **Detail view** xem chi tiết tác giả và danh sách bản sao).
+   - [ ] TV3-P3-T2: Form Thêm/Sửa (`POST`/`PUT`) sách & Quản lý bản sao (`CopyCode`, `Status`) có client-side validation (dành cho `Administrator`/`Librarian`).
+   - [ ] TV3-P3-T3: Màn hình Quản lý Độc giả (Thêm/Sửa, **Detail view** xem chi tiết thẻ thành viên và lịch sử mượn/phạt) & Cấp/Gia hạn thẻ `Membership`.
 4. **Files cần tạo hoặc chỉnh sửa:** `src/Frontend/src/pages/BooksPage.tsx`, `src/Frontend/src/pages/BookDetailPage.tsx`, `src/Frontend/src/pages/ReadersPage.tsx`.
 5. **Các bước thực hiện:** Xây dựng bảng phân trang, bộ lọc, modal/form tạo sửa và trang chi tiết.
 6. **Output:** 2+ màn hình nghiệp vụ đầy đủ CRUD, search, filter, sort, pagination và detail view.
@@ -85,11 +85,11 @@
 1. **Mục tiêu:** Xây dựng các màn hình Mượn – Trả – Gia hạn – Đặt trước (kèm xem `LoanStatusHistory`) và màn hình Phạt – Thanh toán – Miễn phạt.
 2. **Điều kiện tiên quyết:** TV3 Phase 3 `DONE`; TV1 Phase 5–6 sẵn sàng.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV3-P4-T1: Màn hình Quản lý Mượn/Trả/Gia hạn (`LoansPage`): tạo phiếu mượn, trả sách, gia hạn, lọc trạng thái (`Active`, `Overdue`, `Returned`), xem timeline `LoanStatusHistory`.
+   - [ ] TV3-P4-T1: Màn hình Quản lý Mượn/Trả/Gia hạn (`LoansPage`): tạo phiếu mượn, trả sách, gia hạn, lọc trạng thái (`Active`, `Renewed`, `Overdue`, `Returned`), xem timeline `LoanStatusHistory`.
    - [ ] TV3-P4-T2: Màn hình Đặt trước (`ReservationsPage`): đặt trước sách khi hết bản sao sẵn sàng, xem vị trí hàng đợi, hủy đặt trước.
-   - [ ] TV3-P4-T3: Màn hình Tiền phạt (`PenaltiesPage`): xem danh sách phạt, ghi nhận thanh toán (`Librarian`), miễn phạt kèm lý do (`LibraryManager`/`Administrator`).
+   - [ ] TV3-P4-T3: Màn hình Tiền phạt (`PenaltiesPage`): xem danh sách phạt, ghi nhận thanh toán (`Librarian`/`Administrator`), miễn phạt kèm lý do (`LibraryManager`/`Administrator`).
 4. **Files cần tạo hoặc chỉnh sửa:** `src/Frontend/src/pages/LoansPage.tsx`, `src/Frontend/src/pages/ReservationsPage.tsx`, `src/Frontend/src/pages/PenaltiesPage.tsx`.
-5. **Các bước thực hiện:** Nối API Lending/Return/Renew/Reservation/Penalty, hiển thị status badge và thông báo rule vi phạm (quá hạn/có người chờ/vượt hạn mức).
+5. **Các bước thực hiện:** Nối API Lending/Return/Renew/Reservation/Penalty theo đúng payload trong `docs/api-contract.md`, xử lý loading state và parse thống nhất JSON error envelope `{ status, title, detail, errors }` khi vi phạm business rule.
 6. **Output:** Đầy đủ giao diện nghiệp vụ lưu thông & xử lý phạt.
 7. **Acceptance criteria:**
    - [ ] Xem được lịch sử chuyển trạng thái (`LoanStatusHistory`) của từng phiếu mượn.
@@ -109,7 +109,7 @@
    - [ ] TV3-P5-T2: Hiển thị kết quả thành công (số sách/bản sao đã import) hoặc bảng danh sách lỗi XSD cụ thể (`line`, `column`, `message`).
    - [ ] TV3-P5-T3: Nút tải xuống XML từ `GET /api/xml/catalog/export`.
 4. **Files cần tạo hoặc chỉnh sửa:** `src/Frontend/src/pages/XmlCatalogPage.tsx`.
-5. **Các bước thực hiện:** Tạo form upload `FormData`, parse lỗi `400`/`409`, tạo link download blob XML.
+5. **Các bước thực hiện:** Tạo form upload `FormData` (field `file`), parse lỗi `400`/`409` từ `{ status, title, detail, errors }`, tạo link download blob XML.
 6. **Output:** Giao diện XML Import/Export trực quan phục vụ demo E2E.
 7. **Acceptance criteria:**
    - [ ] Upload `catalog-valid.xml` báo thành công và thấy sách mới ở `BooksPage`.
@@ -130,10 +130,10 @@
    - [ ] TV3-P6-T3: Hiển thị Grouped Summary Table theo `Category` và danh sách `Inactive Items`.
    - [ ] TV3-P6-T4: Tích hợp Date filter (`fromDate`, `toDate`) + Business-dimension filter (`categoryId`), tính năng Drill-down (click KPI/dòng bảng/cột biểu đồ mở modal/bảng bản ghi chi tiết) và nút Export (`CSV`, `JSON`, `XML`).
 4. **Files cần tạo hoặc chỉnh sửa:** `src/Frontend/src/pages/DashboardPage.tsx`, `src/Frontend/src/components/DrillDownModal.tsx`.
-5. **Các bước thực hiện:** Gọi `/api/reports/dashboard`, `/popular-titles`, `/inactive-items`, `/drill-down`, `/export`.
+5. **Các bước thực hiện:** Gọi `/api/reports/dashboard`, `/popular-titles`, `/inactive-items`, `/drill-down`, `/export` bằng dữ liệu thật từ Backend (tuyệt đối không dùng fake/mock data ở bản hoàn chỉnh).
 6. **Output:** Dashboard thống kê hoàn chỉnh cho `LibraryManager`, `Librarian`, `Administrator`.
 7. **Acceptance criteria:**
-   - [ ] Đổi filter ngày/thể loại cập nhật lại cả KPIs, bảng và 2 biểu đồ.
+   - [ ] Đổi filter ngày/thể loại cập nhật lại các chỉ số theo kỳ, bảng và 2 biểu đồ đúng theo quy ước trong `docs/integration.md` (KPIs snapshot dùng `activeInventoryCopies`).
    - [ ] Click drill-down hiển thị đúng danh sách bản ghi gốc.
    - [ ] Export tải được file báo cáo về máy.
 8. **Cách kiểm thử:** Tạo 1 phiếu mượn mới ở `LoansPage`, quay lại `DashboardPage` xác nhận KPI tăng; test filter và export.
@@ -148,8 +148,9 @@
 2. **Điều kiện tiên quyết:** TV3 Phase 3–6 `DONE`; TV2 Phase 8 (Deployed Backend URL) `DONE`.
 3. **Checklist nhiệm vụ:**
    - [ ] TV3-P7-T1: Cấu hình biến môi trường production `VITE_API_BASE_URL` trỏ tới Deployed Backend URL của TV2.
-   - [ ] TV3-P7-T2: Deploy Frontend và xác nhận với TV2 cập nhật `CORS_ALLOWED_ORIGINS` trên Backend.
+   - [ ] TV3-P7-T2: Deploy Frontend, gửi **Deployed Frontend URL** cho TV2 cập nhật `CORS_ALLOWED_ORIGINS` trên Backend, và kiểm tra gọi API thành công không lỗi CORS.
    - [ ] TV3-P7-T3: Kiểm tra SPA fallback routing (refresh trang con không bị `404`).
+   - [ ] TV3-P7-T4: Ghi nhận nhật ký sử dụng AI của TV3 vào `AI-Usage/` cho phần Frontend UI & tích hợp API; rà soát không để lộ secrets/API keys trong source hoặc bản build.
 4. **Files cần tạo hoặc chỉnh sửa:** Cấu hình deploy Frontend (`vercel.json` hoặc `_redirects` nếu cần), `docs/deployment.md` (cập nhật URL Frontend).
 5. **Các bước thực hiện:** Build production, deploy, test toàn bộ luồng trên URL public.
 6. **Output:** Deployed Web Frontend URL gọi trực tiếp Deployed Backend API.

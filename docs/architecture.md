@@ -81,7 +81,8 @@ flowchart LR
         UC2(["Quản lý Book, Author, Publisher, Category, Copy"])
         UC3(["Quản lý Reader & Membership"])
         UC4(["Tìm kiếm sách & Đặt trước (Reservation)"])
-        UC5(["Mượn, Trả, Gia hạn sách (Loan/Return/Renew)"])
+        UC5(["Lập phiếu mượn & Trả sách (Loan/Return)"])
+        UC5b(["Xem lịch sử & Gia hạn (View/Renew Loan)"])
         UC6(["Quản lý Phạt & Thanh toán (Penalty/Payment)"])
         UC7(["Miễn phạt (Waive Penalty)"])
         UC8(["Import / Export XML + Validate XSD"])
@@ -95,11 +96,12 @@ flowchart LR
     Lib --> UC2
     Lib --> UC3
     Lib --> UC5
+    Lib --> UC5b
     Lib --> UC6
     Lib --> UC8
 
     Reader --> UC4
-    Reader --> UC5
+    Reader --> UC5b
 
     Mgr --> UC7
     Mgr --> UC9
@@ -157,6 +159,10 @@ erDiagram
         int Id PK
         string Name
     }
+    BookAuthor {
+        int BookId PK,FK
+        int AuthorId PK,FK
+    }
     Copy {
         int Id PK
         int BookId FK
@@ -194,6 +200,7 @@ erDiagram
         int LoanId FK
         datetime ReturnDate
         string ConditionNote
+        int ProcessedByUserId
     }
     Renewal {
         int Id PK
@@ -227,6 +234,8 @@ erDiagram
         decimal Amount
         string Reason
         string Status
+        string WaiveReason
+        datetime CreatedAt
     }
     Payment {
         int Id PK
@@ -234,8 +243,11 @@ erDiagram
         decimal PaidAmount
         datetime PaidAt
         string Method
+        int ReceivedByUserId
     }
 ```
+
+> **Lưu ý thiết kế Entity cho TV1:** Dùng `decimal(18,2)` cho `Penalty.Amount` và `Payment.PaidAmount`; thiết lập `DeleteBehavior.Restrict` cho các quan hệ FK để tránh lỗi multiple cascade paths trên SQL Server.
 
 ---
 
@@ -257,17 +269,27 @@ flowchart LR
     RT2 -- "Manager Approves Waive" --> W["Penalty: Waived"]
 ```
 
-Mọi chuyển đổi trạng thái của `Loan` (`Active -> Renewed`, `Active -> Overdue`, `Active/Overdue -> Returned`) đều phải ghi nhận bản ghi vào `LoanStatusHistory` kèm thời điểm (`ChangedAt`), người thực hiện (`ChangedBy`) và ghi chú (`Note`).
+Mọi chuyển đổi trạng thái của `Loan` (`Active -> Renewed`, `Active/Renewed -> Overdue`, `Active/Renewed/Overdue -> Returned`) đều phải ghi nhận bản ghi vào `LoanStatusHistory` kèm thời điểm (`ChangedAt`), người thực hiện (`ChangedBy`) và ghi chú (`Note`).
+
+### Bảng chuyển đổi trạng thái chuẩn (State Transitions)
+
+| Entity | Các giá trị `Status` hợp lệ | Quy tắc chuyển đổi & Lưu ý |
+|---|---|---|
+| **Loan** | `Active`, `Renewed`, `Overdue`, `Returned` | Tạo mới -> `Active`. Gia hạn (nếu chưa quá hạn, không có `Reservation` khác chờ, chưa vượt số lần gia hạn) -> `Renewed`. Quá `DueDate` mà `Return == null` -> hiển thị/tính là `Overdue` (tính động theo `DueDate < DateTime.UtcNow` khi query và đồng bộ khi trả sách). Trả sách -> `Returned` (trạng thái kết thúc). |
+| **Copy** | `Available`, `Loaned`, `Reserved`, `Damaged`, `Lost`, `Inactive` | `Available` -> `Loaned` (khi tạo `Loan`). Khi trả sách: nếu có `Reservation` `Pending` đầu hàng đợi FIFO -> `Reserved`, ngược lại -> `Available`. `Damaged` / `Lost` / `Inactive` không cho mượn. |
+| **Reservation** | `Pending`, `ReadyForPickup`, `Fulfilled`, `Cancelled`, `Expired` | Tạo mới -> `Pending` (gán `QueuePosition` tăng dần). Khi bản sao trả về -> `ReadyForPickup` (`HoldExpiresAt = ReturnDate + 3 ngày`). Người đặt tới mượn -> `Fulfilled`. Độc giả hủy -> `Cancelled`. Quá `HoldExpiresAt` chưa nhận (kiểm tra khi lọc hoặc mượn mới) -> `Expired` và nhường bản sao cho người kế tiếp hoặc trả về `Available`. |
+| **Penalty** | `Unpaid`, `Paid`, `Waived` | Tự động tạo `Unpaid` khi trả sách trễ hạn (`ReturnDate.Date > DueDate.Date`). Thu đủ tiền (`Payment`) -> `Paid`. `LibraryManager`/`Administrator` miễn phạt kèm `WaiveReason` -> `Waived`. |
 
 ---
 
 ## 8. Các Technical Decisions chưa được xác nhận
 
-| Hạng mục | Đề xuất hiện tại | Người xác nhận | Thời hạn |
+| Hạng mục | Đề xuất đơn giản hiện tại | Người xác nhận | Thời hạn |
 |---|---|---|---|
 | Phiên bản .NET & EF Core | .NET 8.0 LTS + EF Core 8.0 | TV1 | Trước TV1 Phase 1 |
-| Frontend Framework | React 18 + TypeScript + Vite + Tailwind/Bootstrap | TV3 | Trước TV3 Phase 1 |
-| Tham số nghiệp vụ (số sách, số ngày mượn, mức phạt/ngày) | 5/8 sách, 14 ngày, 1 lần gia hạn +7 ngày, 5.000 VND/ngày | Cả nhóm | Trước TV1 Phase 5 |
-| Hosting Backend & SQL Server | VPS / Railway / Render / Azure Student | TV2 + nhóm | Trước TV2 Phase 8 |
+| Frontend Framework | React 18 + TypeScript + Vite | TV3 | Trước TV3 Phase 1 |
+| Tham số nghiệp vụ | 5/8 sách, 14 ngày, gia hạn 1 lần +7 ngày, giữ chỗ 3 ngày, phạt 5.000 VND/ngày, chặn mượn khi có phạt `Unpaid > 0` | Cả nhóm | Trước TV1 Phase 5 |
+| Quy ước 7 chỉ số Báo cáo | Chi tiết tại `docs/integration.md` (`ActiveLoans` gồm mọi phiếu chưa trả, `PopularTitles` Top 5, `AvgDuration` theo giờ/24, `InactiveItems` mức Book, `Damaged` giữ trong mẫu số Availability) | Cả nhóm + TV2 | Trước TV2 Phase 6 |
+| Hosting Backend & SQL Server | Render / Railway / Azure Student / VPS | TV2 + nhóm | Trước TV2 Phase 8 |
 | Hosting Frontend | Cloudflare Pages / Vercel / GitHub Pages | TV3 + TV2 | Trước TV3 Phase 7 |
-| Định dạng Export báo cáo ưu tiên | CSV + JSON + XML (đáp ứng dư yêu cầu) | TV2 + TV3 | Trước TV2 Phase 6 |
+| Định dạng Export báo cáo | CSV + JSON + XML | TV2 + TV3 | Trước TV2 Phase 6 |
