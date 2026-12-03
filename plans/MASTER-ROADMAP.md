@@ -59,7 +59,7 @@ flowchart LR
 
 | Milestone | Mô tả mục tiêu | Điều kiện đạt | Dự kiến |
 |---|---|---|---|
-| **M1 — Foundation & Infra** | Repo, Docs, Plans, Docker SQL Server, Infra CI sẵn sàng | SQL Server chạy healthy qua Docker Compose | Tuần 1 (`DONE` — xác minh local `2026-12-03`: SQL Server `healthy` + restart persistence đạt; Infra CI sẵn sàng, chờ push GitHub) |
+| **M1 — Foundation & Infra** | Repo, Docs, Plans, Docker SQL Server, Full-Stack Compose prep, Infra CI sẵn sàng | SQL Server chạy healthy qua Docker Compose, GitHub Actions CI xanh | Tuần 1 (`DONE` — xác minh local & GitHub Actions `#47155567411` `2026-12-03`/`04`) |
 | **M2 — Core Backend & DB** | Entities, Migrations, Auth, CRUD, Lending, Penalty & Seed Data | Swagger đầy đủ, pass API & rule cơ bản | Tuần 2 |
 | **M3 — Integration & FE** | XML/XSD Import/Export, Aggregation APIs, toàn bộ UI & Dashboard | FE gọi được BE local, XML rollback hoạt động | Tuần 3 |
 | **M4 — Deployment & QA** | Deploy 2 tiers (BE+DB & FE), E2E Verification, Boundary test | FE gọi được Deployed BE, TV4 xác nhận báo cáo | Tuần 4 |
@@ -91,6 +91,6 @@ flowchart LR
 | Thành viên | Trạng thái tổng thể | Phase đang mở / Tiếp theo | Blockers hiện tại |
 |---|---|---|---|
 | **TV1** | `TODO` | Phase 1: Backend Setup & Architecture | Chờ chốt phiên bản .NET 8 LTS & tham số nghiệp vụ |
-| **TV2** | `IN PROGRESS` | Phase 1–2 `DONE`; Phase 3 `IN PROGRESS` (`TV2-P3-T1`–`T3` `DONE`, `TV2-P3-T4` chờ TV1); sẵn sàng qua Phase 4 (XML/XSD) | `TV2-P3-T4` & Phase 5–6 chờ TV1 tạo Backend (`LibraryManagement.sln`, `Models/`, `LibraryDbContext`) |
+| **TV2** | `IN PROGRESS` | Phase 1 `DONE`; Phase 2–3 `IN PROGRESS` (SQL Server, Full-Stack Compose/Nginx prep, Infra CI `DONE`; sẵn sàng qua Phase 4 XML/XSD) | Kích hoạt `backend`/`frontend` Docker Compose, `backend-ci`/`frontend-ci` & Phase 5–6 `BLOCKED` chờ TV1 (`src/Backend/`) và TV3 (`src/Frontend/`) |
 | **TV3** | `TODO` | Phase 1: Frontend Setup | Chờ TV3 xác nhận framework & TV1 hoàn thành API Auth/CRUD |
 | **TV4** | `TODO` | Phase 1: Test Planning & AI-Usage Setup | Có thể bắt đầu Phase 1 ngay dựa trên `docs/` |

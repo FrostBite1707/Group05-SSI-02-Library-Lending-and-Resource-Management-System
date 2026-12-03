@@ -17,12 +17,15 @@ Cài đặt các công cụ tối thiểu sau trên máy phát triển:
 
 ## 2. Cấu hình Docker Compose & SQL Server
 
-File [docker-compose.yml](file:///home/vxh/.gemini/antigravity/scratch/Group05-SSI-02-Library-Lending-and-Resource-Management-System/docker-compose.yml) định nghĩa service `sqlserver`:
-- **Image cố định:** `mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04`
-- **Container name:** `ssi02-sqlserver`
-- **Persistent volume:** `sqlserver_data:/var/opt/mssql` (đảm bảo dữ liệu không bị mất khi restart container).
-- **Port binding:** `${SQLSERVER_PORT:-1433}:1433`
-- **Health check:** Sử dụng `/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" -b`.
+File [docker-compose.yml](file:///home/vxh/.gemini/antigravity/scratch/Group05-SSI-02-Library-Lending-and-Resource-Management-System/docker-compose.yml) đã chuẩn bị cấu hình cho cả 3 services thông qua Docker Compose `profiles`:
+- **`sqlserver`** *(mặc định luôn chạy)*: `mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04` (`ssi02-sqlserver`), persistent volume `sqlserver_data:/var/opt/mssql`, port `${SQLSERVER_PORT:-1433}:1433`, healthcheck bằng `/opt/mssql-tools18/bin/sqlcmd`. Dùng `docker compose up -d sqlserver` hoặc `docker compose up -d --wait` để phát triển local.
+- **`backend`** *(profile `backend` / `full` — đang `BLOCKED` chờ TV1)*: Build từ `docker/backend.Dockerfile`, chờ `sqlserver` healthy, chạy ở port `${BACKEND_PORT:-8080}:8080`, healthcheck `/health`.
+- **`frontend`** *(profile `frontend` / `full` — đang `BLOCKED` chờ TV3)*: Build từ `docker/frontend.Dockerfile` + [nginx.conf](file:///home/vxh/.gemini/antigravity/scratch/Group05-SSI-02-Library-Lending-and-Resource-Management-System/docker/nginx.conf), chờ `backend` healthy, phục vụ React/Vite SPA ở port `${FRONTEND_PORT:-3000}:80` và reverse proxy `/api/` -> `http://backend:8080`.
+
+### Cách kích hoạt chạy toàn bộ bằng một lệnh `docker compose up -d --build`
+1. **Hiện tại (chưa có source code BE/FE):** `backend` và `frontend` chưa được kích hoạt mặc định để không làm lỗi `docker compose up` và CI. Dùng `./scripts/up.sh` hoặc `docker compose up -d sqlserver`.
+2. **Khi TV1 và TV3 hoàn thành source code và copy `docker/*.Dockerfile.template` -> `docker/*.Dockerfile`:**
+   - Có thể chạy ngay `docker compose --profile full up -d --build` hoặc `./scripts/up.sh`, hoặc bỏ 2 dòng `profiles:` trong `docker-compose.yml` để `docker compose up -d --build` tự động khởi chạy toàn bộ 3 services (trong khi `docker compose up -d sqlserver` vẫn chạy riêng được DB).
 
 ---
 

@@ -23,11 +23,12 @@ Dự án capstone của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: 
 Group05-SSI-02-Library-Lending-and-Resource-Management-System/
 ├── .github/                  # GitHub Actions CI + CD templates (Backend & Frontend)
 ├── AI-Usage/                 # Hồ sơ minh bạch sử dụng AI theo quy định môn học
-├── docker/                   # Dockerfile template cho Backend API
+├── docker/                   # Dockerfile templates cho Backend & Frontend + Nginx config
 ├── docs/                     # Tài liệu yêu cầu, kiến trúc, API contract, tích hợp, deployment
 ├── plans/                    # Master Roadmap & kế hoạch triển khai chi tiết cho TV1–TV4
 ├── samples/xml/              # Mẫu XML hợp lệ & không hợp lệ (TV2 Phase 4)
 ├── schemas/                  # XSD schema chuẩn kiểm tra XML (TV2 Phase 4)
+├── scripts/                  # Script khởi chạy tự động 1 lệnh (`./scripts/up.sh`)
 ├── src/
 │   ├── Backend/              # Workspace ASP.NET Core Web API (TV1 sở hữu, TV2 tích hợp XML/Reports)
 │   └── Frontend/             # Workspace Web Frontend SPA (TV3 sở hữu)
@@ -58,35 +59,52 @@ Group05-SSI-02-Library-Lending-and-Resource-Management-System/
 
 ---
 
-## 4. Hướng dẫn khởi chạy nhanh SQL Server (Docker Compose) & Kết nối ASP.NET Core
+## 4. Hướng dẫn khởi chạy tự động 1 lệnh (Docker Compose) & Kết nối ASP.NET Core
 
-### Bước 1: Tạo file `.env` từ mẫu
-
-```bash
-cp .env.example .env
-```
-
-Mở `.env` và chỉnh sửa `MSSQL_SA_PASSWORD` cùng `JWT_SECRET` nếu cần (lưu ý `MSSQL_SA_PASSWORD` phải đáp ứng chính sách độ phức tạp của SQL Server: tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt). **Tuyệt đối không commit file `.env` lên Git.**
-
-### Bước 2: Khởi động SQL Server 2022 qua Docker Compose
+### Cách nhanh nhất (1 lệnh tự động)
 
 ```bash
-# Kiểm tra cấu hình compose hợp lệ
-docker compose config --quiet
-
-# Khởi động container SQL Server và chờ trạng thái healthy
-docker compose up -d --wait
-
-# Kiểm tra trạng thái container
-docker compose ps
+./scripts/up.sh
 ```
 
-Kiểm tra kết nối trực tiếp bên trong container bằng `sqlcmd` (image CU16 dùng đường dẫn `mssql-tools18`):
+Script sẽ tự động:
+1. Tạo `.env` từ `.env.example` nếu chưa có.
+2. Khởi chạy **SQL Server 2022** (`ssi02-sqlserver`) ở port `1433` và chờ `healthy`.
+3. Tự động nhận diện nếu đã có `docker/backend.Dockerfile` + `src/Backend/*.csproj` và `docker/frontend.Dockerfile` + `src/Frontend/package.json` thì build & chạy luôn cả **Backend** (`http://localhost:8080`) và **Frontend** (`http://localhost:3000`, Nginx reverse proxy `/api` -> `backend:8080`).
 
-```bash
-docker exec -it ssi02-sqlserver /opt/mssql-tools18/bin/sqlcmd \
-  -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -C -Q "SELECT @@VERSION"
-```
+### Trạng thái Full-Stack Docker Compose (`SQL Server + Backend + Frontend`)
+
+- **Hiện tại (chưa có code Backend/Frontend):** `backend` và `frontend` đang để ở `profiles` chưa kích hoạt (`BLOCKED` chờ TV1 và TV3). Chạy riêng SQL Server cho local dev bằng:
+  ```bash
+  docker compose up -d sqlserver
+  # hoặc
+  docker compose up -d --wait
+  ```
+- **Sau khi TV1 & TV3 đẩy code và kích hoạt 2 Dockerfile (`docker/backend.Dockerfile`, `docker/frontend.Dockerfile`):** Bỏ 2 dòng `profiles:` trong [docker-compose.yml](docker-compose.yml) để chạy toàn bộ 3 services chỉ bằng một lệnh:
+  ```bash
+  docker compose up -d --build
+  ```
+  *(Hoặc dùng ngay `docker compose --profile full up -d --build` mà không cần sửa `docker-compose.yml`.)*
+
+> [!NOTE]
+> Với kiến trúc React/Vite, `docker/nginx.conf` phục vụ SPA tại `http://localhost:3000` (port `80` trong container) và reverse proxy mọi request `/api/` tới `http://backend:8080`, giúp Frontend gọi `/api/...` trực tiếp trên cùng origin.
+
+### Chạy thủ công từng bước (khi cần tùy chỉnh `.env`)
+
+1. Tạo file `.env` từ mẫu (không commit lên Git):
+   ```bash
+   cp .env.example .env
+   ```
+   *(Lưu ý `MSSQL_SA_PASSWORD` phải tối thiểu 8 ký tự gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.)*
+
+2. Khởi động SQL Server 2022 và kiểm tra kết nối (image CU16 dùng đường dẫn `mssql-tools18`):
+   ```bash
+   docker compose config --quiet
+   docker compose up -d --wait
+   docker compose ps
+   docker exec -it ssi02-sqlserver /opt/mssql-tools18/bin/sqlcmd \
+     -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -C -Q "SELECT @@VERSION"
+   ```
 
 ### Bước 3: Connection String cho ASP.NET Core
 
