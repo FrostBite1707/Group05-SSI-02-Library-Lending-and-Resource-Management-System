@@ -21,32 +21,40 @@ Dự án capstone của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: 
 
 ```text
 Group05-SSI-02-Library-Lending-and-Resource-Management-System/
-├── .github/                  # GitHub Actions CI workflow & CD template
+├── .github/                  # GitHub Actions CI + CD templates (Backend & Frontend)
 ├── AI-Usage/                 # Hồ sơ minh bạch sử dụng AI theo quy định môn học
 ├── docker/                   # Dockerfile template cho Backend API
 ├── docs/                     # Tài liệu yêu cầu, kiến trúc, API contract, tích hợp, deployment
 ├── plans/                    # Master Roadmap & kế hoạch triển khai chi tiết cho TV1–TV4
+├── samples/xml/              # Mẫu XML hợp lệ & không hợp lệ (TV2 Phase 4)
+├── schemas/                  # XSD schema chuẩn kiểm tra XML (TV2 Phase 4)
+├── src/
+│   ├── Backend/              # Workspace ASP.NET Core Web API (TV1 sở hữu, TV2 tích hợp XML/Reports)
+│   └── Frontend/             # Workspace Web Frontend SPA (TV3 sở hữu)
+├── tests/                    # Unit/Integration tests, API collection & QA evidence (TV4, TV1, TV2)
 ├── .dockerignore             # Loại trừ file không cần thiết khi build Docker image
+├── .editorconfig             # Chuẩn formatting thống nhất cho C#, Python, YAML, JSON, Markdown
 ├── .env.example              # Mẫu biến môi trường (tuyệt đối không commit .env)
 ├── .gitignore                # Quy tắc ignore cho .NET, Node/Vite, env secrets, IDE, test outputs
 ├── AGENTS.md                 # Quy tắc bắt buộc cho AI coding agents trong repository
 ├── CHANGELOG.md              # Nhật ký thay đổi theo ngày, thành viên và phase
 ├── docker-compose.yml        # Cấu hình SQL Server 2022 + persistent volume + healthcheck
-└── README.md                 # Tài liệu giới thiệu & hướng dẫn khởi chạy nhanh
+├── README.md                 # Tài liệu giới thiệu & hướng dẫn khởi chạy nhanh
+└── ruff.toml                 # Cấu hình lint & format Python bằng Ruff
 ```
 
-> **Lưu ý:** Các thư mục mã nguồn (`src/Backend/`, `src/Frontend/`), XML/XSD (`schemas/`, `samples/xml/`) và kiểm thử (`tests/`) sẽ được các thành viên khởi tạo theo đúng thứ tự phase trong `plans/`.
+> **Lưu ý:** Thư mục làm việc cho từng phần đã có sẵn `README.md` hướng dẫn lệnh khởi tạo nhanh ([src/Backend/README.md](src/Backend/README.md), [src/Frontend/README.md](src/Frontend/README.md), [schemas/README.md](schemas/README.md), [samples/xml/README.md](samples/xml/README.md), [tests/README.md](tests/README.md)). Không tạo project code giả khi thành viên chưa bắt đầu.
 
 ---
 
 ## 3. Phân công trách nhiệm (4 thành viên)
 
-| Thành viên | Vai trò | Phạm vi phụ trách chính |
-|---|---|---|
-| **TV1** | Backend & Database Lead | Khởi tạo ASP.NET Core Web API, ERD, Entities, `LibraryDbContext`, EF Core Migrations, Auth/RBAC, CRUD APIs, Search/Filter/Sort/Pagination, Lending/Return/Renewal/Reservation, Overdue/Penalty/Payment, Status History, Seed Data |
-| **TV2** | Integration, Data & DevOps | Repo setup, Docker Compose & SQL Server, Environment config, CI/CD, XML/XSD schema & sample files, XML Import/Export APIs (transaction-safe), Data Aggregation & Reporting APIs, Export (CSV/JSON/XML), hỗ trợ FE–BE integration, Deploy Backend & DB |
-| **TV3** | Frontend Lead | Khởi tạo Web Frontend SPA, Auth UI, Role-based navigation, màn hình Catalogue/Reader/Lending/Penalty, Client-side validation, XML Import/Export UI, Dashboard (KPIs, Charts, Filters, Drill-down, Export UI), Deploy Frontend |
-| **TV4** | QA, AI Docs & Report Lead | Test Plan, API/Boundary/Business Rule/XML/Report/E2E testing, quản lý `AI-Usage/`, Final Report (20–30 trang), Presentation Slides, Demo Video (7–10 phút), Contribution table & rà soát deliverables |
+| Thành viên | Vai trò | Thư mục làm việc | Phạm vi phụ trách chính |
+|---|---|---|---|
+| **TV1** | Backend & Database Lead | [src/Backend/](src/Backend/README.md) | Khởi tạo ASP.NET Core Web API, ERD, Entities, `LibraryDbContext`, EF Core Migrations, Auth/RBAC, CRUD APIs, Search/Filter/Sort/Pagination, Lending/Return/Renewal/Reservation, Overdue/Penalty/Payment, Status History, Seed Data |
+| **TV2** | Integration, Data & DevOps | [schemas/](schemas/README.md), [samples/xml/](samples/xml/README.md), [src/Backend/](src/Backend/README.md) | Repo setup, Docker Compose & SQL Server, Environment config, CI/CD, XML/XSD schema & sample files, XML Import/Export APIs (transaction-safe), Data Aggregation & Reporting APIs, Export (CSV/JSON/XML), hỗ trợ FE–BE integration, Deploy Backend & DB |
+| **TV3** | Frontend Lead | [src/Frontend/](src/Frontend/README.md) | Khởi tạo Web Frontend SPA, Auth UI, Role-based navigation, màn hình Catalogue/Reader/Lending/Penalty, Client-side validation, XML Import/Export UI, Dashboard (KPIs, Charts, Filters, Drill-down, Export UI), Deploy Frontend |
+| **TV4** | QA, AI Docs & Report Lead | [tests/](tests/README.md), [AI-Usage/](AI-Usage/README.md) | Test Plan, API/Boundary/Business Rule/XML/Report/E2E testing, quản lý `AI-Usage/`, Final Report (20–30 trang), Presentation Slides, Demo Video (7–10 phút), Contribution table & rà soát deliverables |
 
 ---
 

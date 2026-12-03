@@ -110,13 +110,14 @@ dotnet ef database update
 
 ### CI hiện tại (`.github/workflows/ci.yml`)
 1. `code-quality`: Kiểm tra sự tồn tại của `.editorconfig` và `ruff.toml`, validate cú pháp các file YAML (`docker-compose.yml`, `.github/workflows/*.yml`), và tự động chạy `ruff check .` + `ruff format --check .` khi repository có file `*.py`.
-2. `infrastructure-check`: Kiểm tra cấu trúc repository bắt buộc, đảm bảo không commit file `.env`, kiểm tra cú pháp `docker-compose.yml`, và chạy `xmllint` kiểm tra XML/XSD ngay khi có thư mục `schemas/` và `samples/xml/`.
+2. `infrastructure-check`: Kiểm tra cấu trúc repository bắt buộc, đảm bảo không commit file `.env`, kiểm tra cú pháp `docker-compose.yml`, tự động nhận diện dự án Backend/Frontend (`has_backend`, `has_frontend`), và chạy `xmllint` kiểm tra XML/XSD ngay khi có thư mục `schemas/` và `samples/xml/`.
 3. `sqlserver-smoke-test`: Khởi động container SQL Server trên GitHub runner, chờ healthcheck xanh, thực thi truy vấn `SELECT @@VERSION` và dọn dẹp container.
-4. *(Template chờ TV1)* `backend-build-test`: Sẽ bỏ comment ngay khi TV1 tạo project ASP.NET Core để chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build`, `dotnet test`.
-5. *(Template chờ TV3)* `frontend-lint-build`: Sẽ bỏ comment ngay khi TV3 khởi tạo `src/Frontend/` để chạy `npm ci`, `npm run lint` (ESLint) và `npm run build`.
+4. `backend-ci` *(tự động kích hoạt khi TV1 push `*.sln` hoặc `src/Backend/**/*.csproj`)*: Chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build --configuration Release`, `dotnet test` (khi có test project), và `docker build` (khi có `docker/backend.Dockerfile`).
+5. `frontend-ci` *(tự động kích hoạt khi TV3 push `src/Frontend/package.json`)*: Chạy `npm ci` / `npm install`, `npm run lint` (nếu có) và `npm run build`.
 
-### CD Template (`.github/workflows/cd-backend.yml.template`)
-- Chuẩn bị sẵn mẫu workflow deploy khi nhóm chốt nền tảng hosting và cấu hình GitHub Secrets (`DEPLOY_HOOK_URL`, `CONNECTION_STRING`, v.v.).
+### CD Templates (chưa kích hoạt cho tới giai đoạn Deploy)
+- `.github/workflows/cd-backend.yml.template`: Mẫu deploy Backend ASP.NET Core, chạy EF Core migration, kiểm tra `/health` và smoke test (TV2 Phase 8).
+- `.github/workflows/cd-frontend.yml.template`: Mẫu build và deploy Web Frontend lên Cloudflare Pages / Vercel / GitHub Pages kèm biến `VITE_API_BASE_URL` (TV3 Phase 7).
 
 ---
 

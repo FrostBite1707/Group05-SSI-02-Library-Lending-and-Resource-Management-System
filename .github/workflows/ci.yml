@@ -55,10 +55,30 @@ jobs:
   infrastructure-check:
     name: Infrastructure & Contract Check
     runs-on: ubuntu-latest
+    outputs:
+      has_backend: ${{ steps.detect.outputs.has_backend }}
+      has_frontend: ${{ steps.detect.outputs.has_frontend }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Detect Backend and Frontend projects
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          has_backend="false"
+          if compgen -G "*.sln" > /dev/null || find src/Backend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
+            has_backend="true"
+          fi
+          has_frontend="false"
+          if [ -f "src/Frontend/package.json" ]; then
+            has_frontend="true"
+          fi
+          echo "has_backend=${has_backend}" >> "$GITHUB_OUTPUT"
+          echo "has_frontend=${has_frontend}" >> "$GITHUB_OUTPUT"
+          echo "Detected: has_backend=${has_backend}, has_frontend=${has_frontend}"
 
       - name: Verify required repository structure
         run: |
@@ -153,69 +173,104 @@ jobs:
         run: |
           MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose down -v
 
-  # ---------------------------------------------------------------------------
-  # Backend Build & Test Template (For TV1 & TV2 once src/Backend exists)
-  # ---------------------------------------------------------------------------
-  # Uncomment this job once TV1 creates LibraryManagement.sln and
-  # src/Backend/LibraryManagement.Api/, and TV2 finalizes docker/backend.Dockerfile.
-  #
-  # backend-build-test:
-  #   name: Backend Build, Test & Docker Image Check
-  #   runs-on: ubuntu-latest
-  #   needs: infrastructure-check
-  #
-  #   steps:
-  #     - name: Checkout repository
-  #       uses: actions/checkout@v4
-  #
-  #     - name: Setup .NET 8 SDK
-  #       uses: actions/setup-dotnet@v4
-  #       with:
-  #         dotnet-version: "8.0.x"
-  #
-  #     - name: Restore dependencies
-  #       run: dotnet restore LibraryManagement.sln
-  #
-  #     - name: Check C# code formatting (.editorconfig)
-  #       run: dotnet format LibraryManagement.sln --verify-no-changes --verbosity diagnostic
-  #
-  #     - name: Build solution
-  #       run: dotnet build LibraryManagement.sln --no-restore --configuration Release
-  #
-  #     - name: Run automated tests
-  #       run: dotnet test LibraryManagement.sln --no-build --configuration Release --verbosity normal
-  #
-  #     - name: Build Backend Docker image
-  #       run: docker build -f docker/backend.Dockerfile -t ssi02-backend:ci-check .
+  backend-ci:
+    name: Backend CI (ASP.NET Core)
+    runs-on: ubuntu-latest
+    needs: infrastructure-check
+    if: needs.infrastructure-check.outputs.has_backend == 'true'
 
-  # ---------------------------------------------------------------------------
-  # Frontend Lint & Build Template (For TV3 once src/Frontend exists)
-  # ---------------------------------------------------------------------------
-  # Uncomment this job once TV3 initializes src/Frontend/ with ESLint & Vite.
-  #
-  # frontend-lint-build:
-  #   name: Frontend Lint & Build Check
-  #   runs-on: ubuntu-latest
-  #   defaults:
-  #     run:
-  #       working-directory: src/Frontend
-  #
-  #   steps:
-  #     - name: Checkout repository
-  #       uses: actions/checkout@v4
-  #
-  #     - name: Setup Node.js 20
-  #       uses: actions/setup-node@v4
-  #       with:
-  #         node-version: "20"
-  #         cache: "npm"
-  #         cache-dependency-path: src/Frontend/package-lock.json
-  #
-  #     - name: Install dependencies
-  #       run: npm ci
-  #
-  #     - name: Run ESLint
-  #       run: npm run lint
-  #
-  #     - name: Build production bundle
-  #       run: npm run build
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Locate Backend target (.sln or .csproj)
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          sln_file="$(find . -maxdepth 2 -name '*.sln' | sort | head -n 1 || true)"
+          if [ -n "$sln_file" ]; then
+            echo "path=$sln_file" >> "$GITHUB_OUTPUT"
+          else
+            csproj_file="$(find src/Backend -name '*.csproj' | sort | head -n 1 || true)"
+            echo "path=$csproj_file" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore dependencies
+        run: dotnet restore "${{ steps.target.outputs.path }}"
+
+      - name: Check C# code formatting (.editorconfig)
+        run: dotnet format "${{ steps.target.outputs.path }}" --verify-no-changes --verbosity diagnostic
+
+      - name: Build Backend (Release)
+        run: dotnet build "${{ steps.target.outputs.path }}" --no-restore --configuration Release
+
+      - name: Run automated tests (if test project exists)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test_projects="$(find tests src/Backend -name '*Test*.csproj' 2>/dev/null | sort || true)"
+          if [ -n "$test_projects" ]; then
+            for proj in $test_projects; do
+              echo "Running tests for $proj"
+              dotnet test "$proj" --configuration Release --verbosity normal
+            done
+          else
+            echo "INFO: No .NET test project found yet. Tests will run automatically once tests/**/*.csproj is added."
+          fi
+
+      - name: Build Backend Docker image (if docker/backend.Dockerfile exists)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "docker/backend.Dockerfile" ]; then
+            docker build -f docker/backend.Dockerfile -t ssi02-backend:ci-check .
+          else
+            echo "INFO: docker/backend.Dockerfile not finalized yet (using docker/backend.Dockerfile.template)."
+          fi
+
+  frontend-ci:
+    name: Frontend CI (Web Application)
+    runs-on: ubuntu-latest
+    needs: infrastructure-check
+    if: needs.infrastructure-check.outputs.has_frontend == 'true'
+    defaults:
+      run:
+        working-directory: src/Frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Frontend dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "package-lock.json" ]; then
+            npm ci
+          else
+            npm install
+          fi
+
+      - name: Run lint (if configured in package.json)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if node -e "const pkg = require('./package.json'); process.exit(pkg.scripts && pkg.scripts.lint ? 0 : 1)"; then
+            npm run lint
+          else
+            echo "INFO: No 'lint' script configured in src/Frontend/package.json."
+          fi
+
+      - name: Build production bundle
+        run: npm run build
