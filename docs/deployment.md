@@ -1,0 +1,142 @@
+# Hướng dẫn Môi trường, Docker & Deployment — SSI-02
+
+> **Phụ trách chính:** TV2 (Integration, Data & DevOps)  
+> **Phối hợp:** TV1 (Backend Migrations & Seed Data), TV3 (Frontend Deployment)
+
+---
+
+## 1. Môi trường phát triển Local (Prerequisites)
+
+Cài đặt các công cụ tối thiểu sau trên máy phát triển:
+- **Git** (`>= 2.40`)
+- **Docker** & **Docker Compose** (v2+)
+- **.NET 8.0 SDK** (dùng cho Backend của TV1 và tích hợp của TV2)
+- **Node.js 20 LTS + npm** (dùng cho Frontend của TV3)
+
+---
+
+## 2. Cấu hình Docker Compose & SQL Server
+
+File [docker-compose.yml](file:///home/vxh/.gemini/antigravity/scratch/Group05-SSI-02-Library-Lending-and-Resource-Management-System/docker-compose.yml) định nghĩa service `sqlserver`:
+- **Image cố định:** `mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04`
+- **Container name:** `ssi02-sqlserver`
+- **Persistent volume:** `sqlserver_data:/var/opt/mssql` (đảm bảo dữ liệu không bị mất khi restart container).
+- **Port binding:** `${SQLSERVER_PORT:-1433}:1433`
+- **Health check:** Sử dụng `/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -Q "SELECT 1" -b`.
+
+---
+
+## 3. Environment Variables & Bảo mật
+
+Sao chép file mẫu thành `.env` (file `.env` đã nằm trong `.gitignore`, **tuyệt đối không commit lên Git**):
+
+```bash
+cp .env.example .env
+```
+
+Các biến chính trong `.env.example`:
+
+| Biến môi trường | Ý nghĩa | Ghi chú |
+|---|---|---|
+| `MSSQL_PID` | Edition SQL Server (`Developer`) | Mặc định `Developer` cho local |
+| `MSSQL_SA_PASSWORD` | Mật khẩu tài khoản `sa` | Phải đủ độ phức tạp (>=8 ký tự, hoa, thường, số, ký tự đặc biệt) |
+| `SQLSERVER_PORT` | Port SQL Server trên host | Mặc định `1433` |
+| `SQLSERVER_DB` | Tên Database của dự án | `LibraryManagementDb` |
+| `JWT_SECRET` | Khóa ký JWT token (>=32 ký tự) | Không dùng key mẫu lên Production |
+| `CORS_ALLOWED_ORIGINS` | Origin của Frontend được phép gọi API | Ví dụ `http://localhost:5173` hoặc URL deployed Frontend |
+
+---
+
+## 4. Connection Strings cho ASP.NET Core
+
+### Chạy Backend trực tiếp trên máy host (`dotnet run`) kết nối SQL Server trong Docker:
+
+```text
+Server=localhost,1433;Database=LibraryManagementDb;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=False;
+```
+
+### Chạy Backend trong Docker Compose cùng network với SQL Server:
+
+```text
+Server=sqlserver,1433;Database=LibraryManagementDb;User Id=sa;Password=<MSSQL_SA_PASSWORD>;TrustServerCertificate=True;Encrypt=False;
+```
+
+---
+
+## 5. Các lệnh CLI thiết yếu
+
+### Docker & SQL Server
+
+```bash
+# Kiểm tra cấu hình compose hợp lệ
+docker compose config --quiet
+
+# Khởi động SQL Server ở chế độ nền và chờ healthy
+docker compose up -d --wait
+
+# Kiểm tra trạng thái container
+docker compose ps
+
+# Xem log SQL Server
+docker compose logs -f sqlserver
+
+# Kết nối thử bằng sqlcmd bên trong container
+docker exec -it ssi02-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "<MSSQL_SA_PASSWORD>" -C -Q "SELECT @@VERSION"
+
+# Dừng container (giữ nguyên dữ liệu volume)
+docker compose down
+
+# Dừng container và xóa sạch volume (cẩn thận: mất dữ liệu DB)
+docker compose down -v
+```
+
+### ASP.NET Core & EF Core (dành cho TV1 & TV2 khi có Backend)
+
+```bash
+dotnet restore
+dotnet build
+dotnet test
+
+# Tạo migration (chạy tại thư mục project API)
+dotnet ef migrations add InitialCreate
+
+# Áp dụng migration lên SQL Server
+dotnet ef database update
+```
+
+---
+
+## 6. Quy trình CI/CD (GitHub Actions)
+
+### CI hiện tại (`.github/workflows/ci.yml`)
+1. `infrastructure-check`: Kiểm tra cấu trúc repository bắt buộc, đảm bảo không commit file `.env`, kiểm tra cú pháp `docker-compose.yml`, và chạy `xmllint` kiểm tra XML/XSD ngay khi có thư mục `schemas/` và `samples/xml/`.
+2. `sqlserver-smoke-test`: Khởi động container SQL Server trên GitHub runner, chờ healthcheck xanh, thực thi truy vấn `SELECT @@VERSION` và dọn dẹp container.
+3. *(Template chờ TV1)* `backend-build-test`: Sẽ bỏ comment ngay khi TV1 tạo project ASP.NET Core để chạy `dotnet restore`, `dotnet build`, `dotnet test`.
+
+### CD Template (`.github/workflows/cd-backend.yml.template`)
+- Chuẩn bị sẵn mẫu workflow deploy khi nhóm chốt nền tảng hosting và cấu hình GitHub Secrets (`DEPLOY_HOOK_URL`, `CONNECTION_STRING`, v.v.).
+
+---
+
+## 7. Kế hoạch Deployment 2 tầng (Backend + Database và Web Frontend)
+
+1. **Tầng Backend & Database (TV2 phụ trách):**
+   - Chọn dịch vụ hỗ trợ ASP.NET Core + SQL Server (hoặc Azure SQL / Render / Railway / VPS chạy Docker Compose).
+   - Thiết lập biến môi trường Production (`ConnectionStrings__DefaultConnection`, `Jwt__Secret`, `Cors__AllowedOrigins`).
+   - Chạy EF Core Migrations & Seed Data tự động hoặc qua script một lần khi khởi động.
+   - Đảm bảo bật Swagger ở môi trường demo (hoặc `/swagger`) và có endpoint `/health`.
+2. **Tầng Web Frontend (TV3 phụ trách, TV2 hỗ trợ):**
+   - Build bản production (`npm run build`).
+   - Deploy lên Cloudflare Pages, Vercel hoặc GitHub Pages.
+   - Cấu hình biến môi trường `VITE_API_BASE_URL` trỏ tới **Deployed Backend URL** (HTTPS).
+   - Cập nhật `CORS_ALLOWED_ORIGINS` trên Backend khớp với URL Frontend đã deploy.
+
+---
+
+## 8. Checklist kiểm tra sau Deployment
+
+- [ ] Truy cập được Deployed Backend `/health` trả `200 OK`.
+- [ ] Truy cập được Deployed Swagger UI (`/swagger`).
+- [ ] Truy cập được Deployed Frontend URL (HTTPS, không lỗi Mixed Content / CORS).
+- [ ] Đăng nhập thành công với cả 4 demo accounts (`Administrator`, `Librarian`, `Reader`, `LibraryManager`).
+- [ ] Thực hiện End-to-End flow: Thao tác trên Frontend -> gọi Deployed API -> cập nhật Database -> Dashboard KPIs & charts cập nhật đúng -> Validate & Import file XML đạt XSD thành công, và file XML sai bị từ chối với lỗi cụ thể.

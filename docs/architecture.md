@@ -1,0 +1,273 @@
+# Kiến trúc Hệ thống — SSI-02: Library Lending and Resource Management System
+
+> **Mục tiêu thiết kế:** Đơn giản, rõ ràng, dễ phát triển song song cho nhóm 4 sinh viên, đáp ứng đầy đủ yêu cầu tích hợp (REST/JSON, XML/XSD, Aggregation, Deployment). Không áp dụng Microservices, Kubernetes, Redis, Kafka, CQRS hay multi-layer abstraction dư thừa.
+
+---
+
+## 1. Technology Stack
+
+| Thành phần | Công nghệ sử dụng | Ghi chú / Trạng thái quyết định |
+|---|---|---|
+| **Backend API** | ASP.NET Core Web API (.NET 8 LTS đề xuất) | Đã thống nhất ASP.NET Core Web API; phiên bản .NET 8 LTS chờ TV1 xác nhận |
+| **ORM** | Entity Framework Core 8 | Sử dụng Code-First Migrations |
+| **Database** | Microsoft SQL Server 2022 (`2022-CU16-ubuntu-22.04`) | Chạy qua Docker Compose cho local & CI |
+| **Frontend** | React + TypeScript + Vite (đề xuất) | Đề xuất đơn giản, dễ deploy Cloudflare Pages / Vercel; chờ TV3 xác nhận |
+| **API Integration** | RESTful API + JSON + Swagger/OpenAPI | `Swashbuckle.AspNetCore` |
+| **XML Integration** | `System.Xml.Schema` (`XmlSchemaSet`, `XmlReader`) | Validate XSD trước khi mở/commit transaction DB |
+| **Authentication** | JWT Bearer + Role-Based Authorization | 4 roles: `Administrator`, `Librarian`, `Reader`, `LibraryManager` |
+| **Container & CI/CD** | Docker, Docker Compose, GitHub Actions | Không dùng Kubernetes hay Terraform |
+| **Hosting** | Backend+DB: Render/Railway/Azure/VPS; Frontend: Cloudflare Pages / Vercel | Chờ nhóm thống nhất tài khoản hosting miễn phí phù hợp |
+
+---
+
+## 2. Kiến trúc tổng thể (Architecture Diagram)
+
+```mermaid
+flowchart LR
+    User["Người dùng\n(Admin / Librarian / Reader / Manager)"] --> FE["Deployed Web Frontend\n(React / Vite SPA)"]
+    FE -- "HTTPS REST + JSON\nJWT Bearer Token" --> API["Deployed ASP.NET Core Web API\n(Controllers -> Services -> DbContext)"]
+    FE -- "Upload XML / Download XML, CSV" --> API
+    API -- "EF Core / SQL" --> DB[("Microsoft SQL Server 2022")]
+    API -- "XmlSchemaSet" --> XSD["XSD Validator\n(library-catalog.xsd)"]
+    API -- "Swagger / OpenAPI" --> Docs["Swagger UI (/swagger)"]
+```
+
+---
+
+## 3. Cấu trúc Backend đề xuất (Đơn giản, không overengineering)
+
+Ưu tiên một project ASP.NET Core Web API duy nhất (`src/Backend/LibraryManagement.Api/`) kèm một test project (`tests/LibraryManagement.Tests/`), không tách thành nhiều Class Library/Clean Architecture layers phức tạp:
+
+```text
+src/Backend/LibraryManagement.Api/
+├── Controllers/        # Nhận HTTP request, validate model, trả HTTP status codes (TV1 & TV2)
+├── Services/           # Business logic, XML/XSD service, Report aggregation service (TV1 & TV2)
+├── Models/             # EF Core Entities (TV1 sở hữu hoàn toàn)
+├── DTOs/               # Request/Response DTOs (dùng chung theo api-contract.md)
+├── Data/               # LibraryDbContext, EF Core Configurations, SeedData (TV1 sở hữu)
+├── Migrations/         # EF Core Migrations (TV1)
+├── Middleware/         # Global Exception Handling middleware (ProblemDetails)
+├── Schemas/            # File XSD (library-catalog.xsd) dùng cho XML validation (TV2)
+├── Program.cs          # DI, JWT Auth, Swagger, CORS, Middleware registration
+└── appsettings.json    # Config đọc từ environment variables / connection strings
+```
+
+> **Nguyên tắc sở hữu:** TV1 sở hữu `Models/`, `Data/LibraryDbContext.cs`, và `Migrations/`. TV2 sử dụng lại trực tiếp `LibraryDbContext` và các Entity của TV1 để viết `XmlCatalogService` và `ReportService`, tuyệt đối không tạo thêm `DbContext` hay Entity trùng lặp.
+
+---
+
+## 4. Phân công trách nhiệm 4 thành viên (Single Primary Owner)
+
+| Thành viên | Vai trò | Phạm vi sở hữu chính |
+|---|---|---|
+| **TV1** | Backend & Database Lead | Khởi tạo ASP.NET Core Web API, ERD & Schema, Entities, `DbContext`, Migrations, Auth/RBAC, CRUD APIs, Search/Filter/Sort/Pagination, Lending/Return/Renewal/Reservation, Overdue/Penalty/Payment, Status History, phối hợp Seed Data |
+| **TV2** | Integration, Data & DevOps | Repo setup, Docker Compose & SQL Server, Environment config, CI/CD, XML/XSD schema & samples, XML Import/Export APIs (transaction-safe), Data Aggregation & Reporting APIs, Report Export, hỗ trợ FE–BE integration, Deploy Backend & DB |
+| **TV3** | Frontend Lead | Khởi tạo Web Frontend, Auth UI, Role-based navigation, các màn hình nghiệp vụ, Client-side validation, tích hợp REST APIs, XML Import/Export UI, Dashboard (KPIs, Charts, Filters, Drill-down, Export UI), Deploy Frontend |
+| **TV4** | QA, AI Docs & Report Lead | Test Plan, API testing, Boundary testing, Business rule testing, XML/XSD testing, Report verification, E2E testing, quản lý `AI-Usage/`, Final Report (20–30 trang), Presentation Slides, Demo Video (7–10 phút), Contribution table & checklist |
+
+---
+
+## 5. Use Case Diagram
+
+```mermaid
+flowchart LR
+    Admin["Administrator"]
+    Lib["Librarian"]
+    Reader["Reader"]
+    Mgr["Library Manager"]
+
+    subgraph System["Library Lending and Resource Management System (SSI-02)"]
+        UC1(["Quản lý Users & Phân quyền"])
+        UC2(["Quản lý Book, Author, Publisher, Category, Copy"])
+        UC3(["Quản lý Reader & Membership"])
+        UC4(["Tìm kiếm sách & Đặt trước (Reservation)"])
+        UC5(["Mượn, Trả, Gia hạn sách (Loan/Return/Renew)"])
+        UC6(["Quản lý Phạt & Thanh toán (Penalty/Payment)"])
+        UC7(["Miễn phạt (Waive Penalty)"])
+        UC8(["Import / Export XML + Validate XSD"])
+        UC9(["Xem Dashboard, Thống kê, Drill-down & Export Báo cáo"])
+    end
+
+    Admin --> UC1
+    Admin --> UC2
+    Admin --> UC9
+
+    Lib --> UC2
+    Lib --> UC3
+    Lib --> UC5
+    Lib --> UC6
+    Lib --> UC8
+
+    Reader --> UC4
+    Reader --> UC5
+
+    Mgr --> UC7
+    Mgr --> UC9
+```
+
+---
+
+## 6. ERD Đề xuất (TV1 xác nhận chính thức ở Phase 2)
+
+```mermaid
+erDiagram
+    User ||--o| Reader : "links to"
+    Category ||--o{ Book : "classifies"
+    Publisher ||--o{ Book : "publishes"
+    Book ||--o{ BookAuthor : "written by"
+    Author ||--o{ BookAuthor : "writes"
+    Book ||--o{ Copy : "has physical"
+    Book ||--o{ Reservation : "reserved via"
+    Reader ||--o{ Membership : "holds"
+    Reader ||--o{ Reservation : "places"
+    Reader ||--o{ Loan : "borrows"
+    Copy ||--o{ Loan : "lent in"
+    Loan ||--o| Return : "closed by"
+    Loan ||--o{ Renewal : "extended by"
+    Loan ||--o{ LoanStatusHistory : "tracks"
+    Loan ||--o{ Penalty : "incurs"
+    Reader ||--o{ Penalty : "owes"
+    Penalty ||--o{ Payment : "settled by"
+
+    User {
+        int Id PK
+        string Username
+        string Email
+        string PasswordHash
+        string Role
+        bool IsActive
+    }
+    Book {
+        int Id PK
+        string ISBN
+        string Title
+        int PublicationYear
+        int CategoryId FK
+        int PublisherId FK
+    }
+    Author {
+        int Id PK
+        string Name
+    }
+    Publisher {
+        int Id PK
+        string Name
+    }
+    Category {
+        int Id PK
+        string Name
+    }
+    Copy {
+        int Id PK
+        int BookId FK
+        string CopyCode
+        string Status
+    }
+    Reader {
+        int Id PK
+        int UserId FK
+        string ReaderCode
+        string FullName
+        string Email
+        string Phone
+    }
+    Membership {
+        int Id PK
+        int ReaderId FK
+        string Tier
+        datetime StartDate
+        datetime ExpiryDate
+        int MaxBorrowLimit
+        string Status
+    }
+    Loan {
+        int Id PK
+        int ReaderId FK
+        int CopyId FK
+        datetime LoanDate
+        datetime DueDate
+        string Status
+        int RenewalCount
+    }
+    Return {
+        int Id PK
+        int LoanId FK
+        datetime ReturnDate
+        string ConditionNote
+    }
+    Renewal {
+        int Id PK
+        int LoanId FK
+        datetime RenewedAt
+        datetime OldDueDate
+        datetime NewDueDate
+    }
+    Reservation {
+        int Id PK
+        int ReaderId FK
+        int BookId FK
+        datetime ReservedAt
+        int QueuePosition
+        string Status
+        datetime HoldExpiresAt
+    }
+    LoanStatusHistory {
+        int Id PK
+        int LoanId FK
+        string FromStatus
+        string ToStatus
+        datetime ChangedAt
+        string ChangedBy
+        string Note
+    }
+    Penalty {
+        int Id PK
+        int LoanId FK
+        int ReaderId FK
+        decimal Amount
+        string Reason
+        string Status
+    }
+    Payment {
+        int Id PK
+        int PenaltyId FK
+        decimal PaidAmount
+        datetime PaidAt
+        string Method
+    }
+```
+
+---
+
+## 7. Business Workflow chính (Multi-Step Workflow có Status History)
+
+```mermaid
+flowchart LR
+    A["Register Publication & Copies\n(Copy: Available)"] --> B["Register Reader & Membership\n(Active)"]
+    B --> C["Search Book"]
+    C -- "Copy Available" --> D["Create Loan\n(Loan: Active, Copy: Loaned)"]
+    C -- "No Copy Available" --> R["Create Reservation\n(Reservation: Pending - FIFO)"]
+    R -- "Copy Returned & Fulfilled" --> D
+    D -- "Renew (Not Overdue & No Waiting Queue)" --> D2["Renewal Recorded\n(DueDate Extended)"]
+    D2 --> D
+    D -- "Past DueDate" --> O["Loan: Overdue"]
+    D -- "Return On Time" --> RT["Return Recorded\n(Loan: Returned, Copy: Available/Reserved)"]
+    O -- "Return Late" --> RT2["Return + Penalty Created\n(Penalty: Unpaid)"]
+    RT2 -- "Librarian Collects" --> P["Payment Recorded\n(Penalty: Paid)"]
+    RT2 -- "Manager Approves Waive" --> W["Penalty: Waived"]
+```
+
+Mọi chuyển đổi trạng thái của `Loan` (`Active -> Renewed`, `Active -> Overdue`, `Active/Overdue -> Returned`) đều phải ghi nhận bản ghi vào `LoanStatusHistory` kèm thời điểm (`ChangedAt`), người thực hiện (`ChangedBy`) và ghi chú (`Note`).
+
+---
+
+## 8. Các Technical Decisions chưa được xác nhận
+
+| Hạng mục | Đề xuất hiện tại | Người xác nhận | Thời hạn |
+|---|---|---|---|
+| Phiên bản .NET & EF Core | .NET 8.0 LTS + EF Core 8.0 | TV1 | Trước TV1 Phase 1 |
+| Frontend Framework | React 18 + TypeScript + Vite + Tailwind/Bootstrap | TV3 | Trước TV3 Phase 1 |
+| Tham số nghiệp vụ (số sách, số ngày mượn, mức phạt/ngày) | 5/8 sách, 14 ngày, 1 lần gia hạn +7 ngày, 5.000 VND/ngày | Cả nhóm | Trước TV1 Phase 5 |
+| Hosting Backend & SQL Server | VPS / Railway / Render / Azure Student | TV2 + nhóm | Trước TV2 Phase 8 |
+| Hosting Frontend | Cloudflare Pages / Vercel / GitHub Pages | TV3 + TV2 | Trước TV3 Phase 7 |
+| Định dạng Export báo cáo ưu tiên | CSV + JSON + XML (đáp ứng dư yêu cầu) | TV2 + TV3 | Trước TV2 Phase 6 |

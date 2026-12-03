@@ -1,0 +1,168 @@
+# Implementation Plan — TV4: QA, AI Docs & Report Lead
+
+- **Owner:** TV4 (QA, AI Docs & Report Lead)
+- **Objective:** Xây dựng Test Plan, thực hiện kiểm thử API, Boundary testing, Business Rule testing, XML/XSD testing, đối chiếu số liệu Report & E2E trên bản deployed; quản lý hồ sơ `AI-Usage/`, biên soạn Báo cáo cuối kỳ (20–30 trang), Presentation Slides, Demo Video (7–10 phút), Contribution table và rà soát 14 deliverables.
+- **Dependencies:** `docs/` và `AI-Usage/` từ TV2; Backend APIs từ TV1 & TV2; Frontend & Deployed URLs từ TV2 & TV3.
+- **Current status:** `TODO`
+- **Danh sách Phase:**
+  - Phase 1: Test Planning & AI-Usage Setup
+  - Phase 2: API & Business Rule Testing
+  - Phase 3: Boundary & XML/XSD Testing
+  - Phase 4: Aggregation & Integration Testing
+  - Phase 5: End-to-End & Deployment Testing
+  - Phase 6: Final Report
+  - Phase 7: Slides, Demo Video & Submission
+- **Expected deliverables:**
+  - API Test Collection & Test Report / Evidence (`tests/` hoặc `docs/test-evidence/`)
+  - Hồ sơ `AI-Usage/` hoàn chỉnh (>= 3 cases modified/rejected + 1 business rule chỉnh sửa sau boundary testing)
+  - Final Report (20–30 trang), Presentation Slides, Demo Video (7–10 phút), Contribution Table
+
+---
+
+## Phase 1 – Test Planning & AI-Usage Setup
+
+1. **Mục tiêu:** Thiết kế Test Plan tổng thể bám sát 100% yêu cầu SSI-02 và thiết lập quy trình nhắc các thành viên ghi nhận `AI-Usage/` xuyên suốt dự án.
+2. **Điều kiện tiên quyết:** `docs/requirements.md`, `docs/api-contract.md`, `docs/integration.md` và `AI-Usage/` đã được TV2 khởi tạo.
+3. **Checklist nhiệm vụ:**
+   - [ ] TV4-P1-T1: Lập danh sách Test Cases cho Auth/RBAC, CRUD, Lending/Return/Renewal/Reservation, Penalty/Payment, XML/XSD và Dashboard Reports.
+   - [ ] TV4-P1-T2: Tạo API Test Collection (Postman / Thunder Client / `.http` files) dựa theo `docs/api-contract.md`.
+   - [ ] TV4-P1-T3: Hướng dẫn TV1, TV2, TV3 điền nhật ký vào `AI-Usage/01-ai-tool-register.md` đến `05-human-verification.md` sau mỗi phase.
+4. **Files cần tạo hoặc chỉnh sửa:** `tests/api-collection/*`, `docs/test-plan.md` (hoặc tài liệu test trong `tests/`), cập nhật `AI-Usage/`.
+5. **Các bước thực hiện:** Đọc yêu cầu, viết test matrix (Input, Expected Status, Expected DB state), dựng collection mẫu.
+6. **Output:** Test Plan và API Collection khung sẵn sàng kiểm thử.
+7. **Acceptance criteria:**
+   - [ ] Bao phủ đủ tất cả business rules và 4 roles.
+   - [ ] Có kịch bản riêng cho boundary testing để rút ra ít nhất 1 điều chỉnh rule.
+8. **Cách kiểm thử:** Review chéo Test Plan với TV1 và TV2.
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `TODO`
+
+---
+
+## Phase 2 – API & Business Rule Testing
+
+1. **Mục tiêu:** Kiểm thử thực tế toàn bộ APIs, phân quyền 4 roles và các business rules mượn/trả/gia hạn/đặt trước/tiền phạt của TV1.
+2. **Điều kiện tiên quyết:** TV1 hoàn thành Phase 3–7; TV4 Phase 1 `DONE`.
+3. **Checklist nhiệm vụ:**
+   - [ ] TV4-P2-T1: Chạy test phân quyền (401 khi thiếu token, 403 khi sai role: ví dụ `Reader` gọi tạo sách hoặc `Librarian` gọi `Waive`).
+   - [ ] TV4-P2-T2: Test rule giới hạn mượn sách (`Borrowing Limit`), hàng đợi đặt trước (`FIFO Reservation Queue`).
+   - [ ] TV4-P2-T3: Test chặn gia hạn khi quá hạn và chặn gia hạn khi có độc giả khác đang chờ.
+   - [ ] TV4-P2-T4: Test tính tiền phạt quá hạn, thanh toán, miễn phạt và kiểm tra `LoanStatusHistory`.
+4. **Files cần tạo hoặc chỉnh sửa:** Cập nhật `tests/api-collection/*` và lưu bằng chứng chạy test (log/screenshot thật).
+5. **Các bước thực hiện:** Chạy API collection qua Postman/Newman hoặc REST client, ghi nhận bug cho TV1 sửa nếu fail.
+6. **Output:** Bằng chứng API & Business Rule testing đạt 100%.
+7. **Acceptance criteria:**
+   - [ ] Tất cả business rules trả đúng mã lỗi và thông báo; không phát sinh lỗi `500`.
+8. **Cách kiểm thử:** Thực thi lại toàn bộ collection sau khi TV1 fix bug (nếu có).
+9. **Dependencies hoặc blockers:** Phụ thuộc TV1 Phase 7.
+10. **Trạng thái hoàn thành:** `TODO`
+
+---
+
+## Phase 3 – Boundary & XML/XSD Testing
+
+1. **Mục tiêu:** Thực hiện Boundary testing cho nghiệp vụ (và ghi nhận **ít nhất 1 business rule được chỉnh sửa sau boundary testing** theo yêu cầu SSI-02) + kiểm thử XML/XSD (1 valid, 2 invalid, rollback không partial update).
+2. **Điều kiện tiên quyết:** TV1 Phase 7 và TV2 Phase 4–5 `DONE`.
+3. **Checklist nhiệm vụ:**
+   - [ ] TV4-P3-T1: Boundary test các giá trị biên (mượn đúng bằng `MaxBorrowLimit` vs vượt 1; trả đúng ngày `DueDate` vs trễ 1 ngày; gia hạn đúng ngày `DueDate` vs quá 1 ngày; thẻ hết hạn đúng ngày hiện tại).
+   - [ ] TV4-P3-T2: Ghi nhận ít nhất 1 trường hợp boundary testing phát hiện bất cập/thiếu sót và phối hợp TV1 chỉnh sửa business rule, lưu vào `AI-Usage/` và báo cáo.
+   - [ ] TV4-P3-T3: Test import `catalog-valid.xml` (DB tăng đúng số bản ghi), `catalog-invalid-schema.xml` (lỗi XSD dòng/cột, DB giữ nguyên), `catalog-invalid-business.xml` (rollback hoàn toàn, DB không đổi một phần).
+4. **Files cần tạo hoặc chỉnh sửa:** Bằng chứng boundary & XML test, cập nhật `AI-Usage/02-progress-timeline.md`, `AI-Usage/05-human-verification.md`, `AI-Usage/07-reflection.md`.
+5. **Các bước thực hiện:** Chạy test biên + test XML, kiểm tra row count SQL Server trước/sau mỗi lần import lỗi.
+6. **Output:** Bằng chứng boundary testing (có 1 rule revised) và XML/XSD verification.
+7. **Acceptance criteria:**
+   - [ ] Có bằng chứng thật về 1 rule được hiệu chỉnh sau boundary testing.
+   - [ ] 0 partial update khi import XML lỗi.
+8. **Cách kiểm thử:** Kiểm tra DB trước và sau khi chạy 2 file XML không hợp lệ.
+9. **Dependencies hoặc blockers:** Phụ thuộc TV1 Phase 7 và TV2 Phase 5.
+10. **Trạng thái hoàn thành:** `TODO`
+
+---
+
+## Phase 4 – Aggregation & Integration Testing
+
+1. **Mục tiêu:** Kiểm chứng tính chính xác của 7 chỉ số báo cáo SSI-02, đối chiếu số liệu từ API với tính toán thủ công trên SQL Server và kiểm tra Export (CSV/JSON/XML).
+2. **Điều kiện tiên quyết:** TV2 Phase 6 (`ReportsController`) `DONE`.
+3. **Checklist nhiệm vụ:**
+   - [ ] TV4-P4-T1: Truy vấn SQL trực tiếp trên Seed Data để tính tay 7 chỉ số (`Active loans`, `Overdue loans`, `Availability`, `Monthly volume`, `Popular titles`, `Inactive items`, `Average loan duration`).
+   - [ ] TV4-P4-T2: So sánh kết quả tính tay với response của `/api/reports/dashboard`, `/popular-titles`, `/inactive-items`, `/drill-down` theo nhiều filter (`fromDate`, `toDate`, `categoryId`).
+   - [ ] TV4-P4-T3: Kiểm tra file Export tải về khớp số liệu hiển thị.
+4. **Files cần tạo hoặc chỉnh sửa:** Báo cáo đối chiếu số liệu (`docs/test-evidence/` hoặc mục trong Final Report).
+5. **Các bước thực hiện:** Chạy SQL đối chiếu và gọi API với các tổ hợp filter biên ngày.
+6. **Output:** Bảng đối chứng số liệu Report khớp 100%.
+7. **Acceptance criteria:**
+   - [ ] Không sai lệch số liệu giữa SQL, API và UI Dashboard.
+8. **Cách kiểm thử:** Tạo thêm 1 loan mới và xác minh `Active loans` và `Monthly volume` tăng đúng 1.
+9. **Dependencies hoặc blockers:** Phụ thuộc TV2 Phase 6 và TV3 Phase 6.
+10. **Trạng thái hoàn thành:** `TODO`
+
+---
+
+## Phase 5 – End-to-End & Deployment Testing
+
+1. **Mục tiêu:** Kiểm thử End-to-End hoàn chỉnh trên **Deployed Frontend URL + Deployed Backend URL** (tuyệt đối không chỉ chạy localhost).
+2. **Điều kiện tiên quyết:** TV2 Phase 8–9 và TV3 Phase 7 `DONE`.
+3. **Checklist nhiệm vụ:**
+   - [ ] TV4-P5-T1: Chạy kịch bản E2E đầy đủ: Đăng nhập Deployed Frontend -> Thực hiện thao tác nghiệp vụ (tạo phiếu mượn/trả) -> Deployed API -> DB update -> Refresh Dashboard thấy KPI thay đổi -> Upload & validate XML với XSD.
+   - [ ] TV4-P5-T2: Kiểm tra trải nghiệm 4 roles trên bản deployed, kiểm tra client-side validation và thông báo lỗi.
+   - [ ] TV4-P5-T3: Thu thập screenshots/logs thật phục vụ Báo cáo và Demo Video.
+4. **Files cần tạo hoặc chỉnh sửa:** Tài liệu E2E test evidence, cập nhật `AI-Usage/05-human-verification.md`.
+5. **Các bước thực hiện:** Thực hiện trực tiếp trên trình duyệt với URL production.
+6. **Output:** Bằng chứng E2E trên hệ thống đã deploy.
+7. **Acceptance criteria:**
+   - [ ] Toàn bộ luồng E2E chạy thông suốt trên bản deploy public.
+8. **Cách kiểm thử:** Quay màn hình và lưu HAR/Network screenshots chứng minh gọi Deployed API.
+9. **Dependencies hoặc blockers:** Phụ thuộc Deploy cả 2 tầng (TV2 P8 & TV3 P7).
+10. **Trạng thái hoàn thành:** `TODO`
+
+---
+
+## Phase 6 – Final Report
+
+1. **Mục tiêu:** Biên soạn Báo cáo cuối kỳ (20–30 trang) và hoàn thiện toàn bộ thư mục `AI-Usage/` đạt đầy đủ yêu cầu chấm điểm.
+2. **Điều kiện tiên quyết:** TV4 Phase 2–5 `DONE`; toàn bộ thành viên gửi đủ nhật ký AI và phần đóng góp.
+3. **Checklist nhiệm vụ:**
+   - [ ] TV4-P6-T1: Tổng hợp và rà soát toàn bộ 7 file trong `AI-Usage/`, đảm bảo có >= 3 trường hợp AI suggestion bị sửa/từ chối và 1 rule sửa sau boundary testing, không lộ secrets.
+   - [ ] TV4-P6-T2: Viết Final Report (20–30 trang) gồm: Giới thiệu, Yêu cầu & Business Rules, Kiến trúc & Use Case & ERD, Thiết kế API & XML/XSD, Công thức Aggregation & Reports, Triển khai & Deployment, Kiểm thử & Boundary results, Tổng hợp AI-Usage, Bảng đóng góp (Contribution table) có xác nhận của 4 thành viên.
+   - [ ] TV4-P6-T3: Rà soát chéo toàn bộ số liệu, URLs, ảnh chụp trong báo cáo với hệ thống thật.
+4. **Files cần tạo hoặc chỉnh sửa:** File báo cáo cuối kỳ (`docs/report/` hoặc file nộp theo quy định), hoàn thiện `AI-Usage/*.md`.
+5. **Các bước thực hiện:** Tổng hợp tài liệu từ `docs/`, kết quả test từ Phase 2–5 và `AI-Usage/`.
+6. **Output:** Final Report hoàn chỉnh (20–30 trang) và `AI-Usage/` đầy đủ.
+7. **Acceptance criteria:**
+   - [ ] Độ dài 20–30 trang, đủ sơ đồ Use Case, Architecture, ERD, công thức báo cáo, >= 3 AI modified/rejected cases, Contribution table có xác nhận 4 thành viên.
+8. **Cách kiểm thử:** Kiểm tra từng mục so với Section V & Section VI của đề bài giảng viên.
+9. **Dependencies hoặc blockers:** Cần dữ liệu thực tế từ TV1, TV2, TV3.
+10. **Trạng thái hoàn thành:** `TODO`
+
+---
+
+## Phase 7 – Slides, Demo Video & Submission
+
+1. **Mục tiêu:** Chuẩn bị Presentation Slides, quay Demo Video (7–10 phút), kiểm tra lại toàn bộ 14 deliverables và chuẩn bị bảo vệ (đảm bảo cả 4 thành viên hiểu toàn hệ thống).
+2. **Điều kiện tiên quyết:** TV4 Phase 6 `DONE`.
+3. **Checklist nhiệm vụ:**
+   - [ ] TV4-P7-T1: Thiết kế Presentation Slides ngắn gọn, rõ sơ đồ, demo flow và AI reflection.
+   - [ ] TV4-P7-T2: Quay Video Demo (7–10 phút) thể hiện đủ: 4 roles, nghiệp vụ chính, E2E trên bản deployed, XML/XSD valid & invalid, Dashboard drill-down & export.
+   - [ ] TV4-P7-T3: Kiểm tra lại 14 deliverables trong `plans/MASTER-ROADMAP.md` và tổ chức buổi tập bảo vệ chéo cho cả 4 thành viên.
+4. **Files cần tạo hoặc chỉnh sửa:** Slides trình chiếu, link/file video demo, cập nhật cuối cùng `plans/MASTER-ROADMAP.md`.
+5. **Các bước thực hiện:** Chuẩn bị kịch bản video, quay trên bản deployed, rà soát checklist nộp bài.
+6. **Output:** Bộ sản phẩm hoàn chỉnh sẵn sàng nộp và bảo vệ.
+7. **Acceptance criteria:**
+   - [ ] Video dài 7–10 phút, âm thanh/hình ảnh rõ, chạy trên bản deployed.
+   - [ ] 14/14 mục trong deliverables checklist đều đạt.
+8. **Cách kiểm thử:** Xem lại toàn bộ video và kiểm tra mọi link nộp bài ở chế độ ẩn danh.
+9. **Dependencies hoặc blockers:** Phụ thuộc toàn bộ nhóm.
+10. **Trạng thái hoàn thành:** `TODO`
+
+---
+
+## Overall Completion Checklist (TV4)
+
+- [ ] Phase 1 – Test Planning & AI-Usage Setup
+- [ ] Phase 2 – API & Business Rule Testing
+- [ ] Phase 3 – Boundary & XML/XSD Testing
+- [ ] Phase 4 – Aggregation & Integration Testing
+- [ ] Phase 5 – End-to-End & Deployment Testing
+- [ ] Phase 6 – Final Report
+- [ ] Phase 7 – Slides, Demo Video & Submission
+- [ ] Đủ 14/14 deliverables nộp bài và cả 4 thành viên sẵn sàng trả lời vấn đáp.
