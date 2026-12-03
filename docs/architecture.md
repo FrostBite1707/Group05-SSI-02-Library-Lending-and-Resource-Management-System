@@ -9,7 +9,7 @@
 | Thành phần | Công nghệ sử dụng | Ghi chú / Trạng thái quyết định |
 |---|---|---|
 | **Backend API** | ASP.NET Core Web API (.NET 8 LTS đề xuất) | Đã thống nhất ASP.NET Core Web API; phiên bản .NET 8 LTS chờ TV1 xác nhận |
-| **ORM** | Entity Framework Core 8 | Sử dụng Code-First Migrations |
+| **ORM** | Entity Framework Core 8 | Sử dụng Code-First Migrations (`dotnet ef migrations add` / `MigrateAsync`); không dùng `EnsureCreated()` |
 | **Database** | Microsoft SQL Server 2022 (`2022-CU16-ubuntu-22.04`) | Chạy qua Docker Compose cho local & CI |
 | **Frontend** | React + TypeScript + Vite (đề xuất) | Đề xuất đơn giản, dễ deploy Cloudflare Pages / Vercel; chờ TV3 xác nhận |
 | **API Integration** | RESTful API + JSON + Swagger/OpenAPI | `Swashbuckle.AspNetCore` |
@@ -124,6 +124,7 @@ erDiagram
     Reader ||--o{ Reservation : "places"
     Reader ||--o{ Loan : "borrows"
     Copy ||--o{ Loan : "lent in"
+    Copy ||--o{ Reservation : "held for"
     Loan ||--o| Return : "closed by"
     Loan ||--o{ Renewal : "extended by"
     Loan ||--o{ LoanStatusHistory : "tracks"
@@ -213,6 +214,7 @@ erDiagram
         int Id PK
         int ReaderId FK
         int BookId FK
+        int ReservedCopyId FK "nullable"
         datetime ReservedAt
         int QueuePosition
         string Status
@@ -247,7 +249,7 @@ erDiagram
     }
 ```
 
-> **Lưu ý thiết kế Entity cho TV1:** Dùng `decimal(18,2)` cho `Penalty.Amount` và `Payment.PaidAmount`; thiết lập `DeleteBehavior.Restrict` cho các quan hệ FK để tránh lỗi multiple cascade paths trên SQL Server.
+> **Lưu ý thiết kế Entity cho TV1:** Dùng `decimal(18,2)` cho `Penalty.Amount` và `Payment.PaidAmount`; thiết lập `DeleteBehavior.Restrict` cho các quan hệ FK để tránh lỗi multiple cascade paths trên SQL Server. Bổ sung **Filtered Unique Index** `IX_Loans_CopyId_Open` trên `Loans(CopyId) WHERE Status <> 'Returned'`, unique index trên `Returns(LoanId)` và `Payments(PenaltyId)` *(nếu chốt full-payment-only)* để bảo vệ toàn vẹn dữ liệu ở tầng SQL Server.
 
 ---
 
@@ -275,10 +277,20 @@ Mọi chuyển đổi trạng thái của `Loan` (`Active -> Renewed`, `Active/R
 
 | Entity | Các giá trị `Status` hợp lệ | Quy tắc chuyển đổi & Lưu ý |
 |---|---|---|
-| **Loan** | `Active`, `Renewed`, `Overdue`, `Returned` | Tạo mới -> `Active`. Gia hạn (nếu chưa quá hạn, không có `Reservation` khác chờ, chưa vượt số lần gia hạn) -> `Renewed`. Quá `DueDate` mà `Return == null` -> hiển thị/tính là `Overdue` (tính động theo `DueDate < DateTime.UtcNow` khi query và đồng bộ khi trả sách). Trả sách -> `Returned` (trạng thái kết thúc). |
-| **Copy** | `Available`, `Loaned`, `Reserved`, `Damaged`, `Lost`, `Inactive` | `Available` -> `Loaned` (khi tạo `Loan`). Khi trả sách: nếu có `Reservation` `Pending` đầu hàng đợi FIFO -> `Reserved`, ngược lại -> `Available`. `Damaged` / `Lost` / `Inactive` không cho mượn. |
-| **Reservation** | `Pending`, `ReadyForPickup`, `Fulfilled`, `Cancelled`, `Expired` | Tạo mới -> `Pending` (gán `QueuePosition` tăng dần). Khi bản sao trả về -> `ReadyForPickup` (`HoldExpiresAt = ReturnDate + 3 ngày`). Người đặt tới mượn -> `Fulfilled`. Độc giả hủy -> `Cancelled`. Quá `HoldExpiresAt` chưa nhận (kiểm tra khi lọc hoặc mượn mới) -> `Expired` và nhường bản sao cho người kế tiếp hoặc trả về `Available`. |
-| **Penalty** | `Unpaid`, `Paid`, `Waived` | Tự động tạo `Unpaid` khi trả sách trễ hạn (`ReturnDate.Date > DueDate.Date`). Thu đủ tiền (`Payment`) -> `Paid`. `LibraryManager`/`Administrator` miễn phạt kèm `WaiveReason` -> `Waived`. |
+| **Loan** | `Active`, `Renewed`, `Overdue`, `Returned` | Tạo mới -> `Active`. Gia hạn (nếu chưa quá hạn, không có `Reservation` khác chờ, chưa vượt số lần gia hạn) -> `Renewed`. Quá `DueDate` mà `Return == null` -> hiển thị/tính động là `Overdue` (`DueDate < DateTime.UtcNow`) khi query; *(đề xuất chờ nhóm chốt)* ghi **1 lần** chuyển `Active/Renewed -> Overdue` vào `LoanStatusHistory` khi trả sách trễ hạn (ngay trước `Overdue -> Returned`) để không trùng lặp lịch sử trên mỗi `GET`. Trả sách -> `Returned` (trạng thái kết thúc). |
+| **Copy** | `Available`, `Loaned`, `Reserved`, `Damaged`, `Lost`, `Inactive` | `Available` -> `Loaned` (khi tạo `Loan`). Khi trả sách: nếu có `Reservation` `Pending` đầu hàng đợi FIFO -> `Reserved`, ngược lại -> `Available`. **Bất biến:** Cấm đổi trạng thái qua `PUT /api/copies/{id}/status` khi bản sao đang có `Loan` mở (`Return == null`) hoặc đang giữ chỗ `ReadyForPickup` (`409 Conflict`), và không cho gán thủ công `Loaned`/`Reserved`. `Damaged` / `Lost` / `Inactive` không cho mượn. |
+| **Reservation** | `Pending`, `ReadyForPickup`, `Fulfilled`, `Cancelled`, `Expired` | Tạo mới -> `Pending` (`QueuePosition` tăng dần, `ReservedCopyId = null`). Khi bản sao trả về -> `ReadyForPickup` (gắn `ReservedCopyId = Copy.Id`, `HoldExpiresAt = ReturnDate + 3 ngày`). Người đặt tới mượn -> `Fulfilled`. Độc giả hủy (`Cancelled`) hoặc quá `HoldExpiresAt` (`Expired`): nếu đang ở trạng thái `ReadyForPickup`, trong **cùng transaction** phải chuyển `ReservedCopyId` cho `Reservation` `Pending` kế tiếp theo FIFO (cập nhật `HoldExpiresAt` mới) hoặc trả `Copy.Status -> Available` nếu hàng đợi rỗng; không cho hủy bản ghi đã kết thúc. |
+| **Penalty** | `Unpaid`, `Paid`, `Waived` | Tự động tạo `Unpaid` khi trả sách trễ hạn (`ReturnDate.Date > DueDate.Date`). Thu đủ tiền (`Payment`, *(đề xuất full-payment-only)* `PaidAmount == Amount`) -> cập nhật atomic `Paid`. `LibraryManager`/`Administrator` miễn phạt kèm `WaiveReason` -> cập nhật atomic `Waived`. |
+
+### 7.1. Nguyên tắc Bảo mật & Xử lý Đồng thời (Security & Concurrency Invariants)
+
+Giữ giải pháp thuần ASP.NET Core 8 + EF Core + SQL Server (không dùng Redis/distributed lock hay abstraction phức tạp):
+
+- **JWT Signing Key bắt buộc từ môi trường:** `JWT_SECRET` (`Jwt:Secret`, tối thiểu 32 ký tự) **phải** đọc từ biến môi trường/cấu hình; **tuyệt đối không có hardcoded fallback secret** trong `Program.cs` (throw lỗi fail-fast khi thiếu hoặc quá ngắn).
+- **Đảm bảo nhất quán thực sự khi có request đồng thời:** Chỉ bọc các bước kiểm tra rồi ghi vào transaction `READ COMMITTED` mặc định **không ngăn được race condition**. TV1 áp dụng 3 cơ chế khóa/atomic ở tầng SQL Server:
+  1. *Một bản sao tối đa 1 phiếu mượn mở:* Kết hợp **Filtered Unique Index** `IX_Loans_CopyId_Open ON Loans(CopyId) WHERE Status <> 'Returned'` + cập nhật có điều kiện bên trong transaction (`UPDATE Copies SET Status = 'Loaned' WHERE Id = @CopyId AND Status = @ExpectedStatus`, kiểm tra `affectedRows == 1`), map xung đột/trùng khóa (`2601`/`2627`) về `409 Conflict`.
+  2. *Không vượt giới hạn mượn của độc giả (`MaxBorrowLimit`):* Trong cùng transaction tạo `Loan`, khóa hàng độc giả trước khi đếm phiếu mở (`SELECT Id FROM Readers WITH (UPDLOCK, HOLDLOCK) WHERE Id = @ReaderId`) rồi mới kiểm tra `Membership`, phạt `Unpaid`, đếm `openLoans < MaxBorrowLimit` và ghi `Loan`.
+  3. *Một khoản phạt chỉ được thu/miễn 1 lần:* Trong transaction của `Pay`/`Waive`, thực hiện cập nhật có điều kiện (`UPDATE Penalties SET Status = 'Paid' WHERE Id = @Id AND Status = 'Unpaid'`, tương tự cho `Waived`), kiểm tra `affectedRows == 1` trước khi chèn `Payment` + Unique Index `Payments(PenaltyId)` (theo đề xuất full-payment-only); trả `409 Conflict` nếu `affectedRows == 0` hoặc trùng khóa.
 
 ---
 
@@ -289,6 +301,11 @@ Mọi chuyển đổi trạng thái của `Loan` (`Active -> Renewed`, `Active/R
 | Phiên bản .NET & EF Core | .NET 8.0 LTS + EF Core 8.0 | TV1 | Trước TV1 Phase 1 |
 | Frontend Framework | React 18 + TypeScript + Vite | TV3 | Trước TV3 Phase 1 |
 | Tham số nghiệp vụ | 5/8 sách, 14 ngày, gia hạn 1 lần +7 ngày, giữ chỗ 3 ngày, phạt 5.000 VND/ngày, chặn mượn khi có phạt `Unpaid > 0` | Cả nhóm | Trước TV1 Phase 5 |
+| Biên quá hạn `DueDate` | So sánh mốc UTC timestamp (`DueDate < DateTime.UtcNow`) để xác định `Overdue`/chặn gia hạn; tính ngày phạt theo `(ReturnDate.Date - DueDate.Date).Days` | Cả nhóm + TV1 | Trước TV1 Phase 5 |
+| `Overdue` trong `LoanStatusHistory` | Suy diễn động khi `GET` + tự động ghi **1 lần** `Active/Renewed -> Overdue` khi trả sách trễ hạn (trước `Overdue -> Returned`) | Cả nhóm + TV1 | Trước TV1 Phase 6 |
+| Chính sách thanh toán phạt (`Payment`) | Thanh toán toàn phần 1 lần (`PaidAmount == Penalty.Amount`, từ chối trả thiếu/thừa `400`) kèm unique index `Payments(PenaltyId)` | Cả nhóm + TV1 | Trước TV1 Phase 6 |
+| Kiểm tra ISBN checksum | Chỉ kiểm tra cấu trúc và độ dài ISBN-10/13 (khớp XSD và DTO), chưa bắt buộc checksum mod 10/11 | Cả nhóm + TV2 | Trước TV2 Phase 4 |
+| Xử lý hết hạn giữ chỗ (`HoldExpiresAt`) | Lazy expiration tự động trong transaction khi mượn/trả/hủy đặt trước (không cần background worker) | Cả nhóm + TV1 | Trước TV1 Phase 5 |
 | Quy ước 7 chỉ số Báo cáo | Chi tiết tại `docs/integration.md` (`ActiveLoans` gồm mọi phiếu chưa trả, `PopularTitles` Top 5, `AvgDuration` theo giờ/24, `InactiveItems` mức Book, `Damaged` giữ trong mẫu số Availability) | Cả nhóm + TV2 | Trước TV2 Phase 6 |
 | Hosting Backend & SQL Server | Render / Railway / Azure Student / VPS | TV2 + nhóm | Trước TV2 Phase 8 |
 | Hosting Frontend | Cloudflare Pages / Vercel / GitHub Pages | TV3 + TV2 | Trước TV3 Phase 7 |

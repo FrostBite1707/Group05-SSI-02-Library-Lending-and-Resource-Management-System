@@ -24,7 +24,7 @@
 1. **Mục tiêu:** Thiết kế Test Plan tổng thể bám sát 100% yêu cầu SSI-02 và thiết lập quy trình nhắc các thành viên ghi nhận `AI-Usage/` xuyên suốt dự án.
 2. **Điều kiện tiên quyết:** `docs/requirements.md`, `docs/api-contract.md`, `docs/integration.md` và `AI-Usage/` đã được TV2 khởi tạo.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV4-P1-T1: Lập danh sách Test Cases (đủ 9 trường: `Test ID`, `Requirement/Task ID`, `Preconditions`, `Input`, `Test Steps`, `Expected Result`, `Actual Result`, `Pass/Fail`, `Evidence`) cho Positive, Negative, Boundary, RBAC + Ownership, XML/XSD (0 partial update), Report Reconciliation và E2E.
+   - [ ] TV4-P1-T1: Lập danh sách Test Cases (đủ 9 trường: `Test ID`, `Requirement/Task ID`, `Preconditions`, `Input`, `Test Steps`, `Expected Result`, `Actual Result`, `Pass/Fail`, `Evidence`) cho Positive, Negative, Boundary, **Concurrency** (đồng thời), **State Invariants** (`Copy`/`Reservation`), **Security** (JWT/RBAC + Ownership), **UI Resilience & Responsive** (`390px`, `401` redirect, loading/error), XML/XSD (0 partial update & UTF-8 round-trip), Report Reconciliation và E2E.
    - [ ] TV4-P1-T2: Tạo API Test Collection (Postman / Thunder Client / `.http` files) dựa theo `docs/api-contract.md`.
    - [ ] TV4-P1-T3: Hướng dẫn TV1, TV2, TV3 điền nhật ký vào `AI-Usage/01-ai-tool-register.md` đến `05-human-verification.md` sau mỗi phase (đảm bảo `03-prompt-log.md` lưu **complete prompt**), bao phủ đủ 6 hạng mục bắt buộc của SSI-02 (`catalogue`, `overdue logic`, `search`, `reports`, `tests`, `deployment`) và theo dõi quy trình Git Issues / PR / commit cá nhân của 4 thành viên.
 4. **Files cần tạo hoặc chỉnh sửa:** `tests/api-collection/*`, `tests/evidence/test-plan.md`, cập nhật `AI-Usage/`.
@@ -44,15 +44,17 @@
 1. **Mục tiêu:** Kiểm thử thực tế toàn bộ APIs, phân quyền 4 roles và các business rules mượn/trả/gia hạn/đặt trước/tiền phạt của TV1.
 2. **Điều kiện tiên quyết:** TV1 hoàn thành Phase 3–6 (có thể test incremental từng module ngay sau TV1 P3–P4 và P5–P6); TV4 Phase 1 `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV4-P2-T1: Chạy test phân quyền & ownership (`401` khi thiếu token, `403` khi sai role hoặc `Reader` truy cập dữ liệu độc giả khác, và `POST /api/auth/register` không thể tự gán quyền `Administrator`).
+   - [ ] TV4-P2-T1: Chạy test bảo mật JWT & phân quyền/ownership (`401` khi thiếu token hoặc dùng token tự ký bằng key mẫu/sai; `403` khi sai role hoặc `Reader` truy cập dữ liệu độc giả khác, bao gồm xác minh `LibraryManager` gọi `POST /api/loans/{id}/renew` hoặc `/api/reservations` trả `403`; `POST /api/auth/register` không thể tự gán quyền `Administrator`), kiểm tra đầy đủ CRUD (`PUT`/`DELETE` Book & Reader, `GET /api/books/{id}/copies`, CRUD `Authors`/`Publishers`/`Categories`, `POST` trả `201 Created` + `Location`) và sự tồn tại của EF Core Migrations (`__EFMigrationsHistory`).
    - [ ] TV4-P2-T2: Test rule giới hạn mượn sách (`Borrowing Limit`), hàng đợi đặt trước (`FIFO Reservation Queue`).
    - [ ] TV4-P2-T3: Test chặn gia hạn khi quá hạn và chặn gia hạn khi có độc giả khác đang chờ.
-   - [ ] TV4-P2-T4: Test tính tiền phạt quá hạn, thanh toán, miễn phạt, kiểm tra `LoanStatusHistory`, và chạy **Regression Testing** sau khi TV1 sửa lỗi.
+   - [ ] TV4-P2-T4: Test tính tiền phạt quá hạn, thanh toán, miễn phạt, kiểm tra `LoanStatusHistory` (kể cả phiếu quá hạn thực tế), và chạy **Regression Testing** sau khi TV1 sửa lỗi.
+   - [ ] TV4-P2-T5: Chạy **Concurrency, State-Invariant & Seed Consistency Testing**: (a) 2 request song song `POST /api/loans` cùng 1 `Copy` -> đúng 1 `201`, 1 `409`; (b) 2 request song song mượn 2 bản sao khác nhau khi độc giả còn 1 slot hạn mức -> đúng 1 `201`, 1 `409`; (c) 2 request song song `POST /api/penalties/{id}/pay` cùng 1 khoản phạt `Unpaid` -> đúng 1 `200`, 1 `409`, DB chỉ có 1 `Payment`; (d) `PUT /api/copies/{id}/status` trên bản sao đang mượn hoặc giữ chỗ `ReadyForPickup` trả `409`; (e) hủy `Reservation` `ReadyForPickup` chuyển bản sao cho người `Pending` kế tiếp hoặc trả `Copy -> Available`; (f) kiểm tra Seed Data nhất quán (`Renewal.NewDueDate == Loan.DueDate`).
 4. **Files cần tạo hoặc chỉnh sửa:** Cập nhật `tests/api-collection/*` và lưu bằng chứng chạy test thật tại `tests/evidence/`.
-5. **Các bước thực hiện:** Chạy API collection qua Postman/Newman hoặc REST client, ghi nhận bug cho TV1 sửa nếu fail.
-6. **Output:** Bằng chứng API & Business Rule testing đạt 100%.
+5. **Các bước thực hiện:** Chạy API collection qua Postman/Newman hoặc REST client và script gửi request đồng thời (parallel/barrier), ghi nhận bug cho TV1 sửa nếu fail.
+6. **Output:** Bằng chứng API, Business Rule, Concurrency & State-Invariant testing đạt 100%.
 7. **Acceptance criteria:**
    - [ ] Tất cả business rules trả đúng mã lỗi và thông báo; không phát sinh lỗi `500`.
+   - [ ] 0 trùng phiếu mượn mở, 0 vượt hạn mức mượn, 0 thu phạt 2 lần khi chạy đồng thời; 0 bản sao kẹt trạng thái `Reserved`; tồn tại bảng `__EFMigrationsHistory`.
 8. **Cách kiểm thử:** Thực thi lại toàn bộ collection sau khi TV1 fix bug (nếu có).
 9. **Dependencies hoặc blockers:** Phụ thuộc TV1 Phase 7.
 10. **Trạng thái hoàn thành:** `TODO`
@@ -64,9 +66,9 @@
 1. **Mục tiêu:** Thực hiện Boundary testing cho nghiệp vụ (và ghi nhận **ít nhất 1 business rule được chỉnh sửa sau boundary testing** theo yêu cầu SSI-02) + kiểm thử XML/XSD (1 valid, 2 invalid, rollback không partial update).
 2. **Điều kiện tiên quyết:** TV1 Phase 7 và TV2 Phase 4–5 `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV4-P3-T1: Boundary test các giá trị biên (mượn đúng bằng `MaxBorrowLimit` vs vượt 1; trả đúng ngày `DueDate` vs trễ 1 ngày; gia hạn đúng ngày `DueDate` vs quá 1 ngày; thẻ hết hạn đúng ngày hiện tại).
+   - [ ] TV4-P3-T1: Boundary test các giá trị biên (mượn đúng bằng `MaxBorrowLimit` vs vượt 1; trả đúng ngày `DueDate` vs trễ 1 ngày; gia hạn đúng ngày `DueDate` vs quá 1 ngày; thẻ hết hạn đúng ngày hiện tại; độ dài DTO `maxLength + 1` như `Reader.FullName` 151 ký tự -> phải trả `400`, không bao giờ `500`; `POST /api/books` với `ISBN` sai/ngắn như `1234` hoặc `authorIds` không tồn tại -> phải trả `400` và không tạo bản ghi).
    - [ ] TV4-P3-T2: Ghi nhận ít nhất 1 trường hợp boundary testing phát hiện bất cập/thiếu sót và phối hợp TV1 chỉnh sửa business rule, lưu vào `AI-Usage/` và báo cáo.
-   - [ ] TV4-P3-T3: Test import `catalog-valid.xml` (DB tăng đúng số bản ghi), `catalog-invalid-schema.xml` (lỗi XSD dòng/cột, DB giữ nguyên), `catalog-invalid-business.xml` (rollback hoàn toàn, DB không đổi một phần).
+   - [ ] TV4-P3-T3: Test import `catalog-valid.xml` (DB tăng đúng số bản ghi), `catalog-invalid-schema.xml` (lỗi XSD dòng/cột ở dạng `camelCase` hiển thị đầy đủ trên UI không bị hàng trắng, `ISBN` ngắn `1234` bị XSD từ chối, DB giữ nguyên), `catalog-invalid-business.xml` (rollback hoàn toàn, DB không đổi một phần), và **test XML Export UTF-8 Round-Trip** (tải raw bytes từ `GET /api/xml/catalog/export`, kiểm tra XML declaration `utf-8`, parse chặt và validate lại với `library-catalog.xsd` đạt 100%).
 4. **Files cần tạo hoặc chỉnh sửa:** Bằng chứng boundary & XML test, cập nhật `AI-Usage/02-progress-timeline.md`, `AI-Usage/05-human-verification.md`, `AI-Usage/07-reflection.md`.
 5. **Các bước thực hiện:** Chạy test biên + test XML, kiểm tra row count SQL Server trước/sau mỗi lần import lỗi.
 6. **Output:** Bằng chứng boundary testing (có 1 rule revised) và XML/XSD verification.
@@ -85,7 +87,7 @@
 2. **Điều kiện tiên quyết:** TV2 Phase 6 (`ReportsController`) `DONE`.
 3. **Checklist nhiệm vụ:**
    - [ ] TV4-P4-T1: Truy vấn SQL trực tiếp trên Seed Data để tính tay 7 chỉ số (`Active loans`, `Overdue loans`, `Availability`, `Monthly volume`, `Popular titles`, `Inactive items`, `Average loan duration`).
-   - [ ] TV4-P4-T2: So sánh kết quả tính tay với response của `/api/reports/dashboard`, `/popular-titles`, `/inactive-items`, `/drill-down` theo nhiều filter (`fromDate`, `toDate`, `categoryId`).
+   - [ ] TV4-P4-T2: So sánh kết quả tính tay với response của `/api/reports/dashboard`, `/popular-titles`, `/inactive-items`, `/drill-down` theo nhiều filter (`fromDate`, `toDate`, `categoryId`); kiểm tra gửi `fromDate > toDate` trả `400 Bad Request`; xác minh `dimension=month` **luôn giao với `[fromDate, toDate]`** + `categoryId`, và số dòng drill-down của từng KPI (`active`, `overdue`, `returned`) khớp đúng với chỉ số trên Dashboard (KPI `Availability` mở phân rã bản sao, không trả `Loan` chung).
    - [ ] TV4-P4-T3: Kiểm tra file Export tải về khớp số liệu hiển thị.
 4. **Files cần tạo hoặc chỉnh sửa:** Báo cáo đối chiếu số liệu tại `tests/evidence/` (hoặc mục trong Final Report).
 5. **Các bước thực hiện:** Chạy SQL đối chiếu và gọi API với các tổ hợp filter biên ngày.
@@ -104,7 +106,7 @@
 2. **Điều kiện tiên quyết:** TV2 Phase 8–9 và TV3 Phase 7 `DONE`.
 3. **Checklist nhiệm vụ:**
    - [ ] TV4-P5-T1: Chạy kịch bản E2E đầy đủ: Đăng nhập Deployed Frontend -> Thực hiện thao tác nghiệp vụ (tạo phiếu mượn/trả) -> Deployed API -> DB update -> Refresh Dashboard thấy KPI thay đổi -> Upload & validate XML với XSD.
-   - [ ] TV4-P5-T2: Kiểm tra trải nghiệm 4 roles trên bản deployed, kiểm tra client-side validation và thông báo lỗi.
+   - [ ] TV4-P5-T2: Kiểm tra trải nghiệm 4 roles trên bản deployed, kiểm tra client-side validation, thông báo lỗi, **responsive ở viewport mobile `390px`** (không tràn ngang), **tự xóa session & chuyển về `/login` khi gặp `401 Unauthorized`**, có loading state và **0 `unhandledrejection`** khi giả lập lỗi API trên danh mục/export/dashboard.
    - [ ] TV4-P5-T3: Thu thập screenshots/logs thật phục vụ Báo cáo và Demo Video, và chạy lại **Regression Testing** cho các lỗi đã sửa trước khi đóng băng bản demo.
 4. **Files cần tạo hoặc chỉnh sửa:** Tài liệu E2E test evidence tại `tests/evidence/`, cập nhật `AI-Usage/05-human-verification.md`.
 5. **Các bước thực hiện:** Thực hiện trực tiếp trên trình duyệt với URL production.

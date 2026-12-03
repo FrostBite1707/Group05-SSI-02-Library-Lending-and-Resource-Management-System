@@ -48,7 +48,7 @@ Ví dụ cấu trúc XML mục tiêu (sẽ chuẩn hóa chính thức thành `li
 
 | Phần tử / Thuộc tính | Ràng buộc XSD |
 |---|---|
-| `ISBN` | Pattern XSD 1.0: `(97[89][- ]?)?[0-9]{1,5}[- ]?[0-9]{1,7}[- ]?[0-9]{1,7}[- ]?[0-9Xx]` |
+| `ISBN` | `xs:string`, `minLength = 10`, `maxLength = 17`, pattern XSD 1.0: `97[89]([\- ]?[0-9]){10}|([0-9][\- ]?){9}[0-9Xx]` *(khớp chuẩn độ dài ISBN-13 đầu `978`/`979` + 10 chữ số, hoặc ISBN-10 gồm 9 chữ số + 1 chữ số/`X`/`x`, cho phép tối đa 1 dấu `-`/khoảng trắng giữa các chữ số; từ chối chuỗi ngắn/sai độ dài như `1234` hay `123456789`)* |
 | `Title` | `xs:string`, `minLength = 1`, `maxLength = 255`, không toàn khoảng trắng (`.*\S.*`) |
 | `Authors/Author` | Ít nhất 1 phần tử (`minOccurs="1"`), `minLength = 1` |
 | `Category` | `xs:string`, `minLength = 1`, `maxLength = 100` |
@@ -57,13 +57,16 @@ Ví dụ cấu trúc XML mục tiêu (sẽ chuẩn hóa chính thức thành `li
 | `Copy/@code` | `xs:string`, bắt buộc, pattern XSD 1.0: `[A-Za-z0-9\-_]{3,50}` |
 | `Copy/@status` | Enumeration: `Available`, `Loaned`, `Reserved`, `Damaged`, `Lost`, `Inactive` |
 
-### 3. Quy trình XML Import & Transaction Handling (Zero Partial Update)
+> **Quyết định mở về ISBN checksum:** Hiện tại đề xuất đơn giản cho cả XSD và Backend DTO là kiểm tra cấu trúc và độ dài ISBN-10/13 theo pattern trên, **chưa bắt buộc kiểm tra chữ số checksum** (mod 10/11); nhóm xác nhận trước TV2 Phase 4 nếu muốn bật thêm checksum ở Backend.
 
+### 3. Quy trình XML Import & Export (Transaction-Safe & UTF-8 chuẩn)
+
+#### 3.1. XML Import (Zero Partial Update)
 1. **Bước 1 — Validate XSD trước khi đụng Database:**
    - Endpoint `POST /api/xml/catalog/import` nhận `multipart/form-data` với field `file` (tùy chọn nhận thêm raw XML body).
    - Đọc stream XML qua `XmlReader` kết hợp `XmlSchemaSet` (`ValidationType.Schema`).
    - Thu thập toàn bộ `ValidationEventArgs` (bao gồm `LineNumber`, `LinePosition`, `Severity`, `Message`).
-   - Nếu có **bất kỳ lỗi nào**, trả ngay `400 Bad Request` theo error envelope chuẩn kèm mảng `errors`. Không mở transaction, không ghi bất kỳ dòng nào vào SQL Server.
+   - Nếu có **bất kỳ lỗi nào**, trả ngay `400 Bad Request` theo error envelope chuẩn (`camelCase` ở cả mảng `errors[]`) kèm thông tin dòng/cột/mức độ/thông báo. Không mở transaction, không ghi bất kỳ dòng nào vào SQL Server.
 2. **Bước 2 — Kiểm tra logic nghiệp vụ & trùng lặp trong Transaction:**
    - Mở transaction: `await using var tx = await _db.Database.BeginTransactionAsync();`
    - Kiểm tra trùng `CopyCode` trong cùng file XML và trong Database hiện tại; nếu trùng gọi `await tx.RollbackAsync()` và trả `409 Conflict` (**zero partial updates**).
@@ -71,6 +74,11 @@ Ví dụ cấu trúc XML mục tiêu (sẽ chuẩn hóa chính thức thành `li
    - Với `Book`: tìm theo `ISBN` — nếu chưa có thì tạo `Book` mới, nếu đã có thì giữ thông tin `Book` hiện tại và gắn thêm các `Copy` mới vào sách đó.
 3. **Bước 3 — Commit:**
    - Nếu toàn bộ hợp lệ, gọi `await _db.SaveChangesAsync()` và `await tx.CommitAsync()`, trả `200 OK` với `{ publicationsProcessed, booksCreated, copiesCreated, message }`.
+
+#### 3.2. XML Export (UTF-8 chuẩn & Round-Trip Verification)
+- Endpoint `GET /api/xml/catalog/export` phải trả về `Content-Type: application/xml; charset=utf-8` với XML declaration `<?xml version="1.0" encoding="utf-8"?>` khớp 100% với byte stream UTF-8 thực tế.
+- **Lưu ý kỹ thuật .NET bắt buộc:** Tuyệt đối **không dùng `StringWriter` mặc định** khi serialize XML (vì `StringWriter` mặc định tạo khai báo `encoding="utf-16"`, trong khi HTTP controller lại gửi bytes UTF-8 khiến parser XML chặt như `lxml`/`xmllint` lỗi không parse được). Bắt buộc ghi trực tiếp ra `MemoryStream` bằng `XmlWriter` với `Encoding = new UTF8Encoding(false)` (hoặc lớp `Utf8StringWriter` override `Encoding => Encoding.UTF8`).
+- **Tiêu chí Round-Trip:** Raw bytes tải trực tiếp từ `GET /api/xml/catalog/export` phải parse chặt thành công và validate lại với `schemas/library-catalog.xsd` đạt 100%.
 
 ### 4. Mapping XML vào Entity của TV1
 
@@ -88,7 +96,7 @@ Ví dụ cấu trúc XML mục tiêu (sẽ chuẩn hóa chính thức thành `li
 ### 5. Kế hoạch 3 file XML mẫu (TV2 Phase 4)
 
 1. **`samples/xml/catalog-valid.xml`:** Chứa >= 3 đầu sách hợp lệ, nhiều tác giả, nhiều bản sao với trạng thái hợp lệ.
-2. **`samples/xml/catalog-invalid-schema.xml`:** Vi phạm XSD (thiếu `<Authors>`, `Year` là `1200` hoặc chuỗi chữ, `status="Broken"`).
+2. **`samples/xml/catalog-invalid-schema.xml`:** Vi phạm XSD (thiếu `<Authors>`, `ISBN` sai độ dài như `1234`, `Year` là `1200` hoặc chuỗi chữ, `status="Broken"`).
 3. **`samples/xml/catalog-invalid-business.xml`:** Đúng cấu trúc XSD nhưng chứa `Copy/@code` bị trùng lặp trong cùng file hoặc thiếu dữ liệu nghiệp vụ để chứng minh cơ chế rollback không ghi một phần vào DB.
 
 ---
@@ -100,7 +108,8 @@ Ví dụ cấu trúc XML mục tiêu (sẽ chuẩn hóa chính thức thành `li
 > **Trạng thái quy ước:** Các quy ước dưới đây là **đề xuất đơn giản, nhất quán** cho toàn nhóm; nếu nhóm điều chỉnh lựa chọn nào trước TV2 Phase 6 cần cập nhật đồng bộ tại đây và `docs/api-contract.md`.
 
 **Quy ước lọc & biên thời gian (Date Boundaries & Dimensions):**
-- `fromDate` mặc định `DateTime.UtcNow.AddMonths(-6).Date` (`00:00:00.000Z`), `toDate` mặc định `DateTime.UtcNow.Date` (`23:59:59.999Z`) — **inclusive boundary**.
+- `fromDate` mặc định `DateTime.UtcNow.AddMonths(-6).Date` (`00:00:00.000Z`), `toDate` mặc định `DateTime.UtcNow.Date` (`23:59:59.999Z`) — **inclusive boundary**, thống nhất mặc định 6 tháng gần nhất giữa Backend API và Frontend UI.
+- **Validate khoảng ngày:** Nếu `fromDate > toDate`, mọi endpoint `/api/reports/*` **bắt buộc trả `400 Bad Request`** theo error envelope chuẩn (không tự hoán đổi hay bỏ qua).
 - `categoryId` (tùy chọn): áp dụng cho cả **Snapshot KPIs** và **Period Metrics**.
 - **Phân tách phạm vi Date filter:**
   - **Snapshot KPIs (`ActiveLoans`, `OverdueLoans`, `Availability`):** Tính tại thời điểm hiện tại (`AsOfDate = DateTime.UtcNow`), lọc theo `categoryId` (nếu chọn), **không cắt theo `fromDate`/`toDate`** để phản ánh đúng tồn kho & số sách đang giữ hiện hành.
@@ -132,7 +141,18 @@ Ví dụ cấu trúc XML mục tiêu (sẽ chuẩn hóa chính thức thành `li
   1. **Bar / Line Chart:** `MonthlyLendingVolume`.
   2. **Pie / Horizontal Bar Chart:** `PopularTitles` (Top 5).
 - **Filters:** Date filter (`fromDate`, `toDate`) + Business-dimension filter (`categoryId`).
-- **Drill-down:** `GET /api/reports/drill-down?dimension=active|overdue|category|month|all&value=...&fromDate=...&toDate=...&categoryId=...` trả danh sách `LoanDto` chi tiết khi click vào KPI, cột biểu đồ tháng hoặc dòng `Category`.
+- **Drill-down:** `GET /api/reports/drill-down?dimension=active|overdue|returned|category|month|book&value=...&fromDate=...&toDate=...&categoryId=...` trả danh sách `LoanDto[]` chi tiết theo từng ngữ cảnh click, đảm bảo số dòng khớp 100% với KPI/bảng/biểu đồ nguồn:
+
+| Nguồn click trên Dashboard | Tham số `dimension` & `value` | Tập bản ghi trả về |
+|---|---|---|
+| KPI **Active Loans** | `dimension=active` | Tất cả `Loan` chưa trả (`Loan.Return == null`), lọc theo `categoryId` (Snapshot, không cắt theo `fromDate`/`toDate`) |
+| KPI **Overdue Loans** | `dimension=overdue` | Tất cả `Loan` chưa trả đã quá hạn (`Loan.Return == null && Loan.DueDate < DateTime.UtcNow`), lọc theo `categoryId` (Snapshot) |
+| KPI **Average Loan Duration** | `dimension=returned` | Tất cả `Loan` đã trả trong kỳ (`Loan.Return != null && Loan.Return.ReturnDate BETWEEN fromDate AND toDate`), lọc theo `categoryId` |
+| Dòng **Grouped Summary Table** | `dimension=category&value={categoryId}` | Các `Loan` thuộc thể loại `value` có `LoanDate BETWEEN fromDate AND toDate` (khớp cột `loanCount`) |
+| Cột **Monthly Lending Volume** | `dimension=month&value=yyyy-MM` | Các `Loan` có `LoanDate` thuộc tháng `yyyy-MM` **giao với** khoảng `[fromDate, toDate]` và lọc theo `categoryId` |
+| Mục **Popular Titles** *(tùy chọn)* | `dimension=book&value={bookId}` | Các `Loan` của ấn phẩm `value` có `LoanDate BETWEEN fromDate AND toDate` |
+
+  - **Quy ước riêng cho KPI Availability Rate:** Vì chỉ số `Availability` tính ở **mức `Copy`**, tuyệt đối **không** ánh xạ sang danh sách `Loan` chung (`dimension=all`). Khi click KPI `Availability Rate`, UI hiển thị phân rã tồn kho bản sao theo `groupedByCategory` hoặc điều hướng tới màn hình Danh mục/Bản sao lọc theo `categoryId` / `availableOnly=true`.
 - **Export:** `GET /api/reports/export?format=csv|json|xml&fromDate=...&toDate=...&categoryId=...`.
 
 ---

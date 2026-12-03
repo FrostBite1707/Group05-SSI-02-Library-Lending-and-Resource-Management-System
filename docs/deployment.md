@@ -50,7 +50,7 @@ Các biến chính trong `.env.example`:
 | `FRONTEND_PORT` | Port Frontend Nginx container map ra host | Mặc định `3000` |
 | `VITE_API_BASE_URL` | API URL cho Vite dev server (`npm run dev`) | Mặc định `http://localhost:8080/api` (hoặc port Kestrel / Deployed BE URL) |
 | `DOCKER_VITE_API_BASE_URL` | API URL build vào Docker Nginx Frontend | Mặc định `/api` (đi qua Nginx reverse proxy) |
-| `JWT_SECRET` | Khóa ký JWT token (>=32 ký tự) | Không dùng key mẫu lên Production |
+| `JWT_SECRET` | Khóa ký JWT token (>=32 ký tự) | Đọc bắt buộc từ env (không fallback cứng); **tuyệt đối không deploy bằng key mẫu** |
 | `JWT_ISSUER` | `Jwt:Issuer` hợp lệ cho token | Mặc định `LibraryManagementApi` |
 | `JWT_AUDIENCE` | `Jwt:Audience` hợp lệ cho token | Mặc định `LibraryManagementClient` |
 | `CORS_ALLOWED_ORIGINS` | Các origin Frontend được phép gọi API | Mặc định `http://localhost:5173,http://localhost:3000` + URL deployed FE |
@@ -152,4 +152,6 @@ dotnet ef database update
 - [ ] Truy cập được Deployed Swagger UI (`/swagger`).
 - [ ] Truy cập được Deployed Frontend URL (HTTPS, không lỗi Mixed Content / CORS).
 - [ ] Đăng nhập thành công với cả 4 demo accounts (`Administrator`, `Librarian`, `Reader`, `LibraryManager`).
+- [ ] Xác nhận Production không sử dụng `JWT_SECRET` / `MSSQL_SA_PASSWORD` mẫu từ `.env.example`, và token tự ký sai secret bị từ chối `401 Unauthorized`.
+- [ ] Xác nhận EF Core Migrations đã áp dụng trên Database production (tồn tại bảng `__EFMigrationsHistory`).
 - [ ] Thực hiện End-to-End flow: Thao tác trên Frontend -> gọi Deployed API -> cập nhật Database -> Dashboard KPIs & charts cập nhật đúng -> Validate & Import file XML đạt XSD thành công, và file XML sai bị từ chối với lỗi cụ thể.

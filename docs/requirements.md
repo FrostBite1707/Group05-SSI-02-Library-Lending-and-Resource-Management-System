@@ -60,7 +60,7 @@ Theo tài liệu `Software Systems Integration Final Test Requirements.docx` (M�
 8. `Loan`: Phiếu mượn (`ReaderId`, `CopyId`, `LoanDate`, `DueDate`, `Status`, `RenewalCount`).
 9. `Return`: Phiếu/bản ghi trả sách gắn 1-1 với `Loan` (`LoanId`, `ReturnDate`, `ConditionNote`, `ProcessedByUserId`).
 10. `Renewal`: Bản ghi gia hạn gắn với `Loan` (`LoanId`, `RenewedAt`, `OldDueDate`, `NewDueDate`).
-11. `Reservation`: Đặt trước ấn phẩm theo hàng đợi FIFO (`ReaderId`, `BookId`, `ReservedAt`, `QueuePosition`, `Status`, `HoldExpiresAt`).
+11. `Reservation`: Đặt trước ấn phẩm theo hàng đợi FIFO (`ReaderId`, `BookId`, `ReservedCopyId` nullable, `ReservedAt`, `QueuePosition`, `Status`, `HoldExpiresAt`).
 12. `Penalty`: Khoản phạt phát sinh do quá hạn hoặc hư hỏng/mất sách (`LoanId`, `ReaderId`, `Amount`, `Reason`, `Status`: `Unpaid`, `Paid`, `Waived`, `WaiveReason`, `CreatedAt`).
 13. `Payment`: Giao dịch thanh toán cho `Penalty` (`PenaltyId`, `PaidAmount`, `PaidAt`, `Method`, `ReceivedByUserId`).
 
@@ -75,8 +75,8 @@ Entities hỗ trợ theo yêu cầu kỹ thuật chung:
 ## 5. Business Rules & Tham số nghiệp vụ
 
 ### Quy tắc bắt buộc từ đề bài
-1. **Kiểm tra giới hạn mượn sách (`Borrowing Limit`):** Không cho phép tạo `Loan` mới nếu số phiếu mượn đang mở (`Loan.Return == null`, gồm `Active`, `Renewed`, `Overdue`) của độc giả đạt ngưỡng tối đa theo `Membership.MaxBorrowLimit`, hoặc thẻ hết hạn/không `Active`, hoặc đang có tiền phạt chưa thanh toán vượt ngưỡng cho phép.
-2. **Tuân thủ hàng đợi đặt trước (`Reservation Queue`):** Khi bản sao được trả lại (`Return`) mà ấn phẩm (`Book`) đang có `Reservation` ở trạng thái chờ (`Pending`), bản sao chuyển sang `Reserved` và giữ cho độc giả đứng đầu hàng đợi (FIFO theo `QueuePosition`/`ReservedAt`, cập nhật `Status = ReadyForPickup`, `HoldExpiresAt`); người khác không được mượn trực tiếp bản sao này.
+1. **Kiểm tra giới hạn mượn sách (`Borrowing Limit`) & tính nhất quán đồng thời:** Không cho phép tạo `Loan` mới nếu số phiếu mượn đang mở (`Loan.Return == null`, gồm `Active`, `Renewed`, `Overdue`) của độc giả đạt ngưỡng tối đa theo `Membership.MaxBorrowLimit`, hoặc thẻ hết hạn/không `Active`, hoặc đang có tiền phạt chưa thanh toán vượt ngưỡng cho phép. Ngay cả khi có nhiều request đồng thời, hệ thống vẫn phải đảm bảo tối đa 1 phiếu mượn mở cho mỗi `Copy` và không vượt `MaxBorrowLimit` của `Reader`.
+2. **Tuân thủ hàng đợi đặt trước (`Reservation Queue`) & bất biến bản sao:** Khi bản sao được trả lại (`Return`) mà ấn phẩm (`Book`) đang có `Reservation` ở trạng thái chờ (`Pending`), bản sao chuyển sang `Reserved` và giữ cho độc giả đứng đầu hàng đợi (FIFO theo `QueuePosition`/`ReservedAt`, cập nhật `Status = ReadyForPickup`, `ReservedCopyId = Copy.Id`, `HoldExpiresAt`); người khác không được mượn trực tiếp bản sao này. Khi hủy hoặc hết hạn một đặt trước đang `ReadyForPickup`, hệ thống phải tự động chuyển bản sao đang giữ cho người `Pending` kế tiếp hoặc trả bản sao về `Available` (không để bản sao kẹt trạng thái `Reserved`), và cấm đổi trạng thái `Copy` thủ công khi bản sao đang có phiếu mượn mở hoặc giữ chỗ `ReadyForPickup`.
 3. **Chặn gia hạn khi quá hạn (`Block Renewal When Overdue`):** Không cho phép `Renewal` nếu `Loan` đã quá hạn (`DateTime.UtcNow > DueDate` hoặc `Status == Overdue`).
 4. **Chặn gia hạn khi có độc giả khác đang chờ (`Block Renewal When Reserved`):** Không cho phép `Renewal` nếu `Book` tương ứng đang có `Reservation` của độc giả khác ở trạng thái `Pending` hoặc `ReadyForPickup`.
 5. **Xử lý quá hạn & miễn phạt:** Khi trả sách trễ hạn (`ReturnDate.Date > DueDate.Date`), tự động tạo `Penalty` với `Amount = (ReturnDate.Date - DueDate.Date).Days * DailyFineRate`. Chỉ `LibraryManager` hoặc `Administrator` mới có quyền miễn phạt (`Waive`) và bắt buộc nhập `WaiveReason`.
@@ -92,6 +92,16 @@ Entities hỗ trợ theo yêu cầu kỹ thuật chung:
 | Thời gian giữ chỗ khi sách về | 3 ngày kể từ khi trả sách | Đề xuất — chờ nhóm thống nhất |
 | Mức phạt quá hạn | 5.000 VND / ngày / bản sao | Đề xuất — chờ nhóm thống nhất |
 | Ngưỡng phạt chưa đóng chặn mượn mới | `> 0 VND` (có bất kỳ phạt `Unpaid` nào) | Đề xuất đơn giản — chờ nhóm thống nhất |
+
+### Quyết định nghiệp vụ mở (Đề xuất — chờ nhóm thống nhất)
+
+| Chủ đề cần chốt | Đề xuất đơn giản | Phương án thay thế nếu đổi |
+|---|---|---|
+| Biên quá hạn `DueDate` | So sánh UTC timestamp (`DueDate < DateTime.UtcNow`) cho trạng thái `Overdue`/chặn gia hạn; phạt tính theo chênh lệch ngày lịch `(ReturnDate.Date - DueDate.Date).Days` | Chỉ tính quá hạn sau hết ngày `DueDate.Date 23:59:59Z` |
+| `Overdue` trong `LoanStatusHistory` | Suy diễn động khi `GET` + ghi **1 lần** `Active/Renewed -> Overdue` khi trả sách trễ hạn (trước `Overdue -> Returned`) | Chỉ suy diễn động (không lưu row `Overdue` vào history) hoặc thêm bước đối soát thủ công |
+| Thanh toán tiền phạt (`Payment`) | Thanh toán toàn phần 1 lần (`PaidAmount == Penalty.Amount`, từ chối thiếu/thừa `400`) | Cho phép trả từng phần nhiều lần (`SUM(PaidAmount) == Amount`) |
+| Kiểm tra ISBN checksum | Kiểm tra cấu trúc & độ dài ISBN-10/13 (khớp XSD & DTO), chưa bắt buộc chữ số checksum | Bật kiểm tra thuật toán checksum mod 10/11 ở Backend |
+| Xử lý hết hạn `HoldExpiresAt` (3 ngày) | Tự động chuyển `Expired` (lazy expiration) trong transaction khi mượn/trả/hủy đặt trước | Bổ sung endpoint hoặc worker đối soát định kỳ |
 
 ---
 

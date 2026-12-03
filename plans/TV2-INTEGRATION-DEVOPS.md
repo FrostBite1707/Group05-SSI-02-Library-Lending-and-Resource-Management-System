@@ -105,16 +105,16 @@
 1. **Mục tiêu:** Thiết kế chuẩn `library-catalog.xsd` kiểm tra ISBN, title, authors, category, year, copy code và status; tạo 1 XML hợp lệ và 2 XML không hợp lệ theo yêu cầu SSI-02 *(lưu ý theo Mục II đề bài: XSLT không bắt buộc, giữ đúng phạm vi đơn giản)*.
 2. **Điều kiện tiên quyết:** Thống nhất định dạng danh mục từ `docs/integration.md` (có thể làm song song ngay sau Phase 3).
 3. **Checklist nhiệm vụ:**
-   - [ ] TV2-P4-T1: Viết file `schemas/library-catalog.xsd` (và copy vào `src/Backend/LibraryManagement.Api/Schemas/` khi có Backend).
+   - [ ] TV2-P4-T1: Viết file `schemas/library-catalog.xsd` (và copy vào `src/Backend/LibraryManagement.Api/Schemas/` khi có Backend), áp dụng pattern `ISBN` chuẩn độ dài ISBN-10/13 (`minLength = 10`, `maxLength = 17`, `97[89]([\- ]?[0-9]){10}|([0-9][\- ]?){9}[0-9Xx]`) khớp `docs/integration.md`.
    - [ ] TV2-P4-T2: Tạo `samples/xml/catalog-valid.xml` (1 XML hợp lệ).
-   - [ ] TV2-P4-T3: Tạo `samples/xml/catalog-invalid-schema.xml` (sai cấu trúc/kiểu dữ liệu XSD).
+   - [ ] TV2-P4-T3: Tạo `samples/xml/catalog-invalid-schema.xml` (sai cấu trúc/kiểu dữ liệu XSD, bao gồm cả `ISBN` sai độ dài như `1234`, thiếu `<Authors>`, `Year` ngoài khoảng, `status="Broken"`).
    - [ ] TV2-P4-T4: Tạo `samples/xml/catalog-invalid-business.xml` (đạt XSD nhưng trùng `CopyCode` hoặc vi phạm nghiệp vụ để test rollback).
 4. **Files cần tạo hoặc chỉnh sửa:** `schemas/library-catalog.xsd`, `samples/xml/*.xml`.
 5. **Các bước thực hiện:** Định nghĩa XSD complexType/simpleType/enum, tạo 3 mẫu XML và kiểm thử bằng validator (`xmllint` hoặc Python `xmlschema`/C# `XmlSchemaSet`).
 6. **Output:** Bộ XSD và 3 file XML mẫu hoàn chỉnh.
 7. **Acceptance criteria:**
-   - [ ] `catalog-valid.xml` pass XSD.
-   - [ ] `catalog-invalid-schema.xml` fail XSD với thông báo lỗi rõ ràng.
+   - [ ] `catalog-valid.xml` pass XSD; các ISBN-13 (`978-0132350884`, `978-0-13-235088-4`) và ISBN-10 (`0-306-40615-X`) hợp lệ.
+   - [ ] `catalog-invalid-schema.xml` fail XSD với thông báo lỗi rõ ràng; các chuỗi `ISBN` quá ngắn/sai độ dài như `1234` hay `123456789` **bắt buộc fail XSD**.
 8. **Cách kiểm thử:** Chạy validator kiểm tra cả 3 file XML với `library-catalog.xsd`.
 9. **Dependencies hoặc blockers:** Không có.
 10. **Trạng thái hoàn thành:** `TODO`
@@ -126,22 +126,22 @@
 1. **Mục tiêu:** Xây dựng `XmlCatalogService` và `XmlCatalogController` tái sử dụng trực tiếp `LibraryDbContext` và Entities của TV1 để import/export XML an toàn tuyệt đối (zero partial update).
 2. **Điều kiện tiên quyết:** TV1 Phase 2 (`Models/` và `LibraryDbContext`) `DONE`; TV2 Phase 4 `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV2-P5-T1: Cài đặt XSD validation bằng `XmlSchemaSet` + `XmlReader` trả về danh sách lỗi dòng/cột cụ thể (`400 Bad Request`).
+   - [ ] TV2-P5-T1: Cài đặt XSD validation bằng `XmlSchemaSet` + `XmlReader` trả về `400 Bad Request` kèm mảng `errors[]` dùng key **`camelCase`** (`line`, `column`, `severity`, `message`) khớp middleware của TV1 và UI của TV3.
    - [ ] TV2-P5-T2: Cài đặt `ImportCatalogAsync` chạy trong `BeginTransactionAsync()`, map XML vào `Book`, `Author`, `Publisher`, `Category`, `Copy`, rollback hoàn toàn nếu có bất kỳ lỗi nào.
-   - [ ] TV2-P5-T3: Cài đặt `ExportCatalogAsync` xuất danh mục từ `LibraryDbContext` ra XML đạt chuẩn `library-catalog.xsd`.
+   - [ ] TV2-P5-T3: Cài đặt `ExportCatalogAsync` xuất danh mục từ `LibraryDbContext` ra XML chuẩn `library-catalog.xsd`; bắt buộc ghi trực tiếp ra UTF-8 `MemoryStream`/`XmlWriter` (`new UTF8Encoding(false)`, **tuyệt đối không dùng `StringWriter` mặc định** gây khai báo `utf-16`), trả `Content-Type: application/xml; charset=utf-8` với XML declaration `encoding="utf-8"`.
    - [ ] TV2-P5-T4: Expose `POST /api/xml/catalog/import` và `GET /api/xml/catalog/export` với phân quyền phù hợp.
 4. **Files cần tạo hoặc chỉnh sửa:**
    - `src/Backend/LibraryManagement.Api/Services/XmlCatalogService.cs`
    - `src/Backend/LibraryManagement.Api/Controllers/XmlCatalogController.cs`
    - `src/Backend/LibraryManagement.Api/DTOs/XmlDtos.cs`
-5. **Các bước thực hiện:** Viết service đọc `library-catalog.xsd`, validate trước transaction, thực hiện upsert/insert trong transaction, viết endpoint upload/download.
+5. **Các bước thực hiện:** Viết service đọc `library-catalog.xsd`, validate trước transaction, thực hiện upsert/insert trong transaction, viết endpoint upload/download UTF-8.
 6. **Output:** XML Import/Export API hoàn chỉnh.
 7. **Acceptance criteria:**
    - [ ] File `catalog-valid.xml` import thành công vào SQL Server.
-   - [ ] File `catalog-invalid-schema.xml` bị từ chối ở bước XSD trước khi mở transaction, DB không đổi.
+   - [ ] File `catalog-invalid-schema.xml` bị từ chối ở bước XSD trước khi mở transaction, DB không đổi, và JSON lỗi trả key `camelCase` (`line`, `column`, `severity`, `message`).
    - [ ] File `catalog-invalid-business.xml` rollback sạch sẽ, DB không có dữ liệu nửa vời.
-   - [ ] File export ra validate lại với `library-catalog.xsd` phải pass.
-8. **Cách kiểm thử:** Integration test với `catalog-valid.xml` và 2 file invalid, kiểm tra row count trong DB trước và sau import lỗi.
+   - [ ] **Round-trip test:** Raw bytes tải trực tiếp từ `GET /api/xml/catalog/export` (không chỉnh sửa) mang XML declaration `encoding="utf-8"`, parse chặt thành công bằng XML parser và validate lại với `schemas/library-catalog.xsd` phải pass 100%.
+8. **Cách kiểm thử:** Integration test với `catalog-valid.xml` và 2 file invalid, kiểm tra row count DB trước/sau import lỗi, và tải raw bytes từ `/api/xml/catalog/export` chạy strict parse + XSD validation.
 9. **Dependencies hoặc blockers:** Phụ thuộc `Models/` và `LibraryDbContext` của TV1.
 10. **Trạng thái hoàn thành:** `TODO`
 
@@ -152,19 +152,21 @@
 1. **Mục tiêu:** Cài đặt `ReportService` và `ReportsController` cung cấp đầy đủ 7 chỉ số SSI-02, lọc ngày & dimension, drill-down và export (CSV/JSON/XML).
 2. **Điều kiện tiên quyết:** TV1 Phase 2 (`LibraryDbContext`) và Phase 5–6 (lưu thông `Loan`/`Return`) `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV2-P6-T1: Cài đặt `GET /api/reports/dashboard` (KPIs: `activeLoans`, `overdueLoans`, `availabilityRatePercent`, `averageLoanDurationDays`; `monthlyLendingVolume`; `groupedByCategory`).
+   - [ ] TV2-P6-T1: Cài đặt `GET /api/reports/dashboard` (KPIs: `activeLoans`, `overdueLoans`, `availabilityRatePercent`, `averageLoanDurationDays`; `monthlyLendingVolume`; `groupedByCategory`) kèm **validate `fromDate > toDate` trả `400 Bad Request`** trên mọi endpoint `/api/reports/*`.
    - [ ] TV2-P6-T2: Cài đặt `GET /api/reports/popular-titles` và `GET /api/reports/inactive-items`.
-   - [ ] TV2-P6-T3: Cài đặt `GET /api/reports/drill-down` hỗ trợ click xem danh sách chi tiết theo category/tháng/overdue.
+   - [ ] TV2-P6-T3: Cài đặt `GET /api/reports/drill-down` hỗ trợ đúng từng predicate (`active`, `overdue`, `returned`, `category`, `month`, `book`), đảm bảo nhánh `month` **luôn giao với `[fromDate, toDate]`** và `categoryId`.
    - [ ] TV2-P6-T4: Cài đặt `GET /api/reports/export` hỗ trợ định dạng `csv`, `json`, `xml`.
    - [ ] TV2-P6-T5: Cập nhật bảng bộ dữ liệu mẫu & kết quả kỳ vọng trong `docs/integration.md` khớp đúng Seed Data thật của TV1 (nêu rõ công thức, grouping dimensions, date boundaries và cách xử lý cancelled/inactive records).
 4. **Files cần tạo hoặc chỉnh sửa:**
    - `src/Backend/LibraryManagement.Api/Services/ReportService.cs`
    - `src/Backend/LibraryManagement.Api/Controllers/ReportsController.cs`
    - `src/Backend/LibraryManagement.Api/DTOs/ReportDtos.cs`
-5. **Các bước thực hiện:** Viết truy vấn EF Core / LINQ khớp đúng công thức trong `docs/integration.md`, xử lý date boundaries UTC inclusive và loại trừ `Lost`/`Inactive` hợp lý.
+5. **Các bước thực hiện:** Viết truy vấn EF Core / LINQ khớp đúng công thức trong `docs/integration.md`, xử lý date boundaries UTC inclusive, validate `fromDate <= toDate` và loại trừ `Lost`/`Inactive` hợp lý.
 6. **Output:** Bộ API tổng hợp và xuất báo cáo đầy đủ.
 7. **Acceptance criteria:**
    - [ ] Các số liệu khớp 100% khi tính tay trên dữ liệu Seed Data.
+   - [ ] Gửi `fromDate > toDate` tới `/api/reports/*` trả `400 Bad Request`.
+   - [ ] Tổng số dòng trả về từ `drill-down` (`active`, `overdue`, `returned`, `category`, `month`) khớp 100% với KPI/dòng bảng/cột biểu đồ tương ứng trong cùng filter.
    - [ ] File export CSV mở được bằng Excel/UTF-8 không lỗi font.
 8. **Cách kiểm thử:** Đối chiếu kết quả API với bảng mẫu trong `docs/integration.md` cùng TV4.
 9. **Dependencies hoặc blockers:** Phụ thuộc `LibraryDbContext` và Seed Data của TV1.
@@ -197,7 +199,7 @@
 2. **Điều kiện tiên quyết:** Cả nhóm chốt nền tảng hosting; TV1 Phase 7 và TV2 Phase 7 `DONE`.
 3. **Checklist nhiệm vụ:**
    - [ ] TV2-P8-T1: Hoàn thiện `docker/backend.Dockerfile` từ `docker/backend.Dockerfile.template` (kèm copy `schemas/library-catalog.xsd`).
-   - [ ] TV2-P8-T2: Thiết lập SQL Server và Backend service trên hosting đã chọn kèm biến môi trường Production (`CORS_ALLOWED_ORIGINS` tạm cho phép local dev hoặc wildcard an toàn trước khi có URL Frontend).
+   - [ ] TV2-P8-T2: Thiết lập SQL Server và Backend service trên hosting đã chọn kèm biến môi trường Production (`CORS_ALLOWED_ORIGINS` tạm cho phép local dev hoặc wildcard an toàn trước khi có URL Frontend); **tuyệt đối không deploy với `JWT_SECRET` hoặc `MSSQL_SA_PASSWORD` mẫu từ `.env.example`** (`JWT_SECRET` mới >= 32 ký tự).
    - [ ] TV2-P8-T3: Chạy EF Core Migrations & Seed Data lên Database production và gửi **Deployed Backend URL** cho TV3 (Phase 7) để deploy Frontend; sau khi nhận **Deployed Frontend URL** từ TV3, cập nhật `CORS_ALLOWED_ORIGINS` khớp chính xác URL đó.
    - [ ] TV2-P8-T4: Kích hoạt hoặc cập nhật workflow CD (`cd-backend.yml`) nếu dùng GitHub Actions.
    - [ ] TV2-P8-T5: Ghi nhận đầy đủ nhật ký sử dụng AI của TV2 vào `AI-Usage/` cho các hạng mục bắt buộc của SSI-02 (`reports`, `deployment`).
@@ -206,6 +208,7 @@
 6. **Output:** Deployed Backend API URL và Database hoạt động public qua HTTPS.
 7. **Acceptance criteria:**
    - [ ] `/health` và `/swagger` truy cập được từ Internet.
+   - [ ] Production dùng `JWT_SECRET` riêng (>= 32 ký tự, không phải giá trị mẫu), token tự ký sai secret nhận `401 Unauthorized`, và DB production có bảng `__EFMigrationsHistory`.
    - [ ] 4 demo accounts đăng nhập được trên môi trường deployed.
 8. **Cách kiểm thử:** Gọi API deployed từ Postman/curl và xác nhận không lỗi CORS khi Deployed Frontend của TV3 gọi vào.
 9. **Dependencies hoặc blockers:** Không bị chặn bởi TV3 để deploy Backend; chỉ cần URL Frontend từ TV3 ở bước cập nhật lại `CORS_ALLOWED_ORIGINS` sau khi TV3 Phase 7 deploy xong.
