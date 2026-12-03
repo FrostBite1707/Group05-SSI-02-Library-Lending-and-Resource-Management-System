@@ -1,0 +1,58 @@
+# =============================================================================
+# Backend Dockerfile Template (ASP.NET Core .NET 8)
+# =============================================================================
+# Owner: TV2 (Integration, Data & DevOps)
+#
+# HOW TO ACTIVATE (TV1 / TV2):
+# 1. Wait until TV1 creates the Backend solution and API project, e.g.:
+#      LibraryManagement.sln
+#      src/Backend/LibraryManagement.Api/LibraryManagement.Api.csproj
+# 2. Copy this template to `docker/backend.Dockerfile` (or rename it).
+# 3. Update every `<ProjectName>` / `.csproj` / `.dll` placeholder below if the
+#    actual project name differs from `LibraryManagement.Api`.
+# 4. If TV2 Phase 4/5 places XSD files under `schemas/` or inside the API
+#    project (`Schemas/`), verify they are copied into the runtime image.
+# 5. Uncomment the `backend:` service in `docker-compose.yml`.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Stage 1: Build & Publish (.NET 8 SDK)
+# -----------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+# Copy solution and project files first to leverage Docker layer caching on restore.
+# TODO(TV1/TV2): Verify/update the solution and .csproj paths once Backend exists.
+COPY ["LibraryManagement.sln", "./"]
+COPY ["src/Backend/LibraryManagement.Api/LibraryManagement.Api.csproj", "src/Backend/LibraryManagement.Api/"]
+# TODO(TV1/TV4): If test or classlib projects are referenced by the solution, copy their .csproj files too:
+# COPY ["tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj", "tests/LibraryManagement.Tests/"]
+
+RUN dotnet restore "src/Backend/LibraryManagement.Api/LibraryManagement.Api.csproj"
+
+# Copy remaining source code and publish in Release mode.
+COPY . .
+WORKDIR "/src/src/Backend/LibraryManagement.Api"
+# TODO(TV1/TV2): Update the .csproj filename below if your API project is named differently.
+RUN dotnet publish "LibraryManagement.Api.csproj" -c Release -o /app/publish /p:UseAppHost=false
+
+# -----------------------------------------------------------------------------
+# Stage 2: Runtime (ASP.NET Core 8.0 Runtime)
+# -----------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+WORKDIR /app
+
+# Optional: Install curl if using curl-based container healthchecks (e.g. /health).
+# RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+
+COPY --from=build /app/publish .
+
+# TODO(TV2): If XSD schemas live outside the API project (e.g., /schemas), copy them or
+# ensure LibraryManagement.Api.csproj sets <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>.
+# COPY --from=build /src/schemas ./schemas
+
+# TODO(TV1/TV2): Update `LibraryManagement.Api.dll` below if your assembly name differs.
+ENTRYPOINT ["dotnet", "LibraryManagement.Api.dll"]

@@ -1,0 +1,108 @@
+# =============================================================================
+# CD Backend Workflow Template (INACTIVE)
+# =============================================================================
+# Owner: TV2 (Integration, Data & DevOps)
+#
+# HOW TO ACTIVATE (TV2 Phase 8 — Backend & Database Deployment):
+# 1. Choose your hosting provider (e.g., Render, Railway, Azure App Service,
+#    Fly.io, or a Docker VPS) and provision the production SQL Server database.
+# 2. Configure the required GitHub Repository Secrets / Variables:
+#    - TODO: Add secrets for your chosen provider, for example:
+#        - DEPLOY_HOOK_URL (or AZURE_WEBAPP_PUBLISH_PROFILE / SSH_HOST + SSH_KEY)
+#        - PROD_CONNECTION_STRING (SQL Server connection string for EF migrations)
+#        - BACKEND_BASE_URL (e.g., https://api-ssi02.example.com)
+#        - JWT_SECRET / CORS_ALLOWED_ORIGINS (configured in hosting provider env)
+# 3. Rename this file from `cd-backend.yml.template` to `cd-backend.yml`
+#    and replace all TODO placeholders below with real provider commands.
+# =============================================================================
+
+name: CD — Deploy Backend & Run Migrations
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/Backend/**"
+      - "docker/backend.Dockerfile"
+      - "schemas/**"
+  workflow_dispatch:
+    inputs:
+      run_migrations:
+        description: "Run EF Core database migrations before smoke tests"
+        required: false
+        default: "true"
+        type: string
+
+jobs:
+  deploy-backend:
+    name: Build, Migrate & Deploy Backend
+    runs-on: ubuntu-latest
+    # TODO(TV2): Configure a GitHub Environment (e.g., `production`) for approval/secrets scoping.
+    # environment: production
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore, build, and verify Backend before deploy
+        run: |
+          # TODO(TV1/TV2): Confirm solution path once Backend exists.
+          dotnet restore LibraryManagement.sln
+          dotnet build LibraryManagement.sln --no-restore --configuration Release
+          dotnet test LibraryManagement.sln --no-build --configuration Release
+
+      - name: Apply EF Core migrations to target database (placeholder)
+        if: ${{ github.event_name == 'push' || inputs.run_migrations == 'true' }}
+        env:
+          # TODO(TV2): Configure PROD_CONNECTION_STRING in GitHub Secrets.
+          ConnectionStrings__DefaultConnection: ${{ secrets.PROD_CONNECTION_STRING }}
+        run: |
+          echo "TODO(TV2): Install dotnet-ef and apply migrations against target SQL Server:"
+          echo "  dotnet tool install --global dotnet-ef --version 8.*"
+          echo "  dotnet ef database update --project src/Backend/LibraryManagement.Api --no-build"
+          # Uncomment once PROD_CONNECTION_STRING and Backend project are ready:
+          # dotnet tool install --global dotnet-ef --version 8.*
+          # dotnet ef database update \
+          #   --project src/Backend/LibraryManagement.Api/LibraryManagement.Api.csproj \
+          #   --configuration Release \
+          #   --connection "$ConnectionStrings__DefaultConnection"
+
+      - name: Trigger Backend deployment (placeholder)
+        env:
+          # TODO(TV2): Replace with provider-specific secret (e.g., DEPLOY_HOOK_URL, GHCR push, SSH, Azure CLI).
+          DEPLOY_HOOK_URL: ${{ secrets.DEPLOY_HOOK_URL }}
+        run: |
+          echo "TODO(TV2): Trigger hosting provider deployment here."
+          echo "Example (Render/Railway deploy webhook):"
+          echo "  curl -fsSL -X POST \"\$DEPLOY_HOOK_URL\""
+          # Uncomment when hosting provider and DEPLOY_HOOK_URL secret are configured:
+          # if [ -z "$DEPLOY_HOOK_URL" ]; then
+          #   echo "::error::DEPLOY_HOOK_URL secret is not configured."
+          #   exit 1
+          # fi
+          # curl -fsSL -X POST "$DEPLOY_HOOK_URL"
+
+      - name: Verify deployed /health endpoint and run smoke tests (placeholder)
+        env:
+          # TODO(TV2): Set BACKEND_BASE_URL in GitHub Secrets or Repository Variables.
+          BACKEND_BASE_URL: ${{ secrets.BACKEND_BASE_URL }}
+        run: |
+          echo "TODO(TV2): Poll deployed /health endpoint and verify core API smoke responses:"
+          echo "  curl -fsS \"\${BACKEND_BASE_URL}/health\""
+          echo "  curl -fsS \"\${BACKEND_BASE_URL}/swagger/index.html\""
+          # Uncomment once BACKEND_BASE_URL is live:
+          # for i in $(seq 1 12); do
+          #   if curl -fsS "${BACKEND_BASE_URL}/health"; then
+          #     echo "Health check passed."
+          #     exit 0
+          #   fi
+          #   echo "Waiting for deployed backend ($i/12)..."
+          #   sleep 10
+          # done
+          # echo "::error::Deployed /health check failed after timeout."
+          # exit 1

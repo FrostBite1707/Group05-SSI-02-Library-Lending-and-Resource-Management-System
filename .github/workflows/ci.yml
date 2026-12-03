@@ -1,0 +1,141 @@
+name: CI — Infrastructure & Integration Checks
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  infrastructure-check:
+    name: Infrastructure & Contract Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required repository structure
+        run: |
+          set -euo pipefail
+          required_files=(
+            "README.md"
+            "CHANGELOG.md"
+            "AGENTS.md"
+            "docker-compose.yml"
+            ".env.example"
+          )
+          required_dirs=(
+            "docs"
+            "plans"
+            "AI-Usage"
+          )
+          for f in "${required_files[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing required file: $f"
+              exit 1
+            fi
+          done
+          for d in "${required_dirs[@]}"; do
+            if [ ! -d "$d" ]; then
+              echo "::error::Missing required directory: $d"
+              exit 1
+            fi
+          done
+          echo "All required files and directories are present."
+
+      - name: Ensure .env is not tracked in git
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error::.env must NOT be tracked in git! Remove it with 'git rm --cached .env'."
+            exit 1
+          fi
+          echo "Verified: .env is not tracked in git."
+
+      - name: Validate docker-compose.yml configuration
+        run: |
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose config --quiet
+          echo "docker-compose.yml is valid."
+
+      - name: Conditional XML/XSD validation (TV2 Phase 4)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d "schemas" ] && [ -d "samples/xml" ] && \
+             compgen -G "schemas/*.xsd" > /dev/null && \
+             compgen -G "samples/xml/*.xml" > /dev/null; then
+            if ! command -v xmllint >/dev/null 2>&1; then
+              sudo apt-get update && sudo apt-get install -y --no-install-recommends libxml2-utils
+            fi
+            xsd_file="$(find schemas -maxdepth 1 -name '*.xsd' | sort | head -n 1)"
+            echo "Running xmllint schema validation using: $xsd_file"
+            for xml_file in samples/xml/*.xml; do
+              if [[ "$(basename "$xml_file")" == *invalid-schema* ]]; then
+                if xmllint --noout --schema "$xsd_file" "$xml_file" 2>/dev/null; then
+                  echo "::error::Expected schema validation failure for $xml_file, but it passed."
+                  exit 1
+                else
+                  echo "Verified expected XSD rejection for $xml_file"
+                fi
+              else
+                xmllint --noout --schema "$xsd_file" "$xml_file"
+              fi
+            done
+          else
+            echo "INFO: schemas/*.xsd and samples/xml/*.xml are not both present yet. XML/XSD checks will activate in TV2 Phase 4."
+          fi
+
+  sqlserver-smoke-test:
+    name: SQL Server Container Smoke Test
+    runs-on: ubuntu-latest
+    needs: infrastructure-check
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start SQL Server container and wait for healthy state
+        run: |
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose up -d --wait
+
+      - name: Verify SQL Server connectivity via sqlcmd
+        run: |
+          docker exec ssi02-sqlserver /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "CI_Test_P@ssw0rd123!" -C -Q "SELECT @@VERSION" -b
+
+      - name: Teardown Docker Compose stack and volumes
+        if: always()
+        run: |
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose down -v
+
+  # ---------------------------------------------------------------------------
+  # Backend Build & Test Template (For TV1 & TV2 once src/Backend exists)
+  # ---------------------------------------------------------------------------
+  # Uncomment this job once TV1 creates LibraryManagement.sln and
+  # src/Backend/LibraryManagement.Api/, and TV2 finalizes docker/backend.Dockerfile.
+  #
+  # backend-build-test:
+  #   name: Backend Build, Test & Docker Image Check
+  #   runs-on: ubuntu-latest
+  #   needs: infrastructure-check
+  #
+  #   steps:
+  #     - name: Checkout repository
+  #       uses: actions/checkout@v4
+  #
+  #     - name: Setup .NET 8 SDK
+  #       uses: actions/setup-dotnet@v4
+  #       with:
+  #         dotnet-version: "8.0.x"
+  #
+  #     - name: Restore dependencies
+  #       run: dotnet restore LibraryManagement.sln
+  #
+  #     - name: Build solution
+  #       run: dotnet build LibraryManagement.sln --no-restore --configuration Release
+  #
+  #     - name: Run automated tests
+  #       run: dotnet test LibraryManagement.sln --no-build --configuration Release --verbosity normal
+  #
+  #     - name: Build Backend Docker image
+  #       run: docker build -f docker/backend.Dockerfile -t ssi02-backend:ci-check .
