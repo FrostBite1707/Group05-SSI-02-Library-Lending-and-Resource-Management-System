@@ -105,19 +105,19 @@
 1. **Mục tiêu:** Thiết kế chuẩn `library-catalog.xsd` kiểm tra ISBN, title, authors, category, year, copy code và status; tạo 1 XML hợp lệ và 2 XML không hợp lệ theo yêu cầu SSI-02 *(lưu ý theo Mục II đề bài: XSLT không bắt buộc, giữ đúng phạm vi đơn giản)*.
 2. **Điều kiện tiên quyết:** Thống nhất định dạng danh mục từ `docs/integration.md` (có thể làm song song ngay sau Phase 3).
 3. **Checklist nhiệm vụ:**
-   - [ ] TV2-P4-T1: Viết file `schemas/library-catalog.xsd` (và copy vào `src/Backend/LibraryManagement.Api/Schemas/` khi có Backend), áp dụng pattern `ISBN` chuẩn độ dài ISBN-10/13 (`minLength = 10`, `maxLength = 17`, `97[89]([\- ]?[0-9]){10}|([0-9][\- ]?){9}[0-9Xx]`) khớp `docs/integration.md`.
-   - [ ] TV2-P4-T2: Tạo `samples/xml/catalog-valid.xml` (1 XML hợp lệ).
-   - [ ] TV2-P4-T3: Tạo `samples/xml/catalog-invalid-schema.xml` (sai cấu trúc/kiểu dữ liệu XSD, bao gồm cả `ISBN` sai độ dài như `1234`, thiếu `<Authors>`, `Year` ngoài khoảng, `status="Broken"`).
-   - [ ] TV2-P4-T4: Tạo `samples/xml/catalog-invalid-business.xml` (đạt XSD nhưng trùng `CopyCode` hoặc vi phạm nghiệp vụ để test rollback).
+   - [x] TV2-P4-T1: Viết file `schemas/library-catalog.xsd` (và copy vào `src/Backend/LibraryManagement.Api/Schemas/` khi có Backend), áp dụng pattern `ISBN` chuẩn độ dài ISBN-10/13 (`minLength = 10`, `maxLength = 17`, `97[89]([\- ]?[0-9]){10}|([0-9][\- ]?){9}[0-9Xx]`) khớp `docs/integration.md`.
+   - [x] TV2-P4-T2: Tạo `samples/xml/catalog-valid.xml` (1 XML hợp lệ).
+   - [x] TV2-P4-T3: Tạo `samples/xml/catalog-invalid-schema.xml` (sai cấu trúc/kiểu dữ liệu XSD, bao gồm cả `ISBN` sai độ dài như `1234`, thiếu `<Authors>`, `Year` ngoài khoảng, `status="Broken"`).
+   - [x] TV2-P4-T4: Tạo `samples/xml/catalog-invalid-business.xml` (đạt XSD nhưng trùng `CopyCode` hoặc vi phạm nghiệp vụ để test rollback).
 4. **Files cần tạo hoặc chỉnh sửa:** `schemas/library-catalog.xsd`, `samples/xml/*.xml`.
-5. **Các bước thực hiện:** Định nghĩa XSD complexType/simpleType/enum, tạo 3 mẫu XML và kiểm thử bằng validator (`xmllint` hoặc Python `xmlschema`/C# `XmlSchemaSet`).
+5. **Các bước thực hiện:** Định nghĩa XSD complexType/simpleType/enum, tạo 3 mẫu XML và kiểm thử bằng validator (`xmllint` hoặc Python `xmlschema`/C# `XmlSchemaSet`/JDK Xerces XSD 1.0).
 6. **Output:** Bộ XSD và 3 file XML mẫu hoàn chỉnh.
 7. **Acceptance criteria:**
-   - [ ] `catalog-valid.xml` pass XSD; các ISBN-13 (`978-0132350884`, `978-0-13-235088-4`) và ISBN-10 (`0-306-40615-X`) hợp lệ.
-   - [ ] `catalog-invalid-schema.xml` fail XSD với thông báo lỗi rõ ràng; các chuỗi `ISBN` quá ngắn/sai độ dài như `1234` hay `123456789` **bắt buộc fail XSD**.
+   - [x] `catalog-valid.xml` pass XSD; các ISBN-13 (`978-0132350884`, `978-0-13-235088-4`) và ISBN-10 (`0-306-40615-X`) hợp lệ.
+   - [x] `catalog-invalid-schema.xml` fail XSD với thông báo lỗi rõ ràng; các chuỗi `ISBN` quá ngắn/sai độ dài như `1234` hay `123456789` **bắt buộc fail XSD**.
 8. **Cách kiểm thử:** Chạy validator kiểm tra cả 3 file XML với `library-catalog.xsd`.
-9. **Dependencies hoặc blockers:** Không có.
-10. **Trạng thái hoàn thành:** `TODO`
+9. **Dependencies hoặc blockers:** Không có *(lưu ý nhỏ: khi có `src/Backend/LibraryManagement.Api/` từ TV1 sẽ copy thêm `library-catalog.xsd` vào `Schemas/` ở đầu Phase 5)*.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -240,7 +240,7 @@
 - [x] Phase 1 – Repository & Development Environment
 - [ ] Phase 2 – Docker, SQL Server & Full-Stack Compose Prep *(SQL Server & Compose/Nginx prep `DONE`; kích hoạt `docker/backend.Dockerfile`, `docker/frontend.Dockerfile` và test full-stack `BLOCKED` chờ TV1 & TV3)*
 - [ ] Phase 3 – CI/CD Foundation *(Infra CI & auto-conditional BE/FE CI `DONE`; chạy thật BE/FE CI `BLOCKED` chờ TV1 & TV3)*
-- [ ] Phase 4 – XML Data Contract & XSD
+- [x] Phase 4 – XML Data Contract & XSD *(đã tạo `schemas/library-catalog.xsd` + 3 mẫu XML và kiểm chứng W3C XSD 1.0)*
 - [ ] Phase 5 – XML Import/Export Integration
 - [ ] Phase 6 – Data Aggregation & Reporting APIs
 - [ ] Phase 7 – Backend–Frontend Integration
