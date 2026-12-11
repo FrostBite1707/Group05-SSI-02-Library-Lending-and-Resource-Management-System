@@ -3,7 +3,7 @@
 - **Owner:** TV3 (Frontend Lead)
 - **Objective:** Xây dựng Web Frontend (>= 5 business screens), giao diện đăng nhập & điều hướng theo vai trò (4 roles), client-side validation, tích hợp đầy đủ REST APIs của TV1 & TV2, màn hình XML Import/Export, Dashboard (KPIs, grouped table, 2 chart types, filters, drill-down, export) và deploy Frontend gọi được Deployed Backend.
 - **Dependencies:** `docs/api-contract.md`; Backend Auth/CRUD của TV1; XML & Reporting APIs + Deployed Backend URL từ TV2.
-- **Current status:** `TODO`
+- **Current status:** `IN PROGRESS`
 - **Danh sách Phase:**
   - Phase 1: Frontend Setup
   - Phase 2: Authentication & Role-based UI
@@ -25,19 +25,19 @@
 1. **Mục tiêu:** Khởi tạo Web Frontend bằng **ASP.NET Core MVC (hoặc Razor Pages)**, cấu hình routing, typed `HttpClient` + `DelegatingHandler` (đọc `ApiSettings__BaseUrl`) và layout khung (`_Layout.cshtml`).
 2. **Điều kiện tiên quyết:** Đã cài .NET SDK (không dùng Node.js/npm/React); thống nhất dùng ASP.NET Core MVC/Razor Pages.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV3-P1-T1: Khởi tạo project tại `src/Frontend/LibraryManagement.Web/` bằng `dotnet new mvc` (hoặc `dotnet new webapp`).
-   - [ ] TV3-P1-T2: Cấu hình `appsettings.json` / `src/Frontend/.env.example` (`ApiSettings__BaseUrl`), tạo `ApiClient` / `AuthHeaderHandler` (`HttpClient`) tự gắn JWT Bearer token từ session/cookie, parse thống nhất error envelope `camelCase` (`{ status, title, detail, errors }`) và **xử lý tập trung `401 Unauthorized`** (tự xóa session/cookie và điều hướng về `/Account/Login` kèm thông báo).
-   - [ ] TV3-P1-T3: Tạo layout chung `_Layout.cshtml` **responsive tới viewport mobile `390px`** (Sidebar/Navbar Bootstrap thu gọn được trên mobile, bảng bọc `.table-responsive` / `overflow-x: auto`, chart co giãn theo container, Header hiển thị user & role, Alert/Toast thông báo lỗi API).
+   - [x] TV3-P1-T1: Khởi tạo project tại `src/Frontend/LibraryManagement.Web/` bằng `dotnet new mvc` (hoặc `dotnet new webapp`).
+   - [x] TV3-P1-T2: Cấu hình `appsettings.json` / `src/Frontend/.env.example` (`ApiSettings__BaseUrl`), tạo `ApiClient` / `AuthHeaderHandler` (`HttpClient`) tự gắn JWT Bearer token từ session/cookie, parse thống nhất error envelope `camelCase` (`{ status, title, detail, errors }`) và **xử lý tập trung `401 Unauthorized`** (tự xóa session/cookie và điều hướng về `/Account/Login` kèm thông báo).
+   - [x] TV3-P1-T3: Tạo layout chung `_Layout.cshtml` **responsive tới viewport mobile `390px`** (Sidebar/Navbar Bootstrap thu gọn được trên mobile, bảng bọc `.table-responsive` / `overflow-x: auto`, chart co giãn theo container, Header hiển thị user & role, Alert/Toast thông báo lỗi API).
 4. **Files cần tạo hoặc chỉnh sửa:** `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`, `src/Frontend/LibraryManagement.Web/Program.cs`, `src/Frontend/LibraryManagement.Web/appsettings.json`, `src/Frontend/LibraryManagement.Web/Services/ApiClient.cs`, `src/Frontend/LibraryManagement.Web/Views/Shared/_Layout.cshtml`.
 5. **Các bước thực hiện:** Chạy `dotnet new mvc`, cấu hình Cookie/Session + `HttpClient`, tích hợp Chart.js (qua CDN hoặc `wwwroot/lib/`), tạo API client chuẩn.
 6. **Output:** Khung Frontend ASP.NET Core MVC chạy được local và build không lỗi.
 7. **Acceptance criteria:**
-   - [ ] `dotnet build` thành công.
-   - [ ] Đọc đúng biến cấu hình `ApiSettings:BaseUrl` (`ApiSettings__BaseUrl`).
+   - [x] `dotnet build` thành công.
+   - [x] Đọc đúng biến cấu hình `ApiSettings:BaseUrl` (`ApiSettings__BaseUrl`).
    - [ ] Ở viewport `390x844` không có thanh cuộn ngang ở cấp toàn trang (`scrollWidth <= innerWidth`).
 8. **Cách kiểm thử:** Chạy `dotnet run` và `dotnet build`.
 9. **Dependencies hoặc blockers:** Không phụ thuộc Node.js/npm.
-10. **Trạng thái hoàn thành:** `TODO`
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet build` `DONE`; chờ kiểm tra browser `390x844` khi chạy runtime)*
 
 ---
 
@@ -46,9 +46,9 @@
 1. **Mục tiêu:** Xây dựng màn hình Login/Register, lưu trạng thái phiên đăng nhập và phân quyền điều hướng (Role-based navigation & Protected Routes) cho 4 roles.
 2. **Điều kiện tiên quyết:** TV3 Phase 1 `DONE`; TV1 Phase 3 (`/api/auth/*`) sẵn sàng để test thật.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV3-P2-T1: Tạo trang Login & Register (`AccountController` + Razor Views) kèm validation (`DataAnnotations` / client-side).
-   - [ ] TV3-P2-T2: Lưu JWT token và thông tin user/role an toàn trong Session/Cookie Auth (`HttpContext.Session` hoặc Cookie Claims), hỗ trợ logout và đồng bộ với handler `401` (xóa session ngay khi token hết hạn hoặc không hợp lệ).
-   - [ ] TV3-P2-T3: Ẩn/hiện menu trong `_Layout.cshtml` và chặn truy cập Controller/Action theo vai trò (`Administrator`, `Librarian`, `Reader`, `LibraryManager`).
+   - [x] TV3-P2-T1: Tạo trang Login & Register (`AccountController` + Razor Views) kèm validation (`DataAnnotations` / client-side).
+   - [x] TV3-P2-T2: Lưu JWT token và thông tin user/role an toàn trong Session/Cookie Auth (`HttpContext.Session` hoặc Cookie Claims), hỗ trợ logout và đồng bộ với handler `401` (xóa session ngay khi token hết hạn hoặc không hợp lệ).
+   - [x] TV3-P2-T3: Ẩn/hiện menu trong `_Layout.cshtml` và chặn truy cập Controller/Action theo vai trò (`Administrator`, `Librarian`, `Reader`, `LibraryManager`).
 4. **Files cần tạo hoặc chỉnh sửa:** `Controllers/AccountController.cs`, `Views/Account/Login.cshtml`, `Views/Account/Register.cshtml`, `Filters/RequireRoleAttribute.cs`.
 5. **Các bước thực hiện:** Thiết kế form login, xử lý `401`/`403` từ API, cấu hình role filter/guard.
 6. **Output:** Đăng nhập và phân quyền giao diện hoạt động cho cả 4 roles.
@@ -58,7 +58,7 @@
    - [ ] Truy cập trái phép route chuyển về trang thông báo hoặc login.
 8. **Cách kiểm thử:** Đăng nhập lần lượt bằng 4 demo accounts và kiểm tra menu/route.
 9. **Dependencies hoặc blockers:** Phụ thuộc `POST /api/auth/login` của TV1.
-10. **Trạng thái hoàn thành:** `TODO`
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet build` `DONE`; chờ test đăng nhập thực tế với 4 demo accounts khi Backend chạy local)*
 
 ---
 

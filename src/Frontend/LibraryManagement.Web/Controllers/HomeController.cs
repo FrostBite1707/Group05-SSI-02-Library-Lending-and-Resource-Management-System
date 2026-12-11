@@ -1,21 +1,25 @@
 using System.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using LibraryManagement.Web.Models;
+using LibraryManagement.Web.Services;
 
 namespace LibraryManagement.Web.Controllers;
 
 public class HomeController : Controller
 {
     private readonly ILogger<HomeController> _logger;
+    private readonly IAuthService _authService;
 
-    public HomeController(ILogger<HomeController> logger)
+    public HomeController(ILogger<HomeController> logger, IAuthService authService)
     {
         _logger = logger;
+        _authService = authService;
     }
 
     public IActionResult Index()
     {
-        return View();
+        var currentUser = _authService.GetCurrentUser();
+        return View(currentUser);
     }
 
     public IActionResult Privacy()

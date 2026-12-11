@@ -1,8 +1,70 @@
-﻿@{
-    ViewData["Title"] = "Home Page";
+@model LibraryManagement.Web.Models.CurrentUserInfo
+@{
+    ViewData["Title"] = "Home";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="py-4">
+    <div class="p-4 p-md-5 mb-4 bg-light rounded-3 border">
+        <h1 class="h2 fw-bold">SSI-02 Library Lending &amp; Resource Management</h1>
+        <p class="text-muted mb-3">
+            ASP.NET Core MVC Web Frontend connected to the Library Management REST API.
+        </p>
+
+        @if (Model.IsAuthenticated)
+        {
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="badge bg-primary fs-6">Role: @Model.Role</span>
+                <span class="text-secondary">Signed in as <strong>@Model.Username</strong> (@Model.Email)</span>
+            </div>
+        }
+        else
+        {
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-primary" asp-controller="Account" asp-action="Login">Sign In</a>
+                <a class="btn btn-outline-primary" asp-controller="Account" asp-action="Register">Create Reader Account</a>
+            </div>
+        }
+    </div>
+
+    @if (Model.IsAuthenticated)
+    {
+        <div class="row g-3">
+            <div class="col-12 col-md-6 col-lg-4">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">Catalogue &amp; Loans</h2>
+                        <p class="card-text text-muted small">
+                            Browse books, check copy availability, and manage lending workflows (Phase 3–4).
+                        </p>
+                    </div>
+                </div>
+            </div>
+            @if (Model.Role is "Administrator" or "Librarian" or "LibraryManager")
+            {
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h2 class="h5 card-title">XML &amp; Reports</h2>
+                            <p class="card-text text-muted small">
+                                Import/Export XSD-validated XML catalog and view KPI Dashboard (Phase 5–6).
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            }
+            @if (Model.Role == "Administrator")
+            {
+                <div class="col-12 col-md-6 col-lg-4">
+                    <div class="card h-100 shadow-sm">
+                        <div class="card-body">
+                            <h2 class="h5 card-title">System Administration</h2>
+                            <p class="card-text text-muted small">
+                                Manage staff/reader accounts, role assignments, and account status.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    }
 </div>

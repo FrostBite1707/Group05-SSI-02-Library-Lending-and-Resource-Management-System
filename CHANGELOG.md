@@ -24,9 +24,11 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 - **Changes:**
   - Chuyển kế hoạch Frontend từ React/TypeScript/Vite (Node.js) sang **ASP.NET Core MVC / Razor Pages** (`.NET`, `HttpClient` + `DelegatingHandler` đọc `ApiSettings__BaseUrl`, Session/Cookie Auth, Bootstrap + Chart.js CDN) trong `plans/TV3-FRONTEND.md` và `src/Frontend/README.md`.
   - Đồng bộ tài liệu kiến trúc và triển khai trong `docs/architecture.md`, `docs/api-contract.md` và `docs/deployment.md`.
+  - Hoàn thiện khung Tuần 1 Frontend (`TV3-P1-T1`..`T3`, `TV3-P2-T1`..`T3`) tại `src/Frontend/LibraryManagement.Web/`: `ApiClient`, `AuthHeaderHandler`, `UnauthorizedExceptionFilter` (`401`), `_Layout.cshtml` responsive `390px`, `AuthService` (Session), `AccountController` (`Login`/`Register`/`Logout`/`AccessDenied`) và `RequireRoleAttribute` cho 4 roles.
 - **Verification & Blockers:**
+  - `dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --configuration Release --no-restore` pass (`0 Warning, 0 Error`).
   - Đã kiểm tra nhất quán tài liệu (`plans/TV3-FRONTEND.md`, `src/Frontend/README.md`, `docs/`).
-  - **Next / Note:** Phần `docker/frontend.Dockerfile.template`, `.github/workflows/ci.yml` (`frontend-ci`) và `plans/TV2-INTEGRATION-DEVOPS.md` của TV2 vẫn giữ cấu hình cũ chờ TV2 đồng bộ sang `.NET` khi tích hợp.
+  - **Next / Note:** Phần E2E đăng nhập 4 demo accounts và kiểm tra browser `390x844` chờ tích hợp Backend; phần `docker/frontend.Dockerfile.template`, `.github/workflows/ci.yml` (`frontend-ci`) và `plans/TV2-INTEGRATION-DEVOPS.md` của TV2 giữ nguyên cấu hình cũ chờ TV2 đồng bộ sang `.NET`.
 
 ---
 
