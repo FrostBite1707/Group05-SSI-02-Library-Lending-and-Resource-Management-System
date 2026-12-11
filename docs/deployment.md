@@ -10,8 +10,7 @@
 Cài đặt các công cụ tối thiểu sau trên máy phát triển:
 - **Git** (`>= 2.40`)
 - **Docker** & **Docker Compose** (v2+)
-- **.NET 8.0 SDK** (dùng cho Backend của TV1 và tích hợp của TV2)
-- **Node.js 20 LTS + npm** (dùng cho Frontend của TV3)
+- **.NET SDK** (dùng cho Backend của TV1, tích hợp của TV2 và Web Frontend ASP.NET Core MVC/Razor của TV3; không yêu cầu Node.js)
 
 ---
 
@@ -139,10 +138,10 @@ dotnet ef database update
    - Chạy EF Core Migrations & Seed Data tự động hoặc qua script một lần khi khởi động.
    - Đảm bảo bật Swagger ở môi trường demo (hoặc `/swagger`) và có endpoint `/health`.
 2. **Tầng Web Frontend (TV3 phụ trách, TV2 hỗ trợ):**
-   - Build bản production (`npm run build`).
-   - Deploy lên Cloudflare Pages, Vercel hoặc GitHub Pages.
-   - Cấu hình biến môi trường `VITE_API_BASE_URL` trỏ tới **Deployed Backend URL** (HTTPS).
-   - Cập nhật `CORS_ALLOWED_ORIGINS` trên Backend khớp với URL Frontend đã deploy.
+   - Build bản production (`dotnet publish -c Release`).
+   - Deploy lên Render, Railway, Azure App Service hoặc VPS/Docker (tách riêng với tầng Backend).
+   - Cấu hình biến môi trường `ApiSettings__BaseUrl` trỏ tới **Deployed Backend URL** (HTTPS).
+   - Cập nhật `CORS_ALLOWED_ORIGINS` trên Backend khớp với URL Frontend đã deploy (nếu có request trực tiếp từ browser).
 
 ---
 

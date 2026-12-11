@@ -17,6 +17,19 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
+## [2026-12-11]
+
+- **Member:** `TV3` (Frontend Lead)
+- **Plan & Phase:** `plans/TV3-FRONTEND.md` — Cập nhật định hướng kỹ thuật trước Phase 1 (`TODO`)
+- **Changes:**
+  - Chuyển kế hoạch Frontend từ React/TypeScript/Vite (Node.js) sang **ASP.NET Core MVC / Razor Pages** (`.NET`, `HttpClient` + `DelegatingHandler` đọc `ApiSettings__BaseUrl`, Session/Cookie Auth, Bootstrap + Chart.js CDN) trong `plans/TV3-FRONTEND.md` và `src/Frontend/README.md`.
+  - Đồng bộ tài liệu kiến trúc và triển khai trong `docs/architecture.md`, `docs/api-contract.md` và `docs/deployment.md`.
+- **Verification & Blockers:**
+  - Đã kiểm tra nhất quán tài liệu (`plans/TV3-FRONTEND.md`, `src/Frontend/README.md`, `docs/`).
+  - **Next / Note:** Phần `docker/frontend.Dockerfile.template`, `.github/workflows/ci.yml` (`frontend-ci`) và `plans/TV2-INTEGRATION-DEVOPS.md` của TV2 vẫn giữ cấu hình cũ chờ TV2 đồng bộ sang `.NET` khi tích hợp.
+
+---
+
 ## [2026-12-04]
 
 - **Member:** `TV2` (Integration, Data & DevOps)
