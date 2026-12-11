@@ -30,4 +30,5 @@ Tài liệu tổng hợp đánh giá phản biện về hiệu quả, rủi ro k
 ## 3. Nhận xét & Bài học kinh nghiệm (Tổng kết cuối kỳ)
 
 - **Giai đoạn khởi tạo (`2026-12-03`):** AI giúp tăng tốc việc chuẩn hóa tài liệu kỹ thuật (`docs/`), lộ trình 4 thành viên (`plans/`) và khung kiểm soát chất lượng (`AI-Usage/`), nhưng con người bắt buộc phải kiểm soát phạm vi để tránh overengineering, tránh tạo mã giả và đảm bảo mọi thông số môi trường (như image SQL Server và path `sqlcmd`) khớp thực tế.
+- **Giai đoạn khởi tạo Frontend (`2026-12-11`):** Khi AI đề xuất stack React/Vite theo thói quen phổ biến, TV3 chủ động đánh giá sự tương thích của nhóm, từ chối phụ thuộc Node.js và điều chỉnh sang ASP.NET Core MVC (.NET 8) cùng quy trình commit từng bước có kiểm chứng `dotnet build --configuration Release` sạch lỗi.
 - *(Các thành viên tiếp tục bổ sung nhận xét qua từng milestone M2–M5 trước khi tổng hợp vào Final Report).*
