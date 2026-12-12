@@ -96,8 +96,8 @@ flowchart LR
 | Thành viên | Trạng thái tổng thể | Phase đang mở / Tiếp theo | Blockers hiện tại |
 |---|---|---|---|
 | **TV1** | `TODO` | Phase 1: Backend Setup & Architecture | Chờ chốt phiên bản .NET 8 LTS & tham số nghiệp vụ |
-| **TV2** | `IN PROGRESS` | Đã xong Foundation (Phase 1, SQL Server & Compose/Nginx prep, Infra CI) và **Phase 4 (XML/XSD + 3 mẫu XML)**; tiếp theo chờ **Phase 5–6** | Kích hoạt full-stack `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`, `backend-ci`/`frontend-ci` & Phase 5–6 chờ TV1 (`src/Backend/`) và TV3 (`src/Frontend/`) |
-| **TV3** | `TODO` | Phase 1: Frontend Setup | Chờ TV3 xác nhận framework & TV1 hoàn thành API Auth/CRUD |
+| **TV2** | `IN PROGRESS` | Đã xong Foundation (Phase 1, SQL Server & Compose prep, Infra CI) và **Phase 4 (XML/XSD + 3 mẫu XML)**; đã đồng bộ Compose/CI sang ASP.NET Core MVC; tiếp theo chờ **Phase 5–6** | Kích hoạt full-stack `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`, `backend-ci`/`frontend-ci` & Phase 5–6 chờ TV1 (`src/Backend/`) và TV3 (`src/Frontend/`) |
+| **TV3** | `TODO` | Phase 1: Frontend Setup (ASP.NET Core MVC) | Đã chốt **ASP.NET Core MVC / Razor Pages (.NET 8 LTS)**; chờ TV1 hoàn thành API Auth/CRUD để tích hợp |
 | **TV4** | `TODO` | Phase 1: Test Planning & AI-Usage Setup | Có thể bắt đầu Phase 1 ngay dựa trên `docs/` |
 
 ---

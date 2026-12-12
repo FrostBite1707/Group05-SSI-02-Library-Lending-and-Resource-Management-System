@@ -9,7 +9,7 @@
 
 - **Base URL (Local):**
   - Chạy Backend trực tiếp (`dotnet run`): theo port Kestrel trong `launchSettings.json` (ví dụ `http://localhost:5000/api` hoặc `http://localhost:5180/api`).
-  - Chạy qua Docker Compose (`docker-compose.yml`): Backend ở `http://localhost:8080/api`, hoặc gọi qua Nginx reverse proxy từ Frontend tại `/api` (`http://localhost:3000/api`).
+  - Chạy qua Docker Compose (`docker-compose.yml`): Backend ở `http://localhost:8080/api`; Web Frontend ASP.NET Core MVC gọi Backend qua `http://localhost:8080/api` (host) hoặc `http://backend:8080/api` (mạng nội bộ Docker Compose).
 - **Base URL (Deployed):** Cấu hình qua biến môi trường Frontend `ApiSettings__BaseUrl` (trong `appsettings.json` hoặc environment variable).
 - **Format:** `application/json; charset=utf-8` (trừ XML import dùng `multipart/form-data`, XML export dùng `application/xml; charset=utf-8` với XML declaration `encoding="utf-8"` khớp byte stream, và CSV export dùng `text/csv; charset=utf-8`).
 - **Naming:** JSON property sử dụng `camelCase` đồng nhất cho **cả Controllers lẫn `ExceptionHandlingMiddleware`** (kể cả mọi object lồng trong mảng `errors[]`).

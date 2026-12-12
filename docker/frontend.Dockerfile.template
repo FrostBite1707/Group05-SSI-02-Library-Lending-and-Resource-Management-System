@@ -1,40 +1,47 @@
 # =============================================================================
-# Frontend Dockerfile Template (React / Vite SPA + Nginx Reverse Proxy)
+# Frontend Dockerfile Template (ASP.NET Core MVC / Razor Pages .NET 8)
 # =============================================================================
 # Owner: TV3 (Frontend Lead) & TV2 (DevOps)
 #
 # HOW TO ACTIVATE (TV3 / TV2):
-# 1. Wait until TV3 creates the Frontend project in `src/Frontend/` (with `package.json`).
+# 1. Wait until TV3 pushes the ASP.NET Core MVC project under `src/Frontend/`,
+#    e.g. `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`.
 # 2. Copy this template to `docker/frontend.Dockerfile`.
-# 3. Nginx serves the static SPA and reverse-proxies `/api/` -> `http://backend:8080`,
-#    so the default `VITE_API_BASE_URL=/api` works on the same origin without CORS issues.
+# 3. In Docker Compose, Frontend calls Backend over the internal network using
+#    `ApiSettings__BaseUrl=http://backend:8080/api`.
 # 4. Run `./scripts/up.sh` or `docker compose --profile full up -d --build --wait`
 #    (or remove `profiles:` in `docker-compose.yml` to use `docker compose up -d --build`).
 # =============================================================================
 
 # -----------------------------------------------------------------------------
-# Stage 1: Build static bundle (Node.js 20)
+# Stage 1: Build & Publish (.NET 8 SDK)
 # -----------------------------------------------------------------------------
-FROM node:20-alpine AS build
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+# Copy .csproj first to leverage Docker layer caching on restore.
+# TODO(TV3/TV2): Update project path/name if different from LibraryManagement.Web.
+COPY ["src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj", "src/Frontend/LibraryManagement.Web/"]
+RUN dotnet restore "src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj"
+
+# Copy remaining source code and publish in Release mode.
+COPY src/Frontend/ src/Frontend/
+WORKDIR "/src/src/Frontend/LibraryManagement.Web"
+RUN dotnet publish "LibraryManagement.Web.csproj" -c Release -o /app/publish /p:UseAppHost=false
+
+# -----------------------------------------------------------------------------
+# Stage 2: Runtime (ASP.NET Core 8.0 Runtime)
+# -----------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
 WORKDIR /app
 
-COPY src/Frontend/package*.json ./
-RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
+# Install curl for Docker Compose healthcheck
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
-COPY src/Frontend/ ./
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
 
-# Default `/api` works via Nginx reverse proxy in Docker Compose
-ARG VITE_API_BASE_URL=/api
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+COPY --from=build /app/publish .
 
-RUN npm run build
-
-# -----------------------------------------------------------------------------
-# Stage 2: Serve SPA with Nginx + /api reverse proxy
-# -----------------------------------------------------------------------------
-FROM nginx:1.27-alpine AS final
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=build /app/dist /usr/share/nginx/html
-
-EXPOSE 80
-CMD ["nginx", "-g", "daemon off;"]
+# TODO(TV3/TV2): Update `LibraryManagement.Web.dll` if assembly name differs.
+ENTRYPOINT ["dotnet", "LibraryManagement.Web.dll"]
