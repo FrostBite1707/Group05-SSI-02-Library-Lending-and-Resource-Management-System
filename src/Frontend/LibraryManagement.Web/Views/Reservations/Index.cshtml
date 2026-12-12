@@ -1,0 +1,90 @@
+@model LibraryManagement.Web.Controllers.ReservationListViewModel
+@using LibraryManagement.Web.Services
+@{
+    ViewData["Title"] = "Reservations";
+    var role = Context.Session.GetString(AuthSessionKeys.Role);
+    var isStaff = role is "Administrator" or "Librarian";
+}
+
+<h1 class="h3 mb-3">Reservations (FIFO Queue)</h1>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+<div class="card card-body bg-light mb-3 shadow-sm">
+    <h2 class="h6 mb-2">Place a Reservation</h2>
+    <form asp-action="Create" method="post" class="row g-2 align-items-end">
+        @Html.AntiForgeryToken()
+        @if (isStaff)
+        {
+            <div class="col-6 col-md-3">
+                <label class="form-label small mb-1" for="readerId">Reader ID</label>
+                <input id="readerId" name="readerId" type="number" min="1" required class="form-control form-control-sm" />
+            </div>
+        }
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1" for="bookId">Book ID</label>
+            <input id="bookId" name="bookId" type="number" min="1" required class="form-control form-control-sm" />
+        </div>
+        <div class="col-12 col-md-3">
+            <button type="submit" class="btn btn-primary btn-sm w-100">Reserve Book</button>
+        </div>
+    </form>
+</div>
+
+<div class="table-responsive shadow-sm rounded border">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th>#</th>
+                <th>Queue Pos</th>
+                <th>Reader</th>
+                <th>Book</th>
+                <th>Reserved At</th>
+                <th>Hold Expires</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Reservations.Count == 0)
+            {
+                <tr><td colspan="8" class="text-center text-muted py-4">No reservations found.</td></tr>
+            }
+            else
+            {
+                @foreach (var r in Model.Reservations)
+                {
+                    var badgeClass = r.Status switch
+                    {
+                        "Pending" => "bg-warning text-dark",
+                        "ReadyForPickup" => "bg-success",
+                        "Fulfilled" => "bg-primary",
+                        "Cancelled" or "Expired" => "bg-secondary",
+                        _ => "bg-secondary"
+                    };
+                    <tr>
+                        <td>@r.Id</td>
+                        <td><span class="badge bg-dark">#@r.QueuePosition</span></td>
+                        <td>@r.ReaderName</td>
+                        <td>@r.BookTitle</td>
+                        <td class="text-nowrap">@r.ReservedAt.ToString("yyyy-MM-dd HH:mm")</td>
+                        <td class="text-nowrap">@(r.HoldExpiresAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
+                        <td><span class="badge @badgeClass">@r.Status</span></td>
+                        <td class="text-end">
+                            @if (r.Status is "Pending" or "ReadyForPickup")
+                            {
+                                <form asp-action="Cancel" asp-route-id="@r.Id" method="post" onsubmit="return confirm('Cancel this reservation?');">
+                                    @Html.AntiForgeryToken()
+                                    <button type="submit" class="btn btn-outline-danger btn-sm">Cancel</button>
+                                </form>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
