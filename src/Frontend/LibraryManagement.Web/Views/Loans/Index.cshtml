@@ -1,0 +1,100 @@
+@model LibraryManagement.Web.Controllers.LoanListViewModel
+@using LibraryManagement.Web.Services
+@{
+    ViewData["Title"] = "Loans";
+    var role = Context.Session.GetString(AuthSessionKeys.Role);
+    var canManage = role is "Administrator" or "Librarian";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Loans</h1>
+    <form method="get" class="d-flex gap-2 align-items-center">
+        <select name="status" class="form-select form-select-sm" style="width: auto;">
+            <option value="" selected="@(string.IsNullOrEmpty(Model.StatusFilter))">All statuses</option>
+            @foreach (var s in new[] { "Active", "Renewed", "Overdue", "Returned" })
+            {
+                <option value="@s" selected="@(Model.StatusFilter == s)">@s</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-outline-primary btn-sm">Filter</button>
+    </form>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+@if (canManage)
+{
+    <div class="card card-body bg-light mb-3 shadow-sm">
+        <h2 class="h6 mb-2">Create New Loan</h2>
+        <form asp-action="Create" method="post" class="row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="readerId">Reader ID</label>
+                <input id="readerId" name="readerId" type="number" min="1" required class="form-control form-control-sm" />
+            </div>
+            <div class="col-6 col-md-2">
+                <label class="form-label small mb-1" for="copyId">Copy ID</label>
+                <input id="copyId" name="copyId" type="number" min="1" required class="form-control form-control-sm" />
+            </div>
+            <div class="col-12 col-md-5">
+                <label class="form-label small mb-1" for="note">Note</label>
+                <input id="note" name="note" maxlength="255" class="form-control form-control-sm" placeholder="Optional note" />
+            </div>
+            <div class="col-12 col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Create Loan</button>
+            </div>
+        </form>
+    </div>
+}
+
+<div class="table-responsive shadow-sm rounded border">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th>#</th>
+                <th>Reader</th>
+                <th>Book</th>
+                <th>Copy</th>
+                <th>Loan Date</th>
+                <th>Due Date</th>
+                <th>Status</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Loans.Count == 0)
+            {
+                <tr><td colspan="8" class="text-center text-muted py-4">No loans found.</td></tr>
+            }
+            else
+            {
+                @foreach (var loan in Model.Loans)
+                {
+                    var badgeClass = loan.Status switch
+                    {
+                        "Active" => "bg-primary",
+                        "Renewed" => "bg-info text-dark",
+                        "Overdue" => "bg-danger",
+                        "Returned" => "bg-success",
+                        _ => "bg-secondary"
+                    };
+                    <tr>
+                        <td>@loan.Id</td>
+                        <td>@loan.ReaderName</td>
+                        <td>@loan.BookTitle</td>
+                        <td><code>@loan.CopyCode</code></td>
+                        <td class="text-nowrap">@loan.LoanDate.ToString("yyyy-MM-dd")</td>
+                        <td class="text-nowrap">@loan.DueDate.ToString("yyyy-MM-dd")</td>
+                        <td><span class="badge @badgeClass">@loan.Status</span></td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-outline-primary btn-sm" asp-action="Details" asp-route-id="@loan.Id">Details</a>
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
