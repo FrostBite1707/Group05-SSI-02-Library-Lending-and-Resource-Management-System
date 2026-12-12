@@ -1,0 +1,36 @@
+# =============================================================================
+# Frontend Dockerfile (ASP.NET Core MVC / Razor Pages .NET 8)
+# =============================================================================
+# Owner: TV3 (Frontend Lead) & TV2 (DevOps)
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Stage 1: Build & Publish (.NET 8 SDK)
+# -----------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+# Copy .csproj first to leverage Docker layer caching on restore.
+COPY ["src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj", "src/Frontend/LibraryManagement.Web/"]
+RUN dotnet restore "src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj"
+
+# Copy remaining source code and publish in Release mode.
+COPY src/Frontend/ src/Frontend/
+WORKDIR "/src/src/Frontend/LibraryManagement.Web"
+RUN dotnet publish "LibraryManagement.Web.csproj" -c Release -o /app/publish /p:UseAppHost=false
+
+# -----------------------------------------------------------------------------
+# Stage 2: Runtime (ASP.NET Core 8.0 Runtime)
+# -----------------------------------------------------------------------------
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+WORKDIR /app
+
+# Install curl for Docker Compose healthcheck
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
+
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+
+COPY --from=build /app/publish .
+
+ENTRYPOINT ["dotnet", "LibraryManagement.Web.dll"]

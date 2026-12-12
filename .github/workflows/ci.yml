@@ -69,7 +69,7 @@ jobs:
         run: |
           set -euo pipefail
           has_backend="false"
-          if compgen -G "*.sln" > /dev/null || find src/Backend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
+          if compgen -G "*.sln" > /dev/null || compgen -G "*.slnx" > /dev/null || find src/Backend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
             has_backend="true"
           fi
           has_frontend="false"
@@ -161,7 +161,7 @@ jobs:
 
       - name: Start SQL Server container and wait for healthy state
         run: |
-          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose up -d --wait
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose up -d --wait sqlserver
 
       - name: Verify SQL Server connectivity via sqlcmd
         run: |
@@ -183,23 +183,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK
+      - name: Setup .NET SDKs (8.0 and 10.0)
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
-      - name: Locate Backend target (.sln or .csproj)
+      - name: Locate Backend target (.sln, .slnx, or .csproj)
         id: target
         shell: bash
         run: |
           set -euo pipefail
-          sln_file="$(find . -maxdepth 2 -name '*.sln' | sort | head -n 1 || true)"
+          sln_file="$(find . -maxdepth 4 -not -path './.git/*' \( -name '*.sln' -o -name '*.slnx' \) | sort | head -n 1 || true)"
           if [ -n "$sln_file" ]; then
-            echo "path=$sln_file" >> "$GITHUB_OUTPUT"
+            target_path="$sln_file"
           else
-            csproj_file="$(find src/Backend -name '*.csproj' | sort | head -n 1 || true)"
-            echo "path=$csproj_file" >> "$GITHUB_OUTPUT"
+            target_path="$(find src/Backend -name '*.csproj' | sort | head -n 1 || true)"
           fi
+          if [ -z "$target_path" ]; then
+            echo "::error::No Backend .sln, .slnx, or .csproj found."
+            exit 1
+          fi
+          echo "Resolved Backend target: $target_path"
+          echo "path=$target_path" >> "$GITHUB_OUTPUT"
 
       - name: Restore dependencies
         run: dotnet restore "${{ steps.target.outputs.path }}"

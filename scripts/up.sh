@@ -14,32 +14,32 @@ set -a
 source .env
 set +a
 
-PROFILES=()
+SERVICES=("sqlserver")
 BUILD_FLAG=""
 HAS_BACKEND=false
 HAS_FRONTEND=false
 
 if [ -f "docker/backend.Dockerfile" ] && find src/Backend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
   HAS_BACKEND=true
-  PROFILES+=("--profile" "backend")
+  SERVICES+=("backend")
   BUILD_FLAG="--build"
 fi
 
 if [ -f "docker/frontend.Dockerfile" ] && find src/Frontend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
   HAS_FRONTEND=true
   if [ "$HAS_BACKEND" = true ]; then
-    PROFILES+=("--profile" "frontend")
+    SERVICES+=("frontend")
     BUILD_FLAG="--build"
   else
-    echo "[info] Frontend found, waiting for Backend (`backend.Dockerfile` + `.csproj`) before starting frontend container."
+    echo "[info] Frontend found, waiting for Backend ('docker/backend.Dockerfile' + '.csproj') before starting frontend container."
   fi
 fi
 
 echo "[up] Starting Docker Compose stack (SQL Server${HAS_BACKEND:+, Backend=$HAS_BACKEND}${HAS_FRONTEND:+, Frontend=$HAS_FRONTEND})..."
-docker compose "${PROFILES[@]}" up -d ${BUILD_FLAG:+"$BUILD_FLAG"} --wait
+docker compose up -d ${BUILD_FLAG:+"$BUILD_FLAG"} --wait "${SERVICES[@]}"
 
 echo ""
-docker compose "${PROFILES[@]}" ps
+docker compose ps "${SERVICES[@]}"
 echo ""
 echo "=== Running Endpoints ==="
 echo "- SQL Server : localhost:${SQLSERVER_PORT:-1433} (db: ${SQLSERVER_DB:-LibraryManagementDb})"
