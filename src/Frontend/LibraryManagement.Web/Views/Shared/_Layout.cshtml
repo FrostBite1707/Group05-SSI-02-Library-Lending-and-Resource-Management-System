@@ -1,0 +1,129 @@
+@using LibraryManagement.Web.Services
+@using Microsoft.AspNetCore.Http
+@{
+    var username = Context.Session.GetString(AuthSessionKeys.Username);
+    var role = Context.Session.GetString(AuthSessionKeys.Role);
+    var isAuthenticated = !string.IsNullOrWhiteSpace(Context.Session.GetString(AuthSessionKeys.JwtToken));
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"] - SSI-02 Library</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" crossorigin="anonymous" />
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/LibraryManagement.Web.styles.css" asp-append-version="true" />
+</head>
+<body>
+    <header>
+        <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm mb-3">
+            <div class="container-fluid">
+                <a class="navbar-brand fw-semibold" asp-area="" asp-controller="Home" asp-action="Index">
+                    SSI-02 Library
+                </a>
+                <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar"
+                        aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+                    <span class="navbar-toggler-icon"></span>
+                </button>
+                <div class="collapse navbar-collapse" id="mainNavbar">
+                    <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                        <li class="nav-item">
+                            <a class="nav-link" asp-controller="Home" asp-action="Index">Home</a>
+                        </li>
+                        @if (isAuthenticated)
+                        {
+                            <li class="nav-item">
+                                <a class="nav-link" href="#">Books</a>
+                            </li>
+                            @if (role is "Administrator" or "Librarian" or "LibraryManager")
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#">Readers</a>
+                                </li>
+                            }
+                            <li class="nav-item">
+                                <a class="nav-link" href="#">Loans</a>
+                            </li>
+                            @if (role is "Administrator" or "Librarian" or "Reader")
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#">Reservations</a>
+                                </li>
+                            }
+                            <li class="nav-item">
+                                <a class="nav-link" href="#">Penalties</a>
+                            </li>
+                            @if (role is "Administrator" or "Librarian" or "LibraryManager")
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#">XML Catalog</a>
+                                </li>
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#">Dashboard</a>
+                                </li>
+                            }
+                            @if (role == "Administrator")
+                            {
+                                <li class="nav-item">
+                                    <a class="nav-link" href="#">Users</a>
+                                </li>
+                            }
+                        }
+                    </ul>
+
+                    <div class="d-flex flex-wrap align-items-center gap-2">
+                        @if (isAuthenticated)
+                        {
+                            <span class="text-white small">
+                                <strong>@username</strong>
+                                <span class="badge bg-light text-primary ms-1">@role</span>
+                            </span>
+                            <form asp-controller="Account" asp-action="Logout" method="post" class="d-inline">
+                                @Html.AntiForgeryToken()
+                                <button type="submit" class="btn btn-outline-light btn-sm">Logout</button>
+                            </form>
+                        }
+                        else
+                        {
+                            <a class="btn btn-outline-light btn-sm" asp-controller="Account" asp-action="Login">Login</a>
+                            <a class="btn btn-light btn-sm text-primary" asp-controller="Account" asp-action="Register">Register</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <div class="container-fluid px-3 px-md-4">
+        @if (TempData["SuccessMessage"] is string successMsg && !string.IsNullOrWhiteSpace(successMsg))
+        {
+            <div class="alert alert-success alert-dismissible fade show" role="alert">
+                @successMsg
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+        @if (TempData["ErrorMessage"] is string errorMsg && !string.IsNullOrWhiteSpace(errorMsg))
+        {
+            <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                @errorMsg
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+        }
+
+        <main role="main" class="pb-4">
+            @RenderBody()
+        </main>
+    </div>
+
+    <footer class="border-top footer text-muted">
+        <div class="container-fluid px-3 px-md-4">
+            &copy; 2026 - Group 05 SSI-02 Library Lending &amp; Resource Management
+        </div>
+    </footer>
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+    <script src="~/js/site.js" asp-append-version="true"></script>
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

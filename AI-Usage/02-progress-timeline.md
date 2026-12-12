@@ -17,6 +17,19 @@ Mỗi mục sử dụng AI đáng kể được ghi theo **đúng 8 trường ch
 
 ---
 
+## `AI-002` — Chuyển đổi kiến trúc Frontend sang ASP.NET Core MVC & Triển khai Khung Tuần 1 (`2026-12-11`, `TV3`)
+
+- **Initial state:** Thư mục `src/Frontend/` chưa có mã nguồn (chỉ có `README.md` khung); tài liệu `plans/TV3-FRONTEND.md` và `docs/` đang định hướng React + TypeScript + Vite (Node.js).
+- **AI action:** Ban đầu AI khởi tạo template Vite `react-ts`; theo yêu cầu loại bỏ Node.js/React của TV3, AI chuyển đổi toàn bộ kế hoạch/tài liệu Frontend sang **ASP.NET Core MVC (.NET 8)** và triển khai từng bước khung nền tảng Tuần 1 (`TV3 Phase 1–2`).
+- **AI output:** Project `src/Frontend/LibraryManagement.Web/` gồm tầng giao tiếp REST (`ApiClient`, `AuthHeaderHandler`, `UnauthorizedExceptionFilter` xử lý `401`), giao diện khung (`_Layout.cshtml`, `site.css` responsive `390px`), quản lý phiên (`AuthService`, `AuthSessionKeys`), xác thực (`AccountController` + `Login`/`Register`/`AccessDenied` Views) và phân quyền (`RequireRoleAttribute` cho 4 roles).
+- **Human evaluation:** TV3 dừng tiến trình `create-vite`, từ chối đề xuất Node.js/React để đồng nhất công nghệ `.NET 8` với Backend, lựa chọn mô hình ASP.NET Core MVC gọi REST API qua `HttpClient` (`ApiSettings__BaseUrl`) và yêu cầu tách commit rõ ràng theo từng bước trên nhánh tính năng `feat/tv3-mvc-setup`.
+- **Decision:** `Modified` — Từ chối stack React/Vite/Node.js đề xuất ban đầu, giữ nguyên hợp đồng `docs/api-contract.md` và triển khai Frontend trên ASP.NET Core MVC (.NET 8).
+- **Implementation:** Cập nhật `plans/TV3-FRONTEND.md`, `src/Frontend/README.md`, `docs/architecture.md`, `docs/api-contract.md`, `docs/deployment.md`, `CHANGELOG.md`; cài đặt `.NET 8.0 SDK` (`8.0.133`) và hoàn thiện `src/Frontend/LibraryManagement.Web/` qua các commit `e2a978e`..`dd41ef9`.
+- **Verification:** `Passed (Build)` — `dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --configuration Release --no-restore` đạt `0 Warning(s), 0 Error(s)`. `Pending (Runtime)` — Kiểm thử giao diện `390x844` và đăng nhập thực tế 4 demo accounts chờ tích hợp Backend.
+- **Reflection:** Việc chốt lại công nghệ ngay đầu Tuần 1 giúp loại bỏ chi phí chuyển đổi về sau, giữ kiến trúc 2 tầng tách biệt qua REST API và tạo tiền đề thuận lợi cho việc mở rộng các màn hình nghiệp vụ ở Phase 3–6.
+
+---
+
 ## Template cho các lượt tiếp theo (`AI-XXX`)
 
 ```markdown

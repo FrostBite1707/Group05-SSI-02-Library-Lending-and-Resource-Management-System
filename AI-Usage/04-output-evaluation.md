@@ -17,6 +17,19 @@ Ghi nhận quá trình thành viên đánh giá phản biện kết quả do AI 
 
 ---
 
+## `AI-002` — Đánh giá chuyển đổi stack Frontend & Khung Tuần 1 (`2026-12-11`, `TV3`)
+
+- **Điểm đạt yêu cầu:**
+  - Kiến trúc Frontend gọn nhẹ bằng ASP.NET Core MVC (.NET 8), bám sát `docs/api-contract.md` (`camelCase` error envelope, 4 roles chuẩn, xử lý `401` tập trung qua `AuthHeaderHandler` + `UnauthorizedExceptionFilter`).
+  - Quy trình commit tách bạch theo từng bước (`e2a978e`..`dd41ef9`) trên nhánh tính năng `feat/tv3-mvc-setup`.
+- **Điểm sai / thiếu / dư thừa phát hiện bởi con người:**
+  1. **Stack đề xuất ban đầu chưa phù hợp:** AI mặc định khởi tạo React + TypeScript + Vite (Node.js), phát sinh thêm runtime Node/npm ngoài hệ sinh thái `.NET` của Backend.
+  2. **Ranh giới sở hữu hạ tầng:** Khi chuyển Frontend sang `.NET`, các cấu hình CI/Docker cũ của TV2 (`frontend-ci` dùng `npm`, `frontend.Dockerfile.template` dùng `node:20-alpine`) được giữ nguyên để TV2 chủ động đồng bộ ở bước tích hợp theo `AGENTS.md`.
+- **Hành động chỉnh sửa hoặc từ chối:** TV3 dừng tiến trình khởi tạo Vite, yêu cầu chuyển toàn bộ kế hoạch sang ASP.NET Core MVC và chỉ cập nhật phạm vi Frontend (`plans/TV3-FRONTEND.md`, `src/Frontend/`, `docs/`).
+- **Kết luận đánh giá:** `Modified` — Đã chuyển đổi sang ASP.NET Core MVC và build kiểm chứng thành công.
+
+---
+
 ## Template đánh giá cho các lượt tiếp theo
 
 ```markdown
