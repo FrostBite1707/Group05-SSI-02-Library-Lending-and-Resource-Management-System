@@ -57,6 +57,11 @@ public class AccountController : Controller
             ModelState.AddModelError(string.Empty, "Unable to reach the Backend API server. Please try again later.");
             return View(model);
         }
+        catch (TaskCanceledException)
+        {
+            ModelState.AddModelError(string.Empty, "The Backend API request timed out. Please try again.");
+            return View(model);
+        }
     }
 
     [HttpGet]
@@ -99,6 +104,11 @@ public class AccountController : Controller
         catch (HttpRequestException)
         {
             ModelState.AddModelError(string.Empty, "Unable to reach the Backend API server. Please try again later.");
+            return View(model);
+        }
+        catch (TaskCanceledException)
+        {
+            ModelState.AddModelError(string.Empty, "The Backend API request timed out. Please try again.");
             return View(model);
         }
     }

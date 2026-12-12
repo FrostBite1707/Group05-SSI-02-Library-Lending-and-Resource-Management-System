@@ -1,21 +1,22 @@
 # =============================================================================
-# CD Frontend Workflow Template (INACTIVE)
+# CD Frontend Workflow Template (ASP.NET Core MVC — INACTIVE)
 # =============================================================================
 # Owner: TV3 (Frontend Lead) with support from TV2 (Integration & DevOps)
 #
 # HOW TO ACTIVATE (TV3 Phase 7 — Frontend Deployment):
-# 1. Choose your static hosting provider (Cloudflare Pages, Vercel, or GitHub Pages).
+# 1. Choose hosting provider supporting ASP.NET Core / Docker (Render, Railway,
+#    Azure App Service, or VPS).
 # 2. Configure GitHub Repository Secrets / Variables:
-#    - VITE_API_BASE_URL (Deployed Backend API URL, e.g., https://api-ssi02.example.com/api)
-#    - FRONTEND_BASE_URL (Deployed Frontend URL, e.g., https://ssi02-library.pages.dev)
-#    - Provider token/hook secret (e.g., CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID,
-#      VERCEL_TOKEN, or GitHub Pages permissions)
-# 3. Ensure Backend CORS_ALLOWED_ORIGINS includes FRONTEND_BASE_URL.
+#    - API_BASE_URL (Deployed Backend API URL, e.g., https://api-ssi02.example.com/api)
+#    - FRONTEND_BASE_URL (Deployed Frontend URL, e.g., https://web-ssi02.example.com)
+#    - Provider deploy hook / token / Azure publish profile
+# 3. Set `ApiSettings__BaseUrl=${API_BASE_URL}` on the deployed Frontend service
+#    and ensure Backend `CORS_ALLOWED_ORIGINS` includes `FRONTEND_BASE_URL` if needed.
 # 4. Rename this file from `cd-frontend.yml.template` to `cd-frontend.yml`
 #    and uncomment the deployment step for your chosen provider.
 # =============================================================================
 
-name: CD — Build & Deploy Web Frontend
+name: CD — Build & Deploy Web Frontend (ASP.NET Core MVC)
 
 on:
   push:
@@ -26,47 +27,37 @@ on:
 
 jobs:
   deploy-frontend:
-    name: Build & Deploy Frontend SPA
+    name: Build & Deploy Frontend MVC
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: src/Frontend
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
         with:
-          node-version: "20"
-          cache: "npm"
-          cache-dependency-path: src/Frontend/package-lock.json
+          dotnet-version: "8.0.x"
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Run lint
+      - name: Locate Frontend project
+        id: target
+        shell: bash
         run: |
-          if node -e "const pkg = require('./package.json'); process.exit(pkg.scripts && pkg.scripts.lint ? 0 : 1)"; then
-            npm run lint
-          else
-            echo "INFO: No 'lint' script configured in package.json."
-          fi
+          set -euo pipefail
+          csproj_file="$(find src/Frontend -name '*.csproj' | sort | head -n 1 || true)"
+          echo "path=$csproj_file" >> "$GITHUB_OUTPUT"
 
-      - name: Build production bundle with Deployed Backend URL
-        env:
-          # TODO(TV3): Configure VITE_API_BASE_URL in GitHub Secrets/Variables.
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-        run: npm run build
+      - name: Restore & Publish Frontend
+        run: |
+          dotnet restore "${{ steps.target.outputs.path }}"
+          dotnet publish "${{ steps.target.outputs.path }}" -c Release -o ./publish-frontend
 
       - name: Deploy Frontend to hosting provider (placeholder)
+        env:
+          API_BASE_URL: ${{ secrets.API_BASE_URL }}
         run: |
-          echo "TODO(TV3): Replace this step with your provider deployment command."
-          echo "Example (Cloudflare Pages):"
-          echo "  npx wrangler pages deploy dist --project-name=ssi02-library"
-          echo "Example (Vercel CLI):"
-          echo "  npx vercel --prod --yes --token=\"\$VERCEL_TOKEN\""
+          echo "TODO(TV3): Replace this step with your provider deployment command (Render/Railway/Azure/Docker)."
+          echo "Ensure ApiSettings__BaseUrl is configured on the host."
 
       - name: Verify deployed Frontend URL (placeholder)
         env:

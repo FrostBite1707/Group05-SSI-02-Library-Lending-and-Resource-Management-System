@@ -4,16 +4,15 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
-## [2026-12-09]
+## [2026-12-12]
 
 - **Member:** `TV2` (Integration, Data & DevOps)
-- **Plan & Phase:** `plans/TV2-INTEGRATION-DEVOPS.md` — Phase 4 (`DONE`)
+- **Plan & Phase:** `plans/TV2-INTEGRATION-DEVOPS.md` — Đồng bộ hạ tầng & xử lý review PR #2 (`docs/tv3-aspnet-frontend`)
 - **Changes:**
-  - Tạo [schemas/library-catalog.xsd](schemas/library-catalog.xsd) (`urn:ssi02:library-catalog:v1`) kiểm tra bắt buộc `ISBN` (chuẩn độ dài ISBN-10/13), `Title`, `Authors/Author`, `Category`, `Publisher`, `Year` (`1450..2100`), `Copy/@code` và `Copy/@status`.
-  - Tạo 3 file XML mẫu SSI-02: [samples/xml/catalog-valid.xml](samples/xml/catalog-valid.xml) (3 đầu sách, nhiều tác giả, nhiều bản sao hợp lệ), [samples/xml/catalog-invalid-schema.xml](samples/xml/catalog-invalid-schema.xml) (`ISBN=1234`, thiếu `Authors`, `Year=1200`, `code="CP"`, `status="Broken"`), và [samples/xml/catalog-invalid-business.xml](samples/xml/catalog-invalid-business.xml) (đạt XSD nhưng trùng `COPY-DUP-001` giữa 2 bản ghi để test rollback ở Phase 5).
-  - Cập nhật trạng thái `Phase 4 = DONE` trong `plans/TV2-INTEGRATION-DEVOPS.md` và `plans/MASTER-ROADMAP.md`.
+  - Sửa các điểm review trên PR #2: sắp xếp lại thứ tự ngày trong `CHANGELOG.md`, cập nhật tên MVC Views và cơ chế xử lý `401` (`AuthHeaderHandler` + MVC Exception Filter/Middleware) trong `plans/TV3-FRONTEND.md`, đồng bộ `docs/api-contract.md` và `plans/MASTER-ROADMAP.md`.
+  - Đồng bộ hạ tầng Frontend sang **ASP.NET Core MVC (.NET 8 LTS)**: cập nhật `docker/frontend.Dockerfile.template`, `docker-compose.yml` (`frontend` port `3000:8080`, `ApiSettings__BaseUrl`), `.env.example` (`API_BASE_URL`, `DOCKER_API_BASE_URL`), `scripts/up.sh`, `.github/workflows/ci.yml` (`frontend-ci` dùng `.NET 8` + `src/Frontend/**/*.csproj`), `.github/workflows/cd-frontend.yml.template`, `docs/deployment.md`, `README.md`, và `plans/TV2-INTEGRATION-DEVOPS.md`.
 - **Verification:**
-  - `Passed` bằng W3C XSD 1.0 Validator (JDK 21 `SchemaFactory` qua container ephemeral `maven:3.9.11-eclipse-temurin-21`): biên dịch `schemas/library-catalog.xsd` thành công; `catalog-valid.xml` PASS; `catalog-invalid-business.xml` PASS XSD; `catalog-invalid-schema.xml` FAIL đúng với 9 lỗi schema; 10/10 ca kiểm thử biên (`ISBN=1234`, `123456789`, `9780132350884`, `978-0-13-235088-4`, `0-306-40615-X`, `Title` toàn khoảng trắng, `Year` 1449/2101, `CopyCode` ngắn, `Status` sai enum) đạt 100%.
+  - `Passed`: `docker compose --env-file .env.example config --quiet`, `docker compose --env-file .env.example --profile full config --quiet`, `bash -n scripts/up.sh`, và YAML syntax (`yaml.safe_load`) cho `docker-compose.yml`, `.github/workflows/ci.yml`, `.github/workflows/cd-frontend.yml.template`.
 
 ---
 
@@ -29,6 +28,19 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
   - `dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --configuration Release --no-restore` pass (`0 Warning, 0 Error`).
   - Đã kiểm tra nhất quán tài liệu (`plans/TV3-FRONTEND.md`, `src/Frontend/README.md`, `docs/`).
   - **Next / Note:** Phần E2E đăng nhập 4 demo accounts và kiểm tra browser `390x844` chờ tích hợp Backend; phần `docker/frontend.Dockerfile.template`, `.github/workflows/ci.yml` (`frontend-ci`) và `plans/TV2-INTEGRATION-DEVOPS.md` của TV2 giữ nguyên cấu hình cũ chờ TV2 đồng bộ sang `.NET`.
+
+---
+
+## [2026-12-09]
+
+- **Member:** `TV2` (Integration, Data & DevOps)
+- **Plan & Phase:** `plans/TV2-INTEGRATION-DEVOPS.md` — Phase 4 (`DONE`)
+- **Changes:**
+  - Tạo [schemas/library-catalog.xsd](schemas/library-catalog.xsd) (`urn:ssi02:library-catalog:v1`) kiểm tra bắt buộc `ISBN` (chuẩn độ dài ISBN-10/13), `Title`, `Authors/Author`, `Category`, `Publisher`, `Year` (`1450..2100`), `Copy/@code` và `Copy/@status`.
+  - Tạo 3 file XML mẫu SSI-02: [samples/xml/catalog-valid.xml](samples/xml/catalog-valid.xml) (3 đầu sách, nhiều tác giả, nhiều bản sao hợp lệ), [samples/xml/catalog-invalid-schema.xml](samples/xml/catalog-invalid-schema.xml) (`ISBN=1234`, thiếu `Authors`, `Year=1200`, `code="CP"`, `status="Broken"`), và [samples/xml/catalog-invalid-business.xml](samples/xml/catalog-invalid-business.xml) (đạt XSD nhưng trùng `COPY-DUP-001` giữa 2 bản ghi để test rollback ở Phase 5).
+  - Cập nhật trạng thái `Phase 4 = DONE` trong `plans/TV2-INTEGRATION-DEVOPS.md` và `plans/MASTER-ROADMAP.md`.
+- **Verification:**
+  - `Passed` bằng W3C XSD 1.0 Validator (JDK 21 `SchemaFactory` qua container ephemeral `maven:3.9.11-eclipse-temurin-21`): biên dịch `schemas/library-catalog.xsd` thành công; `catalog-valid.xml` PASS; `catalog-invalid-business.xml` PASS XSD; `catalog-invalid-schema.xml` FAIL đúng với 9 lỗi schema; 10/10 ca kiểm thử biên (`ISBN=1234`, `123456789`, `9780132350884`, `978-0-13-235088-4`, `0-306-40615-X`, `Title` toàn khoảng trắng, `Year` 1449/2101, `CopyCode` ngắn, `Status` sai enum) đạt 100%.
 
 ---
 
