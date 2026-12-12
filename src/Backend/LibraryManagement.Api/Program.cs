@@ -26,6 +26,8 @@ builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IReaderService, ReaderService>();
 builder.Services.AddScoped<ICirculationService, CirculationService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IXmlCatalogService, XmlCatalogService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var secretKey = JwtTokenService.ResolveSecret(builder.Configuration);
