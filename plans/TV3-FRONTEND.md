@@ -67,9 +67,9 @@
 1. **Mục tiêu:** Xây dựng màn hình quản lý danh mục sách (`Book`, `Author`, `Publisher`, `Category`, `Copy`) và quản lý độc giả/thẻ thành viên (`Reader`, `Membership`).
 2. **Điều kiện tiên quyết:** TV3 Phase 2 `DONE`; TV1 Phase 4 sẵn sàng.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV3-P3-T1: Màn hình Danh mục sách (`Views/Books/Index.cshtml` & `Details.cshtml`: search, lọc thể loại/NXB/còn sách, sort, pagination, **Detail view** xem chi tiết tác giả và danh sách bản sao), có **trạng thái loading** (khóa nút tìm kiếm/submit khi đang gửi request) và bọc `try/catch` ở Controller lẫn script JS (hiển thị banner lỗi khi API lỗi, không phát sinh `500` hoặc `unhandledrejection`).
-   - [ ] TV3-P3-T2: Form Thêm/Sửa (`POST`/`PUT`) sách, Quản lý danh mục tham chiếu (`Authors`, `Publishers`, `Categories`) & Quản lý bản sao (`CopyCode`, `Status`) có client-side validation (`maxLength`, định dạng ISBN) dành cho `Administrator`/`Librarian`.
-   - [ ] TV3-P3-T3: Màn hình Quản lý Độc giả (Thêm/Sửa/Ngừng hoạt động `POST`/`PUT`/`DELETE`, **Detail view** xem chi tiết thẻ thành viên và lịch sử mượn/phạt) & Cấp/Gia hạn thẻ `Membership`, áp dụng `maxLength` khớp Backend (`FullName <= 150`, `Email <= 120`, ...).
+   - [x] TV3-P3-T1: Màn hình Danh mục sách (`Views/Books/Index.cshtml` & `Details.cshtml`: search, lọc thể loại/NXB/còn sách, sort, pagination, **Detail view** xem chi tiết tác giả và danh sách bản sao), có **trạng thái loading** (khóa nút tìm kiếm/submit khi đang gửi request) và bọc `try/catch` ở Controller lẫn script JS (hiển thị banner lỗi khi API lỗi, không phát sinh `500` hoặc `unhandledrejection`).
+   - [x] TV3-P3-T2: Form Thêm/Sửa (`POST`/`PUT`) sách, Quản lý danh mục tham chiếu (`Authors`, `Publishers`, `Categories`) & Quản lý bản sao (`CopyCode`, `Status`) có client-side validation (`maxLength`, định dạng ISBN) dành cho `Administrator`/`Librarian`.
+   - [x] TV3-P3-T3: Màn hình Quản lý Độc giả (Thêm/Sửa/Ngừng hoạt động `POST`/`PUT`/`DELETE`, **Detail view** xem chi tiết thẻ thành viên và lịch sử mượn/phạt) & Cấp/Gia hạn thẻ `Membership`, áp dụng `maxLength` khớp Backend (`FullName <= 150`, `Email <= 120`, ...).
 4. **Files cần tạo hoặc chỉnh sửa:** `Controllers/BooksController.cs`, `Controllers/ReadersController.cs`, `Views/Books/Index.cshtml`, `Views/Books/Details.cshtml`, `Views/Readers/Index.cshtml`.
 5. **Các bước thực hiện:** Xây dựng bảng phân trang, bộ lọc, modal/form tạo sửa và trang chi tiết.
 6. **Output:** 2+ màn hình nghiệp vụ đầy đủ CRUD, search, filter, sort, pagination và detail view.
@@ -79,7 +79,7 @@
    - [ ] Hiển thị thông báo lỗi rõ ràng từ server khi trùng `ISBN` hoặc `CopyCode`.
 8. **Cách kiểm thử:** Thao tác CRUD, tìm kiếm, phân trang và xem chi tiết trên trình duyệt.
 9. **Dependencies hoặc blockers:** Phụ thuộc TV1 Phase 4.
-10. **Trạng thái hoàn thành:** `TODO`
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet build --configuration Release` `DONE`; chờ test CRUD thực tế với Backend)*
 
 ---
 
@@ -88,9 +88,9 @@
 1. **Mục tiêu:** Xây dựng các màn hình Mượn – Trả – Gia hạn – Đặt trước (kèm xem `LoanStatusHistory`) và màn hình Phạt – Thanh toán – Miễn phạt.
 2. **Điều kiện tiên quyết:** TV3 Phase 3 `DONE`; TV1 Phase 5–6 sẵn sàng.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV3-P4-T1: Màn hình Quản lý Mượn/Trả/Gia hạn (`Views/Loans/Index.cshtml`): tạo phiếu mượn, trả sách, gia hạn, lọc trạng thái (`Active`, `Renewed`, `Overdue`, `Returned`), xem timeline `LoanStatusHistory`.
-   - [ ] TV3-P4-T2: Màn hình Đặt trước (`Views/Reservations/Index.cshtml`): đặt trước sách khi hết bản sao sẵn sàng, xem vị trí hàng đợi, hủy đặt trước.
-   - [ ] TV3-P4-T3: Màn hình Tiền phạt (`Views/Penalties/Index.cshtml`): xem danh sách phạt, ghi nhận thanh toán (`Librarian`/`Administrator`), miễn phạt kèm lý do (`LibraryManager`/`Administrator`).
+   - [x] TV3-P4-T1: Màn hình Quản lý Mượn/Trả/Gia hạn (`Views/Loans/Index.cshtml`): tạo phiếu mượn, trả sách, gia hạn, lọc trạng thái (`Active`, `Renewed`, `Overdue`, `Returned`), xem timeline `LoanStatusHistory`.
+   - [x] TV3-P4-T2: Màn hình Đặt trước (`Views/Reservations/Index.cshtml`): đặt trước sách khi hết bản sao sẵn sàng, xem vị trí hàng đợi, hủy đặt trước.
+   - [x] TV3-P4-T3: Màn hình Tiền phạt (`Views/Penalties/Index.cshtml`): xem danh sách phạt, ghi nhận thanh toán (`Librarian`/`Administrator`), miễn phạt kèm lý do (`LibraryManager`/`Administrator`).
 4. **Files cần tạo hoặc chỉnh sửa:** `Controllers/LoansController.cs`, `Controllers/ReservationsController.cs`, `Controllers/PenaltiesController.cs`, `Views/Loans/Index.cshtml`, `Views/Reservations/Index.cshtml`, `Views/Penalties/Index.cshtml`.
 5. **Các bước thực hiện:** Nối API Lending/Return/Renew/Reservation/Penalty theo đúng payload trong `docs/api-contract.md`, khóa nút và hiển thị loading state khi đang gửi request, bọc `try/catch` mọi handler và parse thống nhất JSON error envelope `{ status, title, detail, errors }` khi vi phạm business rule.
 6. **Output:** Đầy đủ giao diện nghiệp vụ lưu thông & xử lý phạt.
@@ -99,7 +99,7 @@
    - [ ] Nút `Waive` chỉ hiển thị/thực thi được với `LibraryManager` hoặc `Administrator`.
 8. **Cách kiểm thử:** Chạy toàn bộ vòng đời mượn -> gia hạn -> quá hạn -> trả -> thanh toán/miễn phạt trên UI.
 9. **Dependencies hoặc blockers:** Phụ thuộc TV1 Phase 5–6.
-10. **Trạng thái hoàn thành:** `TODO`
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet build --configuration Release` `DONE`; chờ test vòng đời mượn/trả/phạt thực tế với Backend)*
 
 ---
 

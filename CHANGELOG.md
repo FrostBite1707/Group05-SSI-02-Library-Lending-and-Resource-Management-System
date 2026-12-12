@@ -16,6 +16,19 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
+## [2026-12-12]
+
+- **Member:** `TV3` (Frontend Lead)
+- **Plan & Phase:** `plans/TV3-FRONTEND.md` — Phase 3 & Phase 4 (`IN PROGRESS` — code & Release build `DONE`, chờ tích hợp runtime Backend)
+- **Changes:**
+  - Hoàn thiện **Phase 3 (`TV3-P3-T1`..`T3`)**: `PagedResult`, `CatalogueModels`, `ReaderModels`, `BooksController` (`Index`, `Details`, `Create`, `Edit`, `Delete`, `AddCopy`, `UpdateCopyStatus`), `CatalogMetaController` (`Authors`/`Categories`/`Publishers`), `ReadersController` (`Index`, `Details`, `Create`, `Edit`, `Delete`, `AddMembership`) và các Razor Views tương ứng.
+  - Hoàn thiện **Phase 4 (`TV3-P4-T1`..`T3`)**: `LendingModels`, `LoansController` (`Index`, `Details` kèm `LoanStatusHistory`, `Create`, `Return`, `Renew`), `ReservationsController` (FIFO queue `Index`/`Create`/`Cancel`), `PenaltiesController` (`Index`/`Pay`/`Waive` phân quyền theo role) và nối toàn bộ menu trong `_Layout.cshtml`.
+- **Verification & Blockers:**
+  - `dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --configuration Release --no-restore` pass (`0 Warning, 0 Error`).
+  - `BLOCKED (Runtime E2E)`: Chờ Backend được merge/chạy trên `src/Backend/` để kiểm thử luồng CRUD, mượn/trả/gia hạn/phạt thực tế.
+
+---
+
 ## [2026-12-11]
 
 - **Member:** `TV3` (Frontend Lead)

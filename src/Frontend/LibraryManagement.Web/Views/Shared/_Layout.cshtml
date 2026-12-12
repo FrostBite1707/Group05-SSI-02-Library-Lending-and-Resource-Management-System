@@ -34,25 +34,25 @@
                         @if (isAuthenticated)
                         {
                             <li class="nav-item">
-                                <a class="nav-link" href="#">Books</a>
+                                <a class="nav-link" asp-controller="Books" asp-action="Index">Books</a>
                             </li>
                             @if (role is "Administrator" or "Librarian" or "LibraryManager")
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link" href="#">Readers</a>
+                                    <a class="nav-link" asp-controller="Readers" asp-action="Index">Readers</a>
                                 </li>
                             }
                             <li class="nav-item">
-                                <a class="nav-link" href="#">Loans</a>
+                                <a class="nav-link" asp-controller="Loans" asp-action="Index">Loans</a>
                             </li>
                             @if (role is "Administrator" or "Librarian" or "Reader")
                             {
                                 <li class="nav-item">
-                                    <a class="nav-link" href="#">Reservations</a>
+                                    <a class="nav-link" asp-controller="Reservations" asp-action="Index">Reservations</a>
                                 </li>
                             }
                             <li class="nav-item">
-                                <a class="nav-link" href="#">Penalties</a>
+                                <a class="nav-link" asp-controller="Penalties" asp-action="Index">Penalties</a>
                             </li>
                             @if (role is "Administrator" or "Librarian" or "LibraryManager")
                             {
