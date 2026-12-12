@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("loans")]
+[Route("api/loans")]
 [Authorize]
 public class LoansController : ControllerBase
 {

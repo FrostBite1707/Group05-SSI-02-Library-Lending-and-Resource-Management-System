@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("publishers")]
+[Route("api/publishers")]
 [Authorize]
 public class PublishersController : ControllerBase
 {

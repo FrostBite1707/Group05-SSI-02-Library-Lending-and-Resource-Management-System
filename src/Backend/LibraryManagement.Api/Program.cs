@@ -28,8 +28,36 @@ builder.Services.AddScoped<ICirculationService, CirculationService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 
 var jwtSection = builder.Configuration.GetSection("Jwt");
-var secretKey = jwtSection["SecretKey"]
-    ?? throw new InvalidOperationException("JWT SecretKey is not configured.");
+var secretKey = JwtTokenService.ResolveSecret(builder.Configuration);
+
+var corsOriginsArray = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+var corsOriginsRaw = builder.Configuration["Cors:AllowedOrigins"];
+var allowedOrigins = (corsOriginsArray is { Length: > 0 }
+        ? corsOriginsArray
+        : (corsOriginsRaw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    .Where(o => !string.IsNullOrWhiteSpace(o))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+if (allowedOrigins.Length == 0)
+{
+    allowedOrigins = ["http://localhost:3000", "http://localhost:5000", "http://localhost:5200"];
+}
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("DefaultCors", policy =>
+    {
+        if (allowedOrigins.Contains("*"))
+        {
+            policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+        }
+        else
+        {
+            policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials();
+        }
+    });
+});
 
 var errorJsonOptions = new JsonSerializerOptions
 {
@@ -45,8 +73,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSection["Issuer"] ?? "LibraryManagement",
-            ValidAudience = jwtSection["Audience"] ?? "LibraryManagementClients",
+            ValidIssuer = jwtSection["Issuer"] ?? "LibraryManagementApi",
+            ValidAudience = jwtSection["Audience"] ?? "LibraryManagementClient",
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
         };
 
@@ -62,8 +90,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 {
                     Timestamp = DateTime.UtcNow,
                     Status = StatusCodes.Status401Unauthorized,
+                    Title = "Unauthorized",
                     Code = "UNAUTHORIZED",
-                    Message = "Authentication is required or the access token is invalid.",
+                    Detail = "Authentication is required or the access token is invalid.",
                     Path = context.Request.Path.Value ?? string.Empty
                 };
 
@@ -78,8 +107,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 {
                     Timestamp = DateTime.UtcNow,
                     Status = StatusCodes.Status403Forbidden,
+                    Title = "Forbidden",
                     Code = "FORBIDDEN",
-                    Message = "You do not have permission to perform this action.",
+                    Detail = "You do not have permission to perform this action.",
                     Path = context.Request.Path.Value ?? string.Empty
                 };
 
@@ -117,10 +147,11 @@ builder.Services.AddControllers()
             {
                 Timestamp = DateTime.UtcNow,
                 Status = StatusCodes.Status400BadRequest,
+                Title = "Validation Failed",
                 Code = "VALIDATION_FAILED",
-                Message = "One or more validation errors occurred.",
+                Detail = "One or more validation errors occurred.",
                 Path = context.HttpContext.Request.Path.Value ?? string.Empty,
-                FieldErrors = fieldErrors
+                Errors = fieldErrors
             };
 
             return new BadRequestObjectResult(errorResponse);
@@ -159,16 +190,40 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    app.UseSwagger();
-    app.UseSwaggerUI();
 }
 
+app.UseSwagger();
+app.UseSwaggerUI();
+
 app.UseHttpsRedirection();
+app.UseCors("DefaultCors");
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+async Task<IResult> CheckHealthAsync(LibraryDbContext db, CancellationToken ct)
+{
+    try
+    {
+        var canConnect = await db.Database.CanConnectAsync(ct);
+        return canConnect
+            ? Results.Ok(new { status = "Healthy", database = "Connected", timestamp = DateTime.UtcNow })
+            : Results.Json(
+                new { status = "Unhealthy", database = "Disconnected", timestamp = DateTime.UtcNow },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    catch
+    {
+        return Results.Json(
+            new { status = "Unhealthy", database = "Error", timestamp = DateTime.UtcNow },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+}
+
+app.MapGet("/health", CheckHealthAsync).AllowAnonymous();
+app.MapGet("/api/health", CheckHealthAsync).AllowAnonymous();
 
 await DbSeeder.SeedAsync(app.Services, app.Logger);
 

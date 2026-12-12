@@ -9,7 +9,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("membership-types")]
+[Route("api/membership-types")]
 [Authorize(Roles = "ADMINISTRATOR,LIBRARY_MANAGER,LIBRARIAN")]
 public class MembershipTypesController : ControllerBase
 {

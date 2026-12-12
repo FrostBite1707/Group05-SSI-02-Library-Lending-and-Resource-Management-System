@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("users")]
+[Route("api/users")]
 [Authorize(Roles = "ADMINISTRATOR,LIBRARY_MANAGER")]
 public class UsersController : ControllerBase
 {
@@ -30,7 +30,8 @@ public class UsersController : ControllerBase
     {
         var query = _db.Users
             .AsNoTracking()
-            .Include(u => u.Role);
+            .Include(u => u.Role)
+            .Include(u => u.Reader);
 
         var total = await query.LongCountAsync(ct);
         var users = await query
@@ -39,7 +40,7 @@ public class UsersController : ControllerBase
             .Take(paging.Size)
             .ToListAsync(ct);
 
-        var items = users.Select(MappingHelpers.ToUserResponse).ToArray();
+        var items = users.Select(u => MappingHelpers.ToUserResponse(u)).ToArray();
         return Ok(MappingHelpers.ToPagedResponse(items, paging.Page, paging.Size, total));
     }
 
@@ -51,6 +52,7 @@ public class UsersController : ControllerBase
         var user = await _db.Users
             .AsNoTracking()
             .Include(u => u.Role)
+            .Include(u => u.Reader)
             .FirstOrDefaultAsync(u => u.UserId == id, ct)
             ?? throw ApiException.NotFound("USER_NOT_FOUND", $"User {id} was not found.");
 
@@ -107,6 +109,7 @@ public class UsersController : ControllerBase
     {
         var user = await _db.Users
             .Include(u => u.Role)
+            .Include(u => u.Reader)
             .FirstOrDefaultAsync(u => u.UserId == id, ct)
             ?? throw ApiException.NotFound("USER_NOT_FOUND", $"User {id} was not found.");
 
@@ -163,6 +166,7 @@ public class UsersController : ControllerBase
         if (hasReferences)
         {
             user.IsActive = false;
+            await _db.SaveChangesAsync(ct);
             throw ApiException.Conflict("USER_IN_USE", "User cannot be deleted because audit or reader records reference it; account is deactivated.");
         }
         else

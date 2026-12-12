@@ -257,6 +257,34 @@ public class ReaderService : IReaderService
         }
 
         await _db.SaveChangesAsync(ct);
+
+        var hasActiveMembership = await _db.Memberships.AnyAsync(
+            m => m.ReaderId == reader.ReaderId && m.Status == MembershipStatus.ACTIVE,
+            ct);
+
+        if (!hasActiveMembership)
+        {
+            var standardType = await _db.MembershipTypes
+                .OrderBy(mt => mt.MembershipTypeId)
+                .FirstOrDefaultAsync(mt => mt.Name == "Standard", ct)
+                ?? await _db.MembershipTypes.OrderBy(mt => mt.MembershipTypeId).FirstOrDefaultAsync(ct);
+
+            if (standardType is not null)
+            {
+                var startDate = DateOnly.FromDateTime(now);
+                _db.Memberships.Add(new Membership
+                {
+                    ReaderId = reader.ReaderId,
+                    MembershipTypeId = standardType.MembershipTypeId,
+                    StartDate = startDate,
+                    EndDate = startDate.AddYears(1),
+                    Status = MembershipStatus.ACTIVE,
+                    FeePaid = standardType.AnnualFee
+                });
+                await _db.SaveChangesAsync(ct);
+            }
+        }
+
         await transaction.CommitAsync(ct);
 
         user.Role = readerRole;

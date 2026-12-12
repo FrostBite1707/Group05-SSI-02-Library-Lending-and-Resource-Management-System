@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("books")]
+[Route("api/books")]
 [Authorize]
 public class BooksController : ControllerBase
 {
@@ -372,12 +372,12 @@ public class BooksController : ControllerBase
     {
         if (publisherId.HasValue && !await _db.Publishers.AnyAsync(p => p.PublisherId == publisherId.Value, ct))
         {
-            throw ApiException.NotFound("PUBLISHER_NOT_FOUND", $"Publisher {publisherId.Value} was not found.");
+            throw ApiException.BadRequest("PUBLISHER_NOT_FOUND", $"Publisher {publisherId.Value} was not found.");
         }
 
         if (categoryId.HasValue && !await _db.Categories.AnyAsync(c => c.CategoryId == categoryId.Value, ct))
         {
-            throw ApiException.NotFound("CATEGORY_NOT_FOUND", $"Category {categoryId.Value} was not found.");
+            throw ApiException.BadRequest("CATEGORY_NOT_FOUND", $"Category {categoryId.Value} was not found.");
         }
 
         if (authorIds is not null)
@@ -386,7 +386,7 @@ public class BooksController : ControllerBase
             var foundCount = await _db.Authors.CountAsync(a => distinctIds.Contains(a.AuthorId), ct);
             if (foundCount != distinctIds.Count)
             {
-                throw ApiException.NotFound("AUTHOR_NOT_FOUND", "One or more specified authors were not found.");
+                throw ApiException.BadRequest("AUTHOR_NOT_FOUND", "One or more specified authors were not found.");
             }
         }
     }

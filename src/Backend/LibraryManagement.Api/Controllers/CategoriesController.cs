@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("categories")]
+[Route("api/categories")]
 [Authorize]
 public class CategoriesController : ControllerBase
 {

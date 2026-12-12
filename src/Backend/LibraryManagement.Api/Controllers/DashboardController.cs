@@ -7,7 +7,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("dashboard")]
+[Route("api/dashboard")]
 [Authorize(Roles = "ADMINISTRATOR,LIBRARY_MANAGER,LIBRARIAN")]
 public class DashboardController : ControllerBase
 {

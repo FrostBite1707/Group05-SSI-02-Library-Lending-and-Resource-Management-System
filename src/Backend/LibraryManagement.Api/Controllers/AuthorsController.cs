@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("authors")]
+[Route("api/authors")]
 [Authorize]
 public class AuthorsController : ControllerBase
 {

@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("returns")]
+[Route("api/returns")]
 [Authorize(Roles = "ADMINISTRATOR,LIBRARIAN,LIBRARY_MANAGER")]
 public class ReturnsController : ControllerBase
 {

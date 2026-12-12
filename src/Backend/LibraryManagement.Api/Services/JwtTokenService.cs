@@ -22,10 +22,9 @@ public class JwtTokenService : IJwtTokenService
 
     public (string Token, long ExpiresInSeconds) GenerateToken(User user, long? readerId)
     {
-        var issuer = _configuration["Jwt:Issuer"] ?? "LibraryManagement";
-        var audience = _configuration["Jwt:Audience"] ?? "LibraryManagementClients";
-        var secretKey = _configuration["Jwt:SecretKey"]
-            ?? throw new InvalidOperationException("JWT SecretKey is not configured.");
+        var issuer = _configuration["Jwt:Issuer"] ?? "LibraryManagementApi";
+        var audience = _configuration["Jwt:Audience"] ?? "LibraryManagementClient";
+        var secretKey = ResolveSecret(_configuration);
         var expirationMinutes = _configuration.GetValue<int?>("Jwt:ExpirationMinutes") ?? 480;
 
         var claims = new List<Claim>
@@ -55,6 +54,28 @@ public class JwtTokenService : IJwtTokenService
             signingCredentials: credentials);
 
         return (new JwtSecurityTokenHandler().WriteToken(token), expirationMinutes * 60L);
+    }
+
+    public static string ResolveSecret(IConfiguration configuration)
+    {
+        var secret = configuration["Jwt:Secret"];
+        if (string.IsNullOrWhiteSpace(secret))
+        {
+            secret = configuration["Jwt:SecretKey"];
+        }
+
+        if (string.IsNullOrWhiteSpace(secret))
+        {
+            secret = Environment.GetEnvironmentVariable("JWT_SECRET");
+        }
+
+        if (string.IsNullOrWhiteSpace(secret) || secret.Length < 32)
+        {
+            throw new InvalidOperationException(
+                "JWT secret ('Jwt:Secret', 'Jwt:SecretKey', or 'JWT_SECRET') must be configured and at least 32 characters long.");
+        }
+
+        return secret;
     }
 }
 

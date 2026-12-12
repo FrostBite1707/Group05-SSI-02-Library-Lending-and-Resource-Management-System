@@ -84,12 +84,23 @@ public class ExceptionHandlingMiddleware
         {
             Timestamp = DateTime.UtcNow,
             Status = status,
+            Title = ResolveTitle(status),
             Code = code,
-            Message = message,
+            Detail = message,
             Path = context.Request.Path.Value ?? string.Empty
         };
 
         await context.Response.WriteAsync(JsonSerializer.Serialize(error, JsonOptions));
     }
+
+    private static string ResolveTitle(int status) => status switch
+    {
+        StatusCodes.Status400BadRequest => "Bad Request",
+        StatusCodes.Status401Unauthorized => "Unauthorized",
+        StatusCodes.Status403Forbidden => "Forbidden",
+        StatusCodes.Status404NotFound => "Not Found",
+        StatusCodes.Status409Conflict => "Conflict",
+        _ => "Internal Server Error"
+    };
 }
 

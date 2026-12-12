@@ -25,10 +25,24 @@ public class ErrorResponse
 {
     public DateTime Timestamp { get; set; } = DateTime.UtcNow;
     public int Status { get; set; }
+    public string Title { get; set; } = string.Empty;
     public string Code { get; set; } = string.Empty;
-    public string Message { get; set; } = string.Empty;
+    public string Detail { get; set; } = string.Empty;
+
+    public string Message
+    {
+        get => Detail;
+        set => Detail = value;
+    }
+
     public string Path { get; set; } = string.Empty;
-    public IReadOnlyList<FieldError>? FieldErrors { get; set; }
+    public IReadOnlyList<FieldError>? Errors { get; set; }
+
+    public IReadOnlyList<FieldError>? FieldErrors
+    {
+        get => Errors;
+        set => Errors = value;
+    }
 }
 
 public class FieldError

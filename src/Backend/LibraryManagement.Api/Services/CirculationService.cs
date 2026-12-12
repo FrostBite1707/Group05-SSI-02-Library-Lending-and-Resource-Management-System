@@ -126,9 +126,21 @@ public class CirculationService : ICirculationService
 
     public async Task<LoanResponse> CreateLoanAsync(CreateLoanRequest request, long staffUserId, CancellationToken ct = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
 
-        var reader = await ResolveReaderAsync(request.ReaderId, request.CardNumber, ct);
+        var initialReader = await ResolveReaderAsync(request.ReaderId, request.CardNumber, ct);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        if (_db.Database.IsRelational())
+        {
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT reader_id FROM readers WITH (UPDLOCK, HOLDLOCK) WHERE reader_id = {initialReader.ReaderId}",
+                ct);
+        }
+
+        var reader = await _db.Readers.FirstAsync(r => r.ReaderId == initialReader.ReaderId, ct);
         if (reader.Status != ReaderStatus.ACTIVE)
         {
             throw ApiException.Conflict("READER_NOT_ACTIVE", $"Reader account is {reader.Status} and cannot borrow.");
@@ -142,12 +154,6 @@ public class CirculationService : ICirculationService
 
         if (membership is null || membership.StartDate > today || membership.EndDate < today)
         {
-            if (membership is not null && membership.EndDate < today)
-            {
-                membership.Status = MembershipStatus.EXPIRED;
-                await _db.SaveChangesAsync(ct);
-            }
-
             throw ApiException.Conflict("MEMBERSHIP_EXPIRED", "Reader does not have an active, valid membership.");
         }
 
@@ -174,10 +180,19 @@ public class CirculationService : ICirculationService
                 $"Unpaid penalties ({unpaidPenalties:F2}) meet or exceed the block threshold ({membership.MembershipType.BlockThreshold.Value:F2}).");
         }
 
+        if (_db.Database.IsRelational())
+        {
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT copy_id FROM copies WITH (UPDLOCK, HOLDLOCK) WHERE copy_code = {request.CopyCode}",
+                ct);
+        }
+
         var copy = await _db.Copies
             .Include(c => c.Book)
             .FirstOrDefaultAsync(c => c.CopyCode == request.CopyCode, ct)
             ?? throw ApiException.NotFound("COPY_NOT_FOUND", $"Copy '{request.CopyCode}' was not found.");
+
+        await ExpireStaleReadyReservationsAsync(copy.BookId, now, ct);
 
         Reservation? fulfilledReservation = null;
         if (request.ReservationId.HasValue)
@@ -215,9 +230,6 @@ public class CirculationService : ICirculationService
             throw ApiException.Conflict("COPY_NOT_AVAILABLE", $"Copy '{copy.CopyCode}' is currently {copy.Status} and cannot be borrowed.");
         }
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
-
-        var now = DateTime.UtcNow;
         var loan = new Loan
         {
             ReaderId = reader.ReaderId,
@@ -253,6 +265,15 @@ public class CirculationService : ICirculationService
         long? scopedReaderId,
         CancellationToken ct = default)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        if (_db.Database.IsRelational())
+        {
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT loan_id FROM loans WITH (UPDLOCK, HOLDLOCK) WHERE loan_id = {loanId}",
+                ct);
+        }
+
         var loan = await _db.Loans
             .Include(l => l.Reader)
             .Include(l => l.Copy)
@@ -268,7 +289,8 @@ public class CirculationService : ICirculationService
             throw ApiException.Conflict("LOAN_NOT_ACTIVE", "Only active loans can be renewed.");
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var now = DateTime.UtcNow;
+        var today = DateOnly.FromDateTime(now);
         if (today > loan.DueDate)
         {
             throw ApiException.Conflict("RENEWAL_BLOCKED_OVERDUE", "Overdue loans cannot be renewed.");
@@ -282,10 +304,12 @@ public class CirculationService : ICirculationService
                 $"Maximum renewals ({membershipType.MaxRenewals}) reached for this loan.");
         }
 
+        await ExpireStaleReadyReservationsAsync(loan.Copy.BookId, now, ct);
+
         var anotherReaderWaiting = await _db.Reservations
             .AnyAsync(
                 r => r.BookId == loan.Copy.BookId &&
-                     r.Status == ReservationStatus.PENDING &&
+                     (r.Status == ReservationStatus.PENDING || r.Status == ReservationStatus.READY) &&
                      r.ReaderId != loan.ReaderId,
                 ct);
 
@@ -314,7 +338,7 @@ public class CirculationService : ICirculationService
         var renewal = new Renewal
         {
             LoanId = loan.LoanId,
-            RenewedAt = DateTime.UtcNow,
+            RenewedAt = now,
             PreviousDueDate = previousDueDate,
             NewDueDate = newDueDate,
             RenewalNumber = loan.RenewalCount,
@@ -323,6 +347,7 @@ public class CirculationService : ICirculationService
 
         _db.Renewals.Add(renewal);
         await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         var actor = await _db.Users.AsNoTracking().FirstAsync(u => u.UserId == actorUserId, ct);
 
@@ -441,6 +466,24 @@ public class CirculationService : ICirculationService
             throw ApiException.BadRequest("INVALID_RETURN_TARGET", "Either loanId or copyCode must be provided.");
         }
 
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        if (_db.Database.IsRelational())
+        {
+            if (effectiveLoanId.HasValue)
+            {
+                await _db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT loan_id FROM loans WITH (UPDLOCK, HOLDLOCK) WHERE loan_id = {effectiveLoanId.Value}",
+                    ct);
+            }
+            else
+            {
+                await _db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT l.loan_id FROM loans l WITH (UPDLOCK, HOLDLOCK) INNER JOIN copies c ON l.copy_id = c.copy_id WHERE c.copy_code = {request.CopyCode} AND l.status = 'ACTIVE'",
+                    ct);
+            }
+        }
+
         var loanQuery = _db.Loans
             .Include(l => l.Reader)
             .Include(l => l.Copy)
@@ -477,7 +520,7 @@ public class CirculationService : ICirculationService
         var daysOverdue = Math.Max(0, today.DayNumber - loan.DueDate.DayNumber);
         var durationDays = Math.Max(0, today.DayNumber - DateOnly.FromDateTime(loan.LoanDate).DayNumber);
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        await ExpireStaleReadyReservationsAsync(loan.Copy.BookId, now, ct);
 
         var returnRecord = new Return
         {
@@ -654,6 +697,10 @@ public class CirculationService : ICirculationService
             throw ApiException.NotFound("BOOK_NOT_FOUND", $"Book {request.BookId} was not found.");
         }
 
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        var now = DateTime.UtcNow;
+        await ExpireStaleReadyReservationsAsync(request.BookId, now, ct);
+
         var activeReservationsCount = await _db.Reservations
             .CountAsync(
                 r => r.ReaderId == targetReaderId &&
@@ -697,13 +744,14 @@ public class CirculationService : ICirculationService
         {
             ReaderId = targetReaderId,
             BookId = request.BookId,
-            ReservedAt = DateTime.UtcNow,
+            ReservedAt = now,
             QueuePosition = maxQueuePosition + 1,
             Status = ReservationStatus.PENDING
         };
 
         _db.Reservations.Add(reservation);
         await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return await GetReservationAsync(reservation.ReservationId, null, ct);
     }
@@ -747,6 +795,7 @@ public class CirculationService : ICirculationService
             await AssignCopyToNextPendingReservationAsync(heldCopy, DateTime.UtcNow, ct);
         }
 
+        await ExpireStaleReadyReservationsAsync(reservation.BookId, DateTime.UtcNow, ct);
         await ReindexPendingQueueAsync(reservation.BookId, ct);
         await _db.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
@@ -912,6 +961,15 @@ public class CirculationService : ICirculationService
         long staffUserId,
         CancellationToken ct = default)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        if (_db.Database.IsRelational())
+        {
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT penalty_id FROM penalties WITH (UPDLOCK, HOLDLOCK) WHERE penalty_id = {penaltyId}",
+                ct);
+        }
+
         var penalty = await _db.Penalties
             .FirstOrDefaultAsync(p => p.PenaltyId == penaltyId, ct)
             ?? throw ApiException.NotFound("PENALTY_NOT_FOUND", $"Penalty {penaltyId} was not found.");
@@ -927,6 +985,7 @@ public class CirculationService : ICirculationService
         penalty.WaiveReason = request.Reason.Trim();
 
         await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         return await GetPenaltyAsync(penaltyId, null, ct);
     }
@@ -937,6 +996,15 @@ public class CirculationService : ICirculationService
         long staffUserId,
         CancellationToken ct = default)
     {
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        if (_db.Database.IsRelational())
+        {
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT penalty_id FROM penalties WITH (UPDLOCK, HOLDLOCK) WHERE penalty_id = {penaltyId}",
+                ct);
+        }
+
         var penalty = await _db.Penalties
             .FirstOrDefaultAsync(p => p.PenaltyId == penaltyId, ct)
             ?? throw ApiException.NotFound("PENALTY_NOT_FOUND", $"Penalty {penaltyId} was not found.");
@@ -981,6 +1049,7 @@ public class CirculationService : ICirculationService
 
         _db.Payments.Add(payment);
         await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         var staff = await _db.Users.AsNoTracking().FirstAsync(u => u.UserId == staffUserId, ct);
 
@@ -1236,6 +1305,49 @@ public class CirculationService : ICirculationService
         };
         _db.Penalties.Add(penalty);
         return penalty;
+    }
+
+    private async Task ExpireStaleReadyReservationsAsync(long bookId, DateTime now, CancellationToken ct)
+    {
+        var expired = await _db.Reservations
+            .Include(r => r.AssignedCopy)
+            .Where(r => r.BookId == bookId &&
+                        r.Status == ReservationStatus.READY &&
+                        r.HoldExpiresAt != null &&
+                        r.HoldExpiresAt <= now)
+            .ToListAsync(ct);
+
+        if (expired.Count == 0)
+        {
+            return;
+        }
+
+        var releasedCopies = new List<Copy>();
+        foreach (var reservation in expired)
+        {
+            reservation.Status = ReservationStatus.EXPIRED;
+            reservation.QueuePosition = null;
+            if (reservation.AssignedCopy is not null)
+            {
+                var copy = reservation.AssignedCopy;
+                reservation.AssignedCopyId = null;
+                if (copy.Status == CopyStatus.ON_HOLD)
+                {
+                    copy.Status = CopyStatus.AVAILABLE;
+                    copy.UpdatedAt = now;
+                    releasedCopies.Add(copy);
+                }
+            }
+        }
+
+        await _db.SaveChangesAsync(ct);
+
+        foreach (var copy in releasedCopies)
+        {
+            await AssignCopyToNextPendingReservationAsync(copy, now, ct);
+        }
+
+        await _db.SaveChangesAsync(ct);
     }
 
     private async Task<TriggeredReservationSummary?> AssignCopyToNextPendingReservationAsync(

@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("reservations")]
+[Route("api/reservations")]
 [Authorize]
 public class ReservationsController : ControllerBase
 {

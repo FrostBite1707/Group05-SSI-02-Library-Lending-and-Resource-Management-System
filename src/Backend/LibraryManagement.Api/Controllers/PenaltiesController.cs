@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Mvc.ModelBinding;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("penalties")]
+[Route("api/penalties")]
 [Authorize]
 public class PenaltiesController : ControllerBase
 {
@@ -67,6 +67,7 @@ public class PenaltiesController : ControllerBase
     }
 
     [HttpPost("{penaltyId:long}/payments")]
+    [HttpPost("{penaltyId:long}/pay")]
     [Authorize(Roles = "LIBRARIAN,ADMINISTRATOR")]
     [ProducesResponseType(typeof(CreatePaymentResponse), StatusCodes.Status201Created)]
     public async Task<ActionResult<CreatePaymentResponse>> CreatePayment(

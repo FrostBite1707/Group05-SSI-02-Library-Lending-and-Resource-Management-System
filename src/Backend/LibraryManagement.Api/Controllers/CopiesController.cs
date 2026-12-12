@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace LibraryManagement.Controllers;
 
 [ApiController]
-[Route("copies")]
+[Route("api/copies")]
 [Authorize]
 public class CopiesController : ControllerBase
 {
@@ -100,6 +100,7 @@ public class CopiesController : ControllerBase
     }
 
     [HttpPatch("{id:long}/status")]
+    [HttpPut("{id:long}/status")]
     [Authorize(Roles = "ADMINISTRATOR,LIBRARIAN")]
     [ProducesResponseType(typeof(CopyResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<CopyResponse>> ChangeStatus(
@@ -110,12 +111,14 @@ public class CopiesController : ControllerBase
         var copy = await LoadCopyAsync(id, asNoTracking: false, ct)
             ?? throw ApiException.NotFound("COPY_NOT_FOUND", $"Copy {id} was not found.");
 
-        if (copy.Status == CopyStatus.ON_LOAN)
+        if (copy.Status == CopyStatus.ON_LOAN ||
+            await _db.Loans.AnyAsync(l => l.CopyId == id && l.Status == LoanStatus.ACTIVE, ct))
         {
             throw ApiException.Conflict("COPY_ON_LOAN", "Cannot manually change status while copy is ON_LOAN; process a return instead.");
         }
 
-        if (copy.Status == CopyStatus.ON_HOLD)
+        if (copy.Status == CopyStatus.ON_HOLD ||
+            await _db.Reservations.AnyAsync(r => r.AssignedCopyId == id && r.Status == ReservationStatus.READY, ct))
         {
             throw ApiException.Conflict("COPY_ON_HOLD", "Cannot manually change status while copy is ON_HOLD for a reservation.");
         }
