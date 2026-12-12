@@ -1,0 +1,42 @@
+# 04 — Output Evaluation
+
+Ghi nhận quá trình thành viên đánh giá phản biện kết quả do AI tạo ra: AI làm tốt điểm nào, sai hoặc chưa phù hợp ở điểm nào, và con người đã chỉnh sửa/từ chối ra sao.
+
+---
+
+## `AI-001` — Đánh giá hạ tầng Repo, Docs, Plans, Docker & CI/CD (`2026-12-03`, `TV2`)
+
+- **Điểm đạt yêu cầu:**
+  - Bao quát đầy đủ phạm vi đề tài SSI-02: 4 roles (`Administrator`, `Librarian`, `Reader`, `LibraryManager`), nghiệp vụ mượn/trả/gia hạn/đặt trước/phạt, XML/XSD và 7 chỉ số tổng hợp báo cáo.
+  - Phân tách trách nhiệm Single Primary Owner rõ ràng giữa TV1, TV2, TV3, TV4 để tránh trùng lặp công việc.
+- **Điểm cần chỉnh sửa / loại bỏ (Human Review):**
+  1. **Tránh overengineering:** Không chia nhỏ Backend thành nhiều tầng Clean Architecture phức tạp hay thêm Redis/Kafka/Kubernetes; giữ đúng mô hình 1 project ASP.NET Core Web API (`LibraryManagement.Api`) + 1 test project + 1 SPA Frontend.
+  2. **Không tạo project BE/FE giả:** TV2 chưa được tự ý tạo sẵn `LibraryManagement.Api` hay React app giả để làm CI xanh ảo; phần `backend-build-test` trong `ci.yml` giữ dạng template có chú thích chờ TV1 ở Phase 1–2.
+  3. **Chính xác công cụ SQL Server 2022 CU16:** Kiểm tra và cố định đường dẫn `sqlcmd` là `/opt/mssql-tools18/bin/sqlcmd` (thay vì `/opt/mssql-tools/bin/sqlcmd` của các phiên bản cũ dễ gây lỗi healthcheck) kèm cờ `-C` tin cậy chứng chỉ local.
+- **Kết luận đánh giá:** `Modified` — Đã điều chỉnh trước khi hoàn tất các file cấu hình và tài liệu.
+
+---
+
+## `AI-002` — Đánh giá chuyển đổi stack Frontend & Khung Tuần 1 (`2026-12-11`, `TV3`)
+
+- **Điểm đạt yêu cầu:**
+  - Kiến trúc Frontend gọn nhẹ bằng ASP.NET Core MVC (.NET 8), bám sát `docs/api-contract.md` (`camelCase` error envelope, 4 roles chuẩn, xử lý `401` tập trung qua `AuthHeaderHandler` + `UnauthorizedExceptionFilter`).
+  - Quy trình commit tách bạch theo từng bước (`e2a978e`..`dd41ef9`) trên nhánh tính năng `feat/tv3-mvc-setup`.
+- **Điểm sai / thiếu / dư thừa phát hiện bởi con người:**
+  1. **Stack đề xuất ban đầu chưa phù hợp:** AI mặc định khởi tạo React + TypeScript + Vite (Node.js), phát sinh thêm runtime Node/npm ngoài hệ sinh thái `.NET` của Backend.
+  2. **Ranh giới sở hữu hạ tầng:** Khi chuyển Frontend sang `.NET`, các cấu hình CI/Docker cũ của TV2 (`frontend-ci` dùng `npm`, `frontend.Dockerfile.template` dùng `node:20-alpine`) được giữ nguyên để TV2 chủ động đồng bộ ở bước tích hợp theo `AGENTS.md`.
+- **Hành động chỉnh sửa hoặc từ chối:** TV3 dừng tiến trình khởi tạo Vite, yêu cầu chuyển toàn bộ kế hoạch sang ASP.NET Core MVC và chỉ cập nhật phạm vi Frontend (`plans/TV3-FRONTEND.md`, `src/Frontend/`, `docs/`).
+- **Kết luận đánh giá:** `Modified` — Đã chuyển đổi sang ASP.NET Core MVC và build kiểm chứng thành công.
+
+---
+
+## Template đánh giá cho các lượt tiếp theo
+
+```markdown
+## `AI-XXX` — <Tiêu đề> (`YYYY-MM-DD`, `TVx`)
+
+- **Điểm đạt yêu cầu:** ...
+- **Điểm sai / thiếu / dư thừa phát hiện bởi con người:** ...
+- **Hành động chỉnh sửa hoặc từ chối:** ...
+- **Kết luận đánh giá:** `Accepted` | `Modified` | `Rejected`
+```

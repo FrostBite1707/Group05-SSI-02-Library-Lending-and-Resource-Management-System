@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LibraryCatalog xmlns="urn:ssi02:library-catalog:v1" exportedAt="2026-12-09T16:00:00Z">
+  <Publication>
+    <ISBN>1234</ISBN>
+    <Title>Invalid Schema Sample Publication</Title>
+    <Category>Software Engineering</Category>
+    <Publisher>Sample Press</Publisher>
+    <Year>1200</Year>
+    <Copies>
+      <Copy code="CP" status="Broken" />
+    </Copies>
+  </Publication>
+</LibraryCatalog>

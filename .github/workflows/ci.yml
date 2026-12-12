@@ -1,0 +1,277 @@
+name: CI — Infrastructure & Integration Checks
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+jobs:
+  code-quality:
+    name: Code Quality & Format Check
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify editorconfig and ruff.toml presence
+        run: |
+          set -euo pipefail
+          for f in ".editorconfig" "ruff.toml"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing required config file: $f"
+              exit 1
+            fi
+          done
+          echo "Verified: .editorconfig and ruff.toml are present."
+
+      - name: Validate YAML files
+        run: |
+          set -euo pipefail
+          python3 -c "import yaml" 2>/dev/null || python3 -m pip install --quiet pyyaml
+          python3 - <<'EOF'
+          import glob, yaml
+          files = ["docker-compose.yml"] + sorted(glob.glob(".github/workflows/*.yml"))
+          for path in files:
+              with open(path, "r", encoding="utf-8") as fh:
+                  yaml.safe_load(fh)
+              print(f"YAML OK: {path}")
+          EOF
+
+      - name: Conditional Ruff lint and format check (Python)
+        shell: bash
+        run: |
+          set -euo pipefail
+          py_files="$(find . -name '*.py' -not -path './.git/*' || true)"
+          if [ -n "$py_files" ]; then
+            python3 -m pip install --quiet ruff
+            ruff check .
+            ruff format --check .
+          else
+            echo "INFO: No Python files found yet. Ruff check will run automatically when *.py scripts are added."
+          fi
+
+  infrastructure-check:
+    name: Infrastructure & Contract Check
+    runs-on: ubuntu-latest
+    outputs:
+      has_backend: ${{ steps.detect.outputs.has_backend }}
+      has_frontend: ${{ steps.detect.outputs.has_frontend }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Detect Backend and Frontend projects
+        id: detect
+        shell: bash
+        run: |
+          set -euo pipefail
+          has_backend="false"
+          if compgen -G "*.sln" > /dev/null || find src/Backend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
+            has_backend="true"
+          fi
+          has_frontend="false"
+          if find src/Frontend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
+            has_frontend="true"
+          fi
+          echo "has_backend=${has_backend}" >> "$GITHUB_OUTPUT"
+          echo "has_frontend=${has_frontend}" >> "$GITHUB_OUTPUT"
+          echo "Detected: has_backend=${has_backend}, has_frontend=${has_frontend}"
+
+      - name: Verify required repository structure
+        run: |
+          set -euo pipefail
+          required_files=(
+            "README.md"
+            "CHANGELOG.md"
+            "AGENTS.md"
+            "docker-compose.yml"
+            ".env.example"
+          )
+          required_dirs=(
+            "docs"
+            "plans"
+            "AI-Usage"
+          )
+          for f in "${required_files[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Missing required file: $f"
+              exit 1
+            fi
+          done
+          for d in "${required_dirs[@]}"; do
+            if [ ! -d "$d" ]; then
+              echo "::error::Missing required directory: $d"
+              exit 1
+            fi
+          done
+          echo "All required files and directories are present."
+
+      - name: Ensure .env is not tracked in git
+        run: |
+          if git ls-files --error-unmatch .env >/dev/null 2>&1; then
+            echo "::error::.env must NOT be tracked in git! Remove it with 'git rm --cached .env'."
+            exit 1
+          fi
+          echo "Verified: .env is not tracked in git."
+
+      - name: Validate docker-compose.yml configuration
+        run: |
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose config --quiet
+          echo "docker-compose.yml is valid."
+
+      - name: Conditional XML/XSD validation (TV2 Phase 4)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -d "schemas" ] && [ -d "samples/xml" ] && \
+             compgen -G "schemas/*.xsd" > /dev/null && \
+             compgen -G "samples/xml/*.xml" > /dev/null; then
+            if ! command -v xmllint >/dev/null 2>&1; then
+              sudo apt-get update && sudo apt-get install -y --no-install-recommends libxml2-utils
+            fi
+            xsd_file="$(find schemas -maxdepth 1 -name '*.xsd' | sort | head -n 1)"
+            echo "Running xmllint schema validation using: $xsd_file"
+            for xml_file in samples/xml/*.xml; do
+              if [[ "$(basename "$xml_file")" == *invalid-schema* ]]; then
+                if xmllint --noout --schema "$xsd_file" "$xml_file" 2>/dev/null; then
+                  echo "::error::Expected schema validation failure for $xml_file, but it passed."
+                  exit 1
+                else
+                  echo "Verified expected XSD rejection for $xml_file"
+                fi
+              else
+                xmllint --noout --schema "$xsd_file" "$xml_file"
+              fi
+            done
+          else
+            echo "INFO: schemas/*.xsd and samples/xml/*.xml are not both present yet. XML/XSD checks will activate in TV2 Phase 4."
+          fi
+
+  sqlserver-smoke-test:
+    name: SQL Server Container Smoke Test
+    runs-on: ubuntu-latest
+    needs: infrastructure-check
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Start SQL Server container and wait for healthy state
+        run: |
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose up -d --wait
+
+      - name: Verify SQL Server connectivity via sqlcmd
+        run: |
+          docker exec ssi02-sqlserver /opt/mssql-tools18/bin/sqlcmd \
+            -S localhost -U sa -P "CI_Test_P@ssw0rd123!" -C -Q "SELECT @@VERSION" -b
+
+      - name: Teardown Docker Compose stack and volumes
+        if: always()
+        run: |
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose down -v
+
+  backend-ci:
+    name: Backend CI (ASP.NET Core)
+    runs-on: ubuntu-latest
+    needs: infrastructure-check
+    if: needs.infrastructure-check.outputs.has_backend == 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Locate Backend target (.sln or .csproj)
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          sln_file="$(find . -maxdepth 2 -name '*.sln' | sort | head -n 1 || true)"
+          if [ -n "$sln_file" ]; then
+            echo "path=$sln_file" >> "$GITHUB_OUTPUT"
+          else
+            csproj_file="$(find src/Backend -name '*.csproj' | sort | head -n 1 || true)"
+            echo "path=$csproj_file" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Restore dependencies
+        run: dotnet restore "${{ steps.target.outputs.path }}"
+
+      - name: Check C# code formatting (.editorconfig)
+        run: dotnet format "${{ steps.target.outputs.path }}" --verify-no-changes --verbosity diagnostic
+
+      - name: Build Backend (Release)
+        run: dotnet build "${{ steps.target.outputs.path }}" --no-restore --configuration Release
+
+      - name: Run automated tests (if test project exists)
+        shell: bash
+        run: |
+          set -euo pipefail
+          test_projects="$(find tests src/Backend -name '*Test*.csproj' 2>/dev/null | sort || true)"
+          if [ -n "$test_projects" ]; then
+            for proj in $test_projects; do
+              echo "Running tests for $proj"
+              dotnet test "$proj" --configuration Release --verbosity normal
+            done
+          else
+            echo "INFO: No .NET test project found yet. Tests will run automatically once tests/**/*.csproj is added."
+          fi
+
+      - name: Build Backend Docker image (if docker/backend.Dockerfile exists)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "docker/backend.Dockerfile" ]; then
+            docker build -f docker/backend.Dockerfile -t ssi02-backend:ci-check .
+          else
+            echo "INFO: docker/backend.Dockerfile not finalized yet (using docker/backend.Dockerfile.template)."
+          fi
+
+  frontend-ci:
+    name: Frontend CI (ASP.NET Core MVC)
+    runs-on: ubuntu-latest
+    needs: infrastructure-check
+    if: needs.infrastructure-check.outputs.has_frontend == 'true'
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Locate Frontend target (.csproj)
+        id: target
+        shell: bash
+        run: |
+          set -euo pipefail
+          csproj_file="$(find src/Frontend -name '*.csproj' | sort | head -n 1 || true)"
+          echo "path=$csproj_file" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Frontend dependencies
+        run: dotnet restore "${{ steps.target.outputs.path }}"
+
+      - name: Check Frontend C# formatting (.editorconfig)
+        run: dotnet format "${{ steps.target.outputs.path }}" --verify-no-changes --verbosity diagnostic
+
+      - name: Build Frontend (Release)
+        run: dotnet build "${{ steps.target.outputs.path }}" --no-restore --configuration Release
+
+      - name: Build Frontend Docker image (if docker/frontend.Dockerfile exists)
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -f "docker/frontend.Dockerfile" ]; then
+            docker build -f docker/frontend.Dockerfile -t ssi02-frontend:ci-check .
+          else
+            echo "INFO: docker/frontend.Dockerfile not finalized yet (using docker/frontend.Dockerfile.template)."
+          fi
