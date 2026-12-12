@@ -2,7 +2,7 @@
 
 - **Owner:** TV2 (Integration, Data & DevOps)
 - **Objective:** Thiết lập hạ tầng repository, Docker/SQL Server, CI/CD, xây dựng giải pháp XML/XSD (import/export an toàn transaction), xây dựng các API tổng hợp dữ liệu (Aggregation & Reporting APIs + Export), hỗ trợ tích hợp FE–BE và triển khai Backend + Database lên môi trường thật.
-- **Dependencies:** TV1 tạo `Models/`, `LibraryDbContext`, Backend solution và `src/Backend/**/*.csproj` (cho bước kích hoạt full-stack Compose/CI ở Phase 2–3 và cho XML/Report Services ở Phase 5–6); TV3 tạo `src/Frontend/` (cho bước kích hoạt Frontend Compose/CI và CORS). *(Lưu ý: Hạ tầng SQL Server Docker và Infra CI đã sẵn sàng, không chặn TV1/TV3 bắt đầu Phase 1.)*
+- **Dependencies:** TV1 tạo `Models/`, `LibraryDbContext`, Backend solution và `src/Backend/**/*.csproj` (cho bước kích hoạt full-stack Compose/CI ở Phase 2–3 và cho XML/Report Services ở Phase 5–6); TV3 tạo `src/Frontend/**/*.csproj` (cho bước kích hoạt Frontend Compose/CI và CORS). *(Lưu ý: Hạ tầng SQL Server Docker và Infra CI đã sẵn sàng, không chặn TV1/TV3 bắt đầu Phase 1.)*
 - **Current status:** `IN PROGRESS`
 - **Danh sách Phase:**
   - Phase 1: Repository & Development Environment
@@ -16,7 +16,7 @@
   - Phase 9: Integration Verification
 - **Expected deliverables:**
   - Repo structure, `docs/`, `plans/`, `README.md`, `CHANGELOG.md`, `AGENTS.md`, `AI-Usage/`
-  - `docker-compose.yml` (3 services với `profiles`), `.env.example`, `.gitignore`, `.dockerignore`, `docker/backend.Dockerfile.template`, `docker/frontend.Dockerfile.template`, `docker/nginx.conf`, `scripts/up.sh`
+  - `docker-compose.yml` (3 services với `profiles`), `.env.example`, `.gitignore`, `.dockerignore`, `docker/backend.Dockerfile.template`, `docker/frontend.Dockerfile.template`, `scripts/up.sh`
   - `.github/workflows/ci.yml` (`code-quality`, `infrastructure-check`, `sqlserver-smoke-test`, auto-conditional `backend-ci` & `frontend-ci`) và `cd-backend.yml.template`, `cd-frontend.yml.template`
   - `library-catalog.xsd` + 1 XML hợp lệ + 2 XML không hợp lệ + XML Import/Export APIs
   - Reporting/Dashboard/Drill-down/Export APIs
@@ -48,7 +48,7 @@
 
 ## Phase 2 – Docker, SQL Server & Full-Stack Compose Prep
 
-1. **Mục tiêu:** Cung cấp môi trường Microsoft SQL Server 2022 chạy riêng cho local dev qua Docker Compose, đồng thời chuẩn bị sẵn cấu hình 3 services (`sqlserver`, `backend`, `frontend` + Nginx `/api` reverse proxy) để chạy toàn bộ hệ thống bằng một lệnh `docker compose up -d --build` ngay khi có code từ TV1 và TV3.
+1. **Mục tiêu:** Cung cấp môi trường Microsoft SQL Server 2022 chạy riêng cho local dev qua Docker Compose, đồng thời chuẩn bị sẵn cấu hình 3 services (`sqlserver`, `backend`, `frontend` ASP.NET Core MVC) để chạy toàn bộ hệ thống bằng một lệnh `docker compose up -d --build` ngay khi có code từ TV1 và TV3.
 2. **Điều kiện tiên quyết:** Docker và Docker Compose đã cài đặt trên máy; hoàn thành TV2 Phase 1.
 3. **Checklist nhiệm vụ:**
    - [x] TV2-P2-T1: Tạo `docker-compose.yml` với image chính thức `mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04`.
@@ -57,25 +57,25 @@
    - [x] TV2-P2-T4: Cấu hình health check bằng `/opt/mssql-tools18/bin/sqlcmd`.
    - [x] TV2-P2-T5: Tạo `docker/backend.Dockerfile.template` (đã cài `curl` cho `/health`) và hướng dẫn kết nối trong `docs/deployment.md` & `README.md`.
    - [x] TV2-P2-T6: Kiểm thử thực tế khởi động, kết nối SQL Server và tính bền vững dữ liệu (persistence) sau khi restart container.
-   - [x] TV2-P2-T7: Chuẩn bị `docker/frontend.Dockerfile.template`, `docker/nginx.conf` (SPA fallback + reverse proxy `/api/` -> `http://backend:8080`), cấu hình 3 services trong `docker-compose.yml` (dùng `profiles` chưa kích hoạt mặc định để không phá luồng local DB) và script `./scripts/up.sh`.
+   - [x] TV2-P2-T7: Chuẩn bị `docker/frontend.Dockerfile.template` (ASP.NET Core MVC `.NET 8`), cấu hình 3 services trong `docker-compose.yml` (dùng `profiles` chưa kích hoạt mặc định để không phá luồng local DB) và script `./scripts/up.sh`.
    - [ ] TV2-P2-T8 *(BLOCKED — chờ TV1)*: Copy/hoàn thiện `docker/backend.Dockerfile` khớp `.csproj` thật và kiểm chứng `backend` container healthy.
-   - [ ] TV2-P2-T9 *(BLOCKED — chờ TV3)*: Copy/hoàn thiện `docker/frontend.Dockerfile` khớp React/Vite trong `src/Frontend/` và kiểm chứng Nginx serve SPA + reverse proxy `/api/`.
+   - [ ] TV2-P2-T9 *(BLOCKED — chờ TV3)*: Copy/hoàn thiện `docker/frontend.Dockerfile` khớp ASP.NET Core MVC `.csproj` trong `src/Frontend/` và kiểm chứng `frontend` container gọi được `http://backend:8080/api`.
    - [ ] TV2-P2-T10 *(BLOCKED — chờ TV1 & TV3)*: Bỏ `profiles:` (hoặc chạy `docker compose --profile full up -d --build`) và kiểm chứng toàn bộ 3 services chạy bằng một lệnh `docker compose up -d --build`.
-4. **Files cần tạo hoặc chỉnh sửa:** `docker-compose.yml`, `docker/backend.Dockerfile.template`, `docker/frontend.Dockerfile.template`, `docker/nginx.conf`, `scripts/up.sh`, `.env.example`.
-5. **Các bước thực hiện:** Cấu hình SQL Server + 2 service templates dùng `profiles`, viết Nginx reverse proxy `/api` -> `backend:8080`, kiểm thử phần hiện có (`sqlserver`, `nginx -t`, `docker compose config`), giữ `backend`/`frontend` inactive tới khi có source code.
-6. **Output:** SQL Server container chạy ổn định; cấu hình full-stack Compose + Nginx reverse proxy sẵn sàng kích hoạt.
+4. **Files cần tạo hoặc chỉnh sửa:** `docker-compose.yml`, `docker/backend.Dockerfile.template`, `docker/frontend.Dockerfile.template`, `scripts/up.sh`, `.env.example`.
+5. **Các bước thực hiện:** Cấu hình SQL Server + 2 service templates dùng `profiles`, đồng bộ `frontend` sang `.NET 8` (`ApiSettings__BaseUrl`), kiểm thử phần hiện có (`sqlserver`, `docker compose config`), giữ `backend`/`frontend` inactive tới khi có source code.
+6. **Output:** SQL Server container chạy ổn định; cấu hình full-stack Compose sẵn sàng kích hoạt.
 7. **Acceptance criteria:**
    - [x] `docker compose config --quiet` và `docker compose --profile full config --quiet` không lỗi.
-   - [x] `docker/nginx.conf` pass `nginx -t`.
+   - [x] `scripts/up.sh` pass `bash -n`.
    - [x] Container `ssi02-sqlserver` đạt trạng thái `healthy` và dữ liệu giữ nguyên sau restart.
    - [x] Không commit mật khẩu hay file `.env`, không tạo BE/FE giả.
    - [ ] *(BLOCKED — chờ TV1 & TV3)* Toàn bộ 3 containers (`ssi02-sqlserver`, `ssi02-backend`, `ssi02-frontend`) lên `healthy` qua một lệnh `docker compose up -d --build`.
-8. **Cách kiểm thử:** Chạy `docker compose up -d sqlserver`, `./scripts/up.sh`, `nginx -t` cho phần hiện có; sau khi có code BE/FE sẽ chạy `docker compose up -d --build` và kiểm tra Frontend gọi `/api/health`.
+8. **Cách kiểm thử:** Chạy `docker compose up -d sqlserver`, `./scripts/up.sh` cho phần hiện có; sau khi có code BE/FE sẽ chạy `docker compose up -d --build` và kiểm tra Frontend gọi Backend `/api/health`.
 9. **Dependencies hoặc blockers:**
    - `TV2-P2-T8` **BLOCKED** bởi **TV1 Phase 1** (`LibraryManagement.sln`, `src/Backend/**/*.csproj`, endpoint `/health`).
-   - `TV2-P2-T9` **BLOCKED** bởi **TV3 Phase 1** (`src/Frontend/package.json` theo React/Vite).
+   - `TV2-P2-T9` **BLOCKED** bởi **TV3 Phase 1** (`src/Frontend/**/*.csproj` theo ASP.NET Core MVC).
    - `TV2-P2-T10` **BLOCKED** bởi cả **TV1** và **TV3**.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Phần SQL Server & Full-Stack Compose/Nginx Prep `DONE` và đã kiểm thử; phần kích hoạt build BE/FE thật `BLOCKED` chờ TV1 & TV3)*
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Phần SQL Server & Full-Stack Compose Prep `DONE` và đã kiểm thử; phần kích hoạt build BE/FE thật `BLOCKED` chờ TV1 & TV3)*
 
 ---
 
@@ -176,14 +176,14 @@
 
 ## Phase 7 – Backend–Frontend Integration
 
-1. **Mục tiêu:** Phối hợp TV3 đảm bảo Frontend gọi trơn tru toàn bộ API (Auth, CRUD, Lending, XML Import/Export, Dashboard & Export), kiểm chứng chạy full-stack qua Docker Compose (`Nginx` reverse proxy `/api/` -> `backend:8080`) và sửa lỗi CORS/validation nếu có.
-2. **Điều kiện tiên quyết:** TV1 hoàn thành APIs; TV2 Phase 5–6 `DONE`; TV3 sẵn sàng màn hình React/Vite.
+1. **Mục tiêu:** Phối hợp TV3 đảm bảo Frontend ASP.NET Core MVC gọi trơn tru toàn bộ API (Auth, CRUD, Lending, XML Import/Export, Dashboard & Export), kiểm chứng chạy full-stack qua Docker Compose (`http://backend:8080/api`) và sửa lỗi CORS/validation nếu có.
+2. **Điều kiện tiên quyết:** TV1 hoàn thành APIs; TV2 Phase 5–6 `DONE`; TV3 sẵn sàng các Views & Controllers ASP.NET Core MVC.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV2-P7-T1: Kiểm tra và chuẩn hóa CORS policy cho origin của TV3 (local dev `5173`, Docker `3000` và production).
-   - [ ] TV2-P7-T2: Kích hoạt full-stack `docker compose up -d --build` (kèm `docker/nginx.conf` reverse proxy `/api`) và kiểm tra end-to-end local.
+   - [ ] TV2-P7-T1: Kiểm tra và chuẩn hóa CORS policy cho origin của TV3 (local Kestrel, Docker `3000` và production nếu có request browser).
+   - [ ] TV2-P7-T2: Kích hoạt full-stack `docker compose up -d --build` (Backend + Frontend MVC gọi `http://backend:8080/api`) và kiểm tra end-to-end local.
    - [ ] TV2-P7-T3: Khớp payload JSON giữa Frontend và Backend cho XML upload và Dashboard charts/drill-down, debug HTTP status / token nếu phát sinh.
 4. **Files cần tạo hoặc chỉnh sửa:** `src/Backend/LibraryManagement.Api/Program.cs` (CORS nếu cần), `docs/api-contract.md` (nếu có tinh chỉnh).
-5. **Các bước thực hiện:** Chạy full stack local qua Docker/dotnet/npm và kiểm tra network requests trên DevTools.
+5. **Các bước thực hiện:** Chạy full stack local qua Docker/`dotnet run` và kiểm tra request giữa Frontend MVC -> Backend API.
 6. **Output:** Toàn bộ luồng FE -> BE -> DB hoạt động thông suốt ở local.
 7. **Acceptance criteria:**
    - [ ] Không có lỗi CORS hoặc mismatch JSON contract.

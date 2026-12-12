@@ -10,8 +10,7 @@
 Cài đặt các công cụ tối thiểu sau trên máy phát triển:
 - **Git** (`>= 2.40`)
 - **Docker** & **Docker Compose** (v2+)
-- **.NET 8.0 SDK** (dùng cho Backend của TV1 và tích hợp của TV2)
-- **Node.js 20 LTS + npm** (dùng cho Frontend của TV3)
+- **.NET SDK** (dùng cho Backend của TV1, tích hợp của TV2 và Web Frontend ASP.NET Core MVC/Razor của TV3; không yêu cầu Node.js)
 
 ---
 
@@ -20,7 +19,7 @@ Cài đặt các công cụ tối thiểu sau trên máy phát triển:
 File [docker-compose.yml](../docker-compose.yml) đã chuẩn bị cấu hình cho cả 3 services thông qua Docker Compose `profiles`:
 - **`sqlserver`** *(mặc định luôn chạy)*: `mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04` (`ssi02-sqlserver`), persistent volume `sqlserver_data:/var/opt/mssql`, port `${SQLSERVER_PORT:-1433}:1433`, healthcheck bằng `/opt/mssql-tools18/bin/sqlcmd`. Dùng `docker compose up -d sqlserver` hoặc `docker compose up -d --wait` để phát triển local.
 - **`backend`** *(profile `backend` / `full` — đang `BLOCKED` chờ TV1)*: Build từ `docker/backend.Dockerfile`, chờ `sqlserver` healthy, chạy ở port `${BACKEND_PORT:-8080}:8080`, healthcheck `/health`.
-- **`frontend`** *(profile `frontend` / `full` — đang `BLOCKED` chờ TV3)*: Build từ `docker/frontend.Dockerfile` + [nginx.conf](../docker/nginx.conf), chờ `backend` healthy, phục vụ React/Vite SPA ở port `${FRONTEND_PORT:-3000}:80` và reverse proxy `/api/` -> `http://backend:8080`.
+- **`frontend`** *(profile `frontend` / `full` — đang `BLOCKED` chờ TV3)*: Build từ `docker/frontend.Dockerfile` (.NET 8 SDK + ASP.NET Core MVC), chờ `backend` healthy, chạy ở port `${FRONTEND_PORT:-3000}:8080` và gọi Backend qua `ApiSettings__BaseUrl=${DOCKER_API_BASE_URL:-http://backend:8080/api}`.
 
 ### Cách kích hoạt chạy toàn bộ bằng một lệnh `docker compose up -d --build`
 1. **Hiện tại (chưa có source code BE/FE):** `backend` và `frontend` chưa được kích hoạt mặc định để không làm lỗi `docker compose up` và CI. Dùng `./scripts/up.sh` hoặc `docker compose up -d sqlserver`.
@@ -47,13 +46,13 @@ Các biến chính trong `.env.example`:
 | `SQLSERVER_DB` | Tên Database của dự án | `LibraryManagementDb` |
 | `ASPNETCORE_ENVIRONMENT` | Môi trường ASP.NET Core | `Development` (local) / `Production` (deploy) |
 | `BACKEND_PORT` | Port Backend container map ra host | Mặc định `8080` |
-| `FRONTEND_PORT` | Port Frontend Nginx container map ra host | Mặc định `3000` |
-| `VITE_API_BASE_URL` | API URL cho Vite dev server (`npm run dev`) | Mặc định `http://localhost:8080/api` (hoặc port Kestrel / Deployed BE URL) |
-| `DOCKER_VITE_API_BASE_URL` | API URL build vào Docker Nginx Frontend | Mặc định `/api` (đi qua Nginx reverse proxy) |
+| `FRONTEND_PORT` | Port Frontend MVC container map ra host | Mặc định `3000` (map tới container port `8080`) |
+| `API_BASE_URL` | API URL khi chạy Frontend MVC local (`dotnet run`) | Mặc định `http://localhost:8080/api` (truyền cho `ApiSettings__BaseUrl`) |
+| `DOCKER_API_BASE_URL` | API URL cho Frontend MVC trong Docker Compose | Mặc định `http://backend:8080/api` |
 | `JWT_SECRET` | Khóa ký JWT token (>=32 ký tự) | Đọc bắt buộc từ env (không fallback cứng); **tuyệt đối không deploy bằng key mẫu** |
 | `JWT_ISSUER` | `Jwt:Issuer` hợp lệ cho token | Mặc định `LibraryManagementApi` |
 | `JWT_AUDIENCE` | `Jwt:Audience` hợp lệ cho token | Mặc định `LibraryManagementClient` |
-| `CORS_ALLOWED_ORIGINS` | Các origin Frontend được phép gọi API | Mặc định `http://localhost:5173,http://localhost:3000` + URL deployed FE |
+| `CORS_ALLOWED_ORIGINS` | Các origin Frontend được phép gọi API | Mặc định `http://localhost:3000,http://localhost:5000,http://localhost:5200` + URL deployed FE |
 
 ---
 
@@ -123,11 +122,11 @@ dotnet ef database update
 2. `infrastructure-check`: Kiểm tra cấu trúc repository bắt buộc, đảm bảo không commit file `.env`, kiểm tra cú pháp `docker-compose.yml`, tự động nhận diện dự án Backend/Frontend (`has_backend`, `has_frontend`), và chạy `xmllint` kiểm tra XML/XSD ngay khi có thư mục `schemas/` và `samples/xml/`.
 3. `sqlserver-smoke-test`: Khởi động container SQL Server trên GitHub runner, chờ healthcheck xanh, thực thi truy vấn `SELECT @@VERSION` và dọn dẹp container.
 4. `backend-ci` *(tự động kích hoạt khi TV1 push `*.sln` hoặc `src/Backend/**/*.csproj`)*: Chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build --configuration Release`, `dotnet test` (khi có test project), và `docker build` (khi có `docker/backend.Dockerfile`).
-5. `frontend-ci` *(tự động kích hoạt khi TV3 push `src/Frontend/package.json`)*: Chạy `npm ci` / `npm install`, `npm run lint` (nếu có) và `npm run build`.
+5. `frontend-ci` *(tự động kích hoạt khi TV3 push `src/Frontend/**/*.csproj`)*: Chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build --configuration Release`, và `docker build` (khi có `docker/frontend.Dockerfile`).
 
 ### CD Templates (chưa kích hoạt cho tới giai đoạn Deploy)
 - `.github/workflows/cd-backend.yml.template`: Mẫu deploy Backend ASP.NET Core, chạy EF Core migration, kiểm tra `/health` và smoke test (TV2 Phase 8).
-- `.github/workflows/cd-frontend.yml.template`: Mẫu build và deploy Web Frontend lên Cloudflare Pages / Vercel / GitHub Pages kèm biến `VITE_API_BASE_URL` (TV3 Phase 7).
+- `.github/workflows/cd-frontend.yml.template`: Mẫu build (`dotnet publish -c Release`) và deploy Web Frontend ASP.NET Core MVC lên Render / Railway / Azure App Service / Docker kèm biến `ApiSettings__BaseUrl` (TV3 Phase 7).
 
 ---
 
@@ -139,10 +138,10 @@ dotnet ef database update
    - Chạy EF Core Migrations & Seed Data tự động hoặc qua script một lần khi khởi động.
    - Đảm bảo bật Swagger ở môi trường demo (hoặc `/swagger`) và có endpoint `/health`.
 2. **Tầng Web Frontend (TV3 phụ trách, TV2 hỗ trợ):**
-   - Build bản production (`npm run build`).
-   - Deploy lên Cloudflare Pages, Vercel hoặc GitHub Pages.
-   - Cấu hình biến môi trường `VITE_API_BASE_URL` trỏ tới **Deployed Backend URL** (HTTPS).
-   - Cập nhật `CORS_ALLOWED_ORIGINS` trên Backend khớp với URL Frontend đã deploy.
+   - Build bản production (`dotnet publish -c Release`).
+   - Deploy lên Render, Railway, Azure App Service hoặc VPS/Docker (tách riêng với tầng Backend).
+   - Cấu hình biến môi trường `ApiSettings__BaseUrl` trỏ tới **Deployed Backend URL** (HTTPS).
+   - Cập nhật `CORS_ALLOWED_ORIGINS` trên Backend khớp với URL Frontend đã deploy (nếu có request trực tiếp từ browser).
 
 ---
 

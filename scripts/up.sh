@@ -25,7 +25,7 @@ if [ -f "docker/backend.Dockerfile" ] && find src/Backend -name "*.csproj" -prin
   BUILD_FLAG="--build"
 fi
 
-if [ -f "docker/frontend.Dockerfile" ] && [ -f "src/Frontend/package.json" ]; then
+if [ -f "docker/frontend.Dockerfile" ] && find src/Frontend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
   HAS_FRONTEND=true
   if [ "$HAS_BACKEND" = true ]; then
     PROFILES+=("--profile" "frontend")
@@ -51,5 +51,5 @@ fi
 if [ "$HAS_FRONTEND" = true ] && [ "$HAS_BACKEND" = true ]; then
   echo "- Frontend   : http://localhost:${FRONTEND_PORT:-3000}"
 else
-  echo "- Frontend   : not started yet (waiting for TV3 src/Frontend/package.json + docker/frontend.Dockerfile)"
+  echo "- Frontend   : not started yet (waiting for TV3 src/Frontend/**/*.csproj + docker/frontend.Dockerfile)"
 fi
