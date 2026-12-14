@@ -1,13 +1,17 @@
+using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using LibraryManagement.Web.Models;
+using Microsoft.AspNetCore.Http;
 
 namespace LibraryManagement.Web.Services;
 
 public interface IApiClient
 {
     Task<T?> GetAsync<T>(string relativePath, CancellationToken cancellationToken = default);
+    Task<(byte[] Content, string ContentType, string? FileName)> GetBytesAsync(string relativePath, CancellationToken cancellationToken = default);
     Task<TResponse?> PostAsync<TRequest, TResponse>(string relativePath, TRequest payload, CancellationToken cancellationToken = default);
+    Task<TResponse?> PostMultipartAsync<TResponse>(string relativePath, IFormFile file, string fieldName = "file", CancellationToken cancellationToken = default);
     Task<TResponse?> PutAsync<TRequest, TResponse>(string relativePath, TRequest payload, CancellationToken cancellationToken = default);
     Task DeleteAsync(string relativePath, CancellationToken cancellationToken = default);
 }
@@ -32,12 +36,64 @@ public class ApiClient : IApiClient
         return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken);
     }
 
+    /// <summary>
+    /// Downloads raw binary/text content (e.g., XML, CSV, JSON exports) while preserving error envelope handling.
+    /// </summary>
+    public async Task<(byte[] Content, string ContentType, string? FileName)> GetBytesAsync(
+        string relativePath,
+        CancellationToken cancellationToken = default)
+    {
+        using var response = await _httpClient.GetAsync(NormalizePath(relativePath), cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+
+        var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+        var contentType = response.Content.Headers.ContentType?.ToString() ?? "application/octet-stream";
+        var disposition = response.Content.Headers.ContentDisposition;
+        var fileName = disposition?.FileNameStar ?? disposition?.FileName?.Trim('"');
+
+        return (bytes, contentType, fileName);
+    }
+
     public async Task<TResponse?> PostAsync<TRequest, TResponse>(
         string relativePath,
         TRequest payload,
         CancellationToken cancellationToken = default)
     {
         using var response = await _httpClient.PostAsJsonAsync(NormalizePath(relativePath), payload, JsonOptions, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+
+        if (response.Content.Headers.ContentLength == 0)
+        {
+            return default;
+        }
+
+        return await response.Content.ReadFromJsonAsync<TResponse>(JsonOptions, cancellationToken);
+    }
+
+    /// <summary>
+    /// Uploads a file as multipart/form-data and deserializes the JSON response or throws ApiException on failure.
+    /// </summary>
+    public async Task<TResponse?> PostMultipartAsync<TResponse>(
+        string relativePath,
+        IFormFile file,
+        string fieldName = "file",
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(file);
+
+        await using var stream = file.OpenReadStream();
+        using var formContent = new MultipartFormDataContent();
+        using var fileContent = new StreamContent(stream);
+
+        var mediaType = string.IsNullOrWhiteSpace(file.ContentType)
+            ? "application/octet-stream"
+            : file.ContentType;
+        fileContent.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
+
+        var safeFileName = Path.GetFileName(file.FileName);
+        formContent.Add(fileContent, fieldName, string.IsNullOrWhiteSpace(safeFileName) ? "upload.xml" : safeFileName);
+
+        using var response = await _httpClient.PostAsync(NormalizePath(relativePath), formContent, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
 
         if (response.Content.Headers.ContentLength == 0)
