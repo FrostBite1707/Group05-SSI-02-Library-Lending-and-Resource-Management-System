@@ -1,0 +1,78 @@
+# =============================================================================
+# CD Frontend Workflow Template (INACTIVE)
+# =============================================================================
+# Owner: TV3 (Frontend Lead) with support from TV2 (Integration & DevOps)
+#
+# HOW TO ACTIVATE (TV3 Phase 7 — Frontend Deployment):
+# 1. Choose your static hosting provider (Cloudflare Pages, Vercel, or GitHub Pages).
+# 2. Configure GitHub Repository Secrets / Variables:
+#    - VITE_API_BASE_URL (Deployed Backend API URL, e.g., https://api-ssi02.example.com/api)
+#    - FRONTEND_BASE_URL (Deployed Frontend URL, e.g., https://ssi02-library.pages.dev)
+#    - Provider token/hook secret (e.g., CLOUDFLARE_API_TOKEN + CLOUDFLARE_ACCOUNT_ID,
+#      VERCEL_TOKEN, or GitHub Pages permissions)
+# 3. Ensure Backend CORS_ALLOWED_ORIGINS includes FRONTEND_BASE_URL.
+# 4. Rename this file from `cd-frontend.yml.template` to `cd-frontend.yml`
+#    and uncomment the deployment step for your chosen provider.
+# =============================================================================
+
+name: CD — Build & Deploy Web Frontend
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/Frontend/**"
+  workflow_dispatch:
+
+jobs:
+  deploy-frontend:
+    name: Build & Deploy Frontend SPA
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: src/Frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+          cache-dependency-path: src/Frontend/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run lint
+        run: |
+          if node -e "const pkg = require('./package.json'); process.exit(pkg.scripts && pkg.scripts.lint ? 0 : 1)"; then
+            npm run lint
+          else
+            echo "INFO: No 'lint' script configured in package.json."
+          fi
+
+      - name: Build production bundle with Deployed Backend URL
+        env:
+          # TODO(TV3): Configure VITE_API_BASE_URL in GitHub Secrets/Variables.
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+        run: npm run build
+
+      - name: Deploy Frontend to hosting provider (placeholder)
+        run: |
+          echo "TODO(TV3): Replace this step with your provider deployment command."
+          echo "Example (Cloudflare Pages):"
+          echo "  npx wrangler pages deploy dist --project-name=ssi02-library"
+          echo "Example (Vercel CLI):"
+          echo "  npx vercel --prod --yes --token=\"\$VERCEL_TOKEN\""
+
+      - name: Verify deployed Frontend URL (placeholder)
+        env:
+          FRONTEND_BASE_URL: ${{ secrets.FRONTEND_BASE_URL }}
+        run: |
+          echo "TODO(TV3): Verify public Frontend URL returns HTTP 200:"
+          echo "  curl -fsSI \"\${FRONTEND_BASE_URL}\""
+          # Uncomment once FRONTEND_BASE_URL is live:
+          # curl -fsSI "${FRONTEND_BASE_URL}"
