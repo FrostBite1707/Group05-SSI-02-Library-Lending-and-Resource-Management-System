@@ -31,6 +31,16 @@ Lưu bằng chứng kiểm chứng thực tế do con người (thành viên nh�
 
 ---
 
+## `AI-003` — Kiểm chứng Build & Publish Phase 3–7 (`2026-12-14`, `TV3`)
+
+- **Trạng thái hiện tại:** `Passed` (Build & Release Publish) / `Pending` (Runtime E2E & Deployed URL)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Kiểm tra Build Phase 3–6 (`dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`):** Exited `0` — `0 Warning(s), 0 Error(s)`.
+  2. **Kiểm tra Release Publish (`dotnet publish src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release`):** Exited `0` — `0 Warning(s), 0 Error(s)`, gói publish tạo sạch tại `bin/Release/net8.0/publish/`.
+  3. **Kiểm tra cấu hình & bảo mật:** `appsettings.Production.json` không chứa `localhost` hay secrets; `Program.cs` cấu hình `ForwardedHeadersOptions` và fail-fast nếu thiếu `ApiSettings:BaseUrl`.
+
+---
+
 ## Template kiểm chứng cho các lượt tiếp theo
 
 ```markdown

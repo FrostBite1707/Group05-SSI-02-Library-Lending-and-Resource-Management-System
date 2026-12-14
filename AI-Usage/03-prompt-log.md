@@ -22,6 +22,15 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt đã sử dụng v�
 
 ---
 
+## `AI-003`
+- **Ngày & Thành viên:** `2026-12-14` — `TV3`
+- **Phase:** `TV3 Phase 3, 4, 5, 6, 7` (Catalogue, Lending, XML UI, Dashboard & Deployment Prep)
+- **Complete Prompt:**
+  > Dựa trên `docs/api-contract.md` và `docs/integration.md`, triển khai tiếp toàn bộ phần còn lại của TV3 trong `src/Frontend/LibraryManagement.Web/` (không dùng mock data, viết comment tiếng Anh): (1) Phase 3–4: `BooksController`, `CatalogMetaController`, `ReadersController`, `LoansController`, `ReservationsController`, `PenaltiesController` và Views; (2) Mở rộng `IApiClient`/`ApiClient.cs` với `PostMultipartAsync` và `GetBytesAsync`; (3) Phase 5: `XmlCatalogController` + View (upload `.xml`, bảng lỗi XSD 4 cột `camelCase`, `409` rollback, Export XML); (4) Phase 6: `DashboardController` + View + `_DrillDownPartial` (4 KPIs, 2 biểu đồ `Chart.js` CDN, 2 bảng, filter chặn `fromDate > toDate`, modal drill-down đúng ngữ cảnh và Export CSV/JSON/XML); (5) Phase 7 Prep: kiểm tra `appsettings.Production.json`, `ForwardedHeaders` trong `Program.cs`, cập nhật `docs/deployment.md`, `AI-Usage/` và chạy `dotnet publish -c Release`.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-003`, `04-output-evaluation.md#AI-003`, `05-human-verification.md#AI-003`
+
+---
+
 ## Template cho các lượt tiếp theo (`AI-XXX`)
 
 ```markdown

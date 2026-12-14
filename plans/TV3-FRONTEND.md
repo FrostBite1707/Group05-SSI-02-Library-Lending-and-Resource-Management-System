@@ -108,9 +108,9 @@
 1. **Mục tiêu:** Xây dựng màn hình Upload/Import XML (hiển thị lỗi XSD chi tiết nếu sai) và nút Export danh mục XML.
 2. **Điều kiện tiên quyết:** TV3 Phase 2 `DONE`; TV2 Phase 5 (`/api/xml/catalog/*`) sẵn sàng.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV3-P5-T1: Tạo `XmlCatalogController` & View: chọn file `.xml` (`IFormFile`, check đúng đuôi/dung lượng), gửi `POST /api/xml/catalog/import` (`MultipartFormDataContent` field `file`).
-   - [ ] TV3-P5-T2: Hiển thị kết quả thành công (số sách/bản sao đã import) hoặc bảng danh sách lỗi XSD đầy đủ giá trị thực (`line`, `column`, `severity`, `message` theo `camelCase` JSON từ Backend).
-   - [ ] TV3-P5-T3: Nút tải xuống XML từ `GET /api/xml/catalog/export` (stream file về browser kèm xử lý lỗi).
+   - [x] TV3-P5-T1: Tạo `XmlCatalogController` & View: chọn file `.xml` (`IFormFile`, check đúng đuôi/dung lượng), gửi `POST /api/xml/catalog/import` (`MultipartFormDataContent` field `file`).
+   - [x] TV3-P5-T2: Hiển thị kết quả thành công (số sách/bản sao đã import) hoặc bảng danh sách lỗi XSD đầy đủ giá trị thực (`line`, `column`, `severity`, `message` theo `camelCase` JSON từ Backend).
+   - [x] TV3-P5-T3: Nút tải xuống XML từ `GET /api/xml/catalog/export` (stream file về browser kèm xử lý lỗi).
 4. **Files cần tạo hoặc chỉnh sửa:** `Controllers/XmlCatalogController.cs`, `Views/XmlCatalog/Index.cshtml`.
 5. **Các bước thực hiện:** Tạo form upload `enctype="multipart/form-data"` (field `file`), parse lỗi `400`/`409` từ `{ status, title, detail, errors }` (`camelCase`), trả `File(...)` để download XML.
 6. **Output:** Giao diện XML Import/Export trực quan phục vụ demo E2E.
@@ -120,7 +120,7 @@
    - [ ] File XML tải từ nút Export là UTF-8 hợp lệ mở/parse được sạch sẽ.
 8. **Cách kiểm thử:** Upload cả 3 file XML mẫu của TV2 trực tiếp trên UI.
 9. **Dependencies hoặc blockers:** Phụ thuộc TV2 Phase 4–5.
-10. **Trạng thái hoàn thành:** `TODO`
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet publish -c Release` `DONE`; chờ test upload 3 mẫu XML với TV2 Phase 5)*
 
 ---
 
@@ -129,10 +129,10 @@
 1. **Mục tiêu:** Xây dựng trang Dashboard & Reports đáp ứng đầy đủ yêu cầu: >= 3 KPIs, 1 grouped summary table, 2 loại biểu đồ, Date filter, Business-dimension filter, Drill-down và Export báo cáo.
 2. **Điều kiện tiên quyết:** TV3 Phase 2 `DONE`; TV2 Phase 6 (`/api/reports/*`) sẵn sàng.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV3-P6-T1: Hiển thị 4 KPI cards (`Active Loans`, `Overdue Loans`, `Availability Rate`, `Avg Loan Duration`).
-   - [ ] TV3-P6-T2: Hiển thị 2 loại biểu đồ khác nhau (ví dụ Bar/Line chart `Monthly Lending Volume` và Horizontal Bar/Doughnut chart `Popular Titles` hoặc `Availability by Category`).
-   - [ ] TV3-P6-T3: Hiển thị Grouped Summary Table theo `Category` và danh sách `Inactive Items`.
-   - [ ] TV3-P6-T4: Tích hợp Date filter mặc định 6 tháng gần nhất (`fromDate`, `toDate`, **chặn ngay trên UI nếu `fromDate > toDate`**) + Business-dimension filter (`categoryId`), tính năng Drill-down khớp chính xác từng nguồn click (`Active Loans` -> `dimension=active`, `Overdue Loans` -> `dimension=overdue`, `Avg Loan Duration` -> `dimension=returned`, dòng `Category` -> `dimension=category`, cột tháng -> `dimension=month`; **KPI `Availability Rate` mở phân rã tồn kho bản sao hoặc điều hướng Catalogue lọc còn sẵn — không gọi `dimension=all`**), và nút Export (`CSV`, `JSON`, `XML`) bọc `try/catch` + loading state.
+   - [x] TV3-P6-T1: Hiển thị 4 KPI cards (`Active Loans`, `Overdue Loans`, `Availability Rate`, `Avg Loan Duration`).
+   - [x] TV3-P6-T2: Hiển thị 2 loại biểu đồ khác nhau (ví dụ Bar/Line chart `Monthly Lending Volume` và Horizontal Bar/Doughnut chart `Popular Titles` hoặc `Availability by Category`).
+   - [x] TV3-P6-T3: Hiển thị Grouped Summary Table theo `Category` và danh sách `Inactive Items`.
+   - [x] TV3-P6-T4: Tích hợp Date filter mặc định 6 tháng gần nhất (`fromDate`, `toDate`, **chặn ngay trên UI nếu `fromDate > toDate`**) + Business-dimension filter (`categoryId`), tính năng Drill-down khớp chính xác từng nguồn click (`Active Loans` -> `dimension=active`, `Overdue Loans` -> `dimension=overdue`, `Avg Loan Duration` -> `dimension=returned`, dòng `Category` -> `dimension=category`, cột tháng -> `dimension=month`; **KPI `Availability Rate` mở phân rã tồn kho bản sao hoặc điều hướng Catalogue lọc còn sẵn — không gọi `dimension=all`**), và nút Export (`CSV`, `JSON`, `XML`) bọc `try/catch` + loading state.
 4. **Files cần tạo hoặc chỉnh sửa:** `Controllers/DashboardController.cs`, `Views/Dashboard/Index.cshtml`, `Views/Dashboard/_DrillDownPartial.cshtml`.
 5. **Các bước thực hiện:** Gọi `/api/reports/dashboard`, `/popular-titles`, `/inactive-items`, `/drill-down`, `/export` bằng dữ liệu thật từ Backend (tuyệt đối không dùng fake/mock data ở bản hoàn chỉnh).
 6. **Output:** Dashboard thống kê hoàn chỉnh cho `LibraryManager`, `Librarian`, `Administrator`.
@@ -142,7 +142,7 @@
    - [ ] Export tải được file báo cáo về máy.
 8. **Cách kiểm thử:** Tạo 1 phiếu mượn mới ở `Views/Loans/Index.cshtml`, quay lại `Views/Dashboard/Index.cshtml` xác nhận KPI tăng; test filter và export.
 9. **Dependencies hoặc blockers:** Phụ thuộc TV2 Phase 6.
-10. **Trạng thái hoàn thành:** `TODO`
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet publish -c Release` `DONE`; chờ test số liệu thật & drill-down với TV2 Phase 6)*
 
 ---
 
@@ -154,7 +154,7 @@
    - [ ] TV3-P7-T1: Cấu hình biến môi trường production `ApiSettings__BaseUrl` trỏ tới Deployed Backend URL của TV2.
    - [ ] TV3-P7-T2: Deploy Frontend, gửi **Deployed Frontend URL** cho TV2 cập nhật `CORS_ALLOWED_ORIGINS` trên Backend (nếu có request từ browser/JS), và kiểm tra gọi API thành công.
    - [ ] TV3-P7-T3: Kiểm tra toàn bộ routing MVC/Razor (refresh trang con không bị `404`).
-   - [ ] TV3-P7-T4: Ghi nhận nhật ký sử dụng AI của TV3 vào `AI-Usage/` cho phần Frontend UI & tích hợp API; rà soát không để lộ secrets/API keys trong source hoặc bản build.
+   - [x] TV3-P7-T4: Ghi nhận nhật ký sử dụng AI của TV3 vào `AI-Usage/` cho phần Frontend UI & tích hợp API; rà soát không để lộ secrets/API keys trong source hoặc bản build.
 4. **Files cần tạo hoặc chỉnh sửa:** Cấu hình publish/Docker cho Frontend nếu cần, `docs/deployment.md` (cập nhật URL Frontend).
 5. **Các bước thực hiện:** `dotnet publish -c Release`, deploy, test toàn bộ luồng trên URL public.
 6. **Output:** Deployed Web Frontend URL gọi trực tiếp Deployed Backend API.

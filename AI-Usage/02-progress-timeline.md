@@ -30,6 +30,19 @@ Mỗi mục sử dụng AI đáng kể được ghi theo **đúng 8 trường ch
 
 ---
 
+## `AI-003` — Triển khai Phase 3–6 (Catalogue, Lending, XML UI, Dashboard) & Chuẩn bị Deploy Phase 7 (`2026-12-14`, `TV3`)
+
+- **Initial state:** Khung Tuần 1 (Phase 1–2) của `LibraryManagement.Web` đã hoàn tất, chưa có các màn hình nghiệp vụ, XML Import/Export UI, Dashboard/Reports và cấu hình Production.
+- **AI action:** Triển khai tuần tự Phase 3 (`Books`, `CatalogMeta`, `Readers`), Phase 4 (`Loans`, `Reservations`, `Penalties`), mở rộng `ApiClient` (`PostMultipartAsync`, `GetBytesAsync`), Phase 5 (`XmlCatalogController`), Phase 6 (`DashboardController` + `Chart.js` + Modal Drill-down + Export) và rà soát Phase 7 (`appsettings.Production.json`, `ForwardedHeadersOptions`, `docs/deployment.md`).
+- **AI output:** Đầy đủ Controllers, ViewModels và Razor Views responsive `390px` bám sát `docs/api-contract.md` và `docs/integration.md`, không dùng mock data và không lưu secrets.
+- **Human evaluation:** TV3 kiểm tra phân quyền từng action (chặn `LibraryManager` ở `Import`/`Renew`/`Reserve`, chặn `Reader` ở `Waive`), kiểm tra `Availability Rate` điều hướng `/Books?availableOnly=true` thay vì gọi `dimension=all`, và xác nhận gói `dotnet publish -c Release`.
+- **Decision:** `Accepted` — Toàn bộ màn hình và cấu hình tuân thủ hợp đồng API và quy tắc bảo mật của nhóm.
+- **Implementation:** Cập nhật `src/Frontend/LibraryManagement.Web/`, `docs/deployment.md`, `plans/TV3-FRONTEND.md`, `CHANGELOG.md` và `AI-Usage/`.
+- **Verification:** `Passed (Build & Publish)` — `dotnet publish src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release` thành công (`0 Warning(s), 0 Error(s)`). `Pending (Runtime)` — Kiểm thử E2E chờ Backend/TV2 APIs và Deployed URL.
+- **Reflection:** Tách riêng `IApiClient` với `AuthHeaderHandler` và `UnauthorizedExceptionFilter` giúp tất cả màn hình Phase 3–6 tái sử dụng cơ chế JWT/`401` đồng nhất mà không lặp lại code xử lý lỗi.
+
+---
+
 ## Template cho các lượt tiếp theo (`AI-XXX`)
 
 ```markdown

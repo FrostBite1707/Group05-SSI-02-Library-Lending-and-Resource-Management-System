@@ -4,6 +4,21 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
+## [2026-12-14]
+
+- **Member:** `TV3` (Frontend Lead)
+- **Plan & Phase:** `plans/TV3-FRONTEND.md` — Phase 5, Phase 6 & Phase 7 Prep (`IN PROGRESS` — code & `dotnet publish -c Release` `DONE`, chờ tích hợp runtime Backend/TV2)
+- **Changes:**
+  - Mở rộng `IApiClient` / `ApiClient.cs` (`PostMultipartAsync` và `GetBytesAsync`).
+  - Hoàn thiện **Phase 5 (`TV3-P5-T1`..`T3`)**: `XmlCatalogModels`, `XmlCatalogController` (`Index`, `Import`, `Export`), `Views/XmlCatalog/Index.cshtml` (loading state, bảng lỗi XSD 4 cột `camelCase`, `409` rollback banner).
+  - Hoàn thiện **Phase 6 (`TV3-P6-T1`..`T4`)**: `DashboardModels`, `DashboardController` (`Index`, `DrillDown`, `Export`), `Views/Dashboard/Index.cshtml` & `_DrillDownPartial.cshtml` (4 KPI cards, 2 biểu đồ `Chart.js` CDN, 2 bảng responsive, filter chặn `fromDate > toDate`, modal drill-down và Export CSV/JSON/XML).
+  - Rà soát **Phase 7 Prep**: thêm `appsettings.Production.json` (`BaseUrl` rỗng buộc đọc `ApiSettings__BaseUrl`), cấu hình `ForwardedHeadersOptions` & Session cookie policy trong `Program.cs`, cập nhật `docs/deployment.md` và bổ sung `AI-003` vào `AI-Usage/`.
+- **Verification & Blockers:**
+  - `dotnet publish src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release` pass (`0 Warning, 0 Error`).
+  - `BLOCKED (Runtime & Deploy)`: Chờ TV1/TV2 hoàn tất Backend/XML/Reporting APIs và Deployed Backend URL.
+
+---
+
 ## [2026-12-12]
 
 - **Member:** `TV2` (Integration, Data & DevOps)
@@ -13,6 +28,21 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
   - Đồng bộ hạ tầng Frontend sang **ASP.NET Core MVC (.NET 8 LTS)**: cập nhật `docker/frontend.Dockerfile.template`, `docker-compose.yml` (`frontend` port `3000:8080`, `ApiSettings__BaseUrl`), `.env.example` (`API_BASE_URL`, `DOCKER_API_BASE_URL`), `scripts/up.sh`, `.github/workflows/ci.yml` (`frontend-ci` dùng `.NET 8` + `src/Frontend/**/*.csproj`), `.github/workflows/cd-frontend.yml.template`, `docs/deployment.md`, `README.md`, và `plans/TV2-INTEGRATION-DEVOPS.md`.
 - **Verification:**
   - `Passed`: `docker compose --env-file .env.example config --quiet`, `docker compose --env-file .env.example --profile full config --quiet`, `bash -n scripts/up.sh`, và YAML syntax (`yaml.safe_load`) cho `docker-compose.yml`, `.github/workflows/ci.yml`, `.github/workflows/cd-frontend.yml.template`.
+
+---
+
+## [2026-12-14]
+
+- **Member:** `TV3` (Frontend Lead)
+- **Plan & Phase:** `plans/TV3-FRONTEND.md` — Phase 5, Phase 6 & Phase 7 Prep (`IN PROGRESS` — code & `dotnet publish -c Release` `DONE`, chờ tích hợp runtime Backend/TV2)
+- **Changes:**
+  - Mở rộng `IApiClient` / `ApiClient.cs` (`PostMultipartAsync` và `GetBytesAsync`).
+  - Hoàn thiện **Phase 5 (`TV3-P5-T1`..`T3`)**: `XmlCatalogModels`, `XmlCatalogController` (`Index`, `Import`, `Export`), `Views/XmlCatalog/Index.cshtml` (loading state, bảng lỗi XSD 4 cột `camelCase`, `409` rollback banner).
+  - Hoàn thiện **Phase 6 (`TV3-P6-T1`..`T4`)**: `DashboardModels`, `DashboardController` (`Index`, `DrillDown`, `Export`), `Views/Dashboard/Index.cshtml` & `_DrillDownPartial.cshtml` (4 KPI cards, 2 biểu đồ `Chart.js` CDN, 2 bảng responsive, filter chặn `fromDate > toDate`, modal drill-down và Export CSV/JSON/XML).
+  - Rà soát **Phase 7 Prep**: thêm `appsettings.Production.json` (`BaseUrl` rỗng buộc đọc `ApiSettings__BaseUrl`), cấu hình `ForwardedHeadersOptions` & Session cookie policy trong `Program.cs`, cập nhật `docs/deployment.md` và bổ sung `AI-003` vào `AI-Usage/`.
+- **Verification & Blockers:**
+  - `dotnet publish src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release` pass (`0 Warning, 0 Error`).
+  - `BLOCKED (Runtime & Deploy)`: Chờ TV1/TV2 hoàn tất Backend/XML/Reporting APIs và Deployed Backend URL.
 
 ---
 

@@ -30,6 +30,18 @@ Ghi nhận quá trình thành viên đánh giá phản biện kết quả do AI 
 
 ---
 
+## `AI-003` — Đánh giá triển khai Phase 3–6 & Chuẩn bị Deploy Phase 7 (`2026-12-14`, `TV3`)
+
+- **Điểm đạt yêu cầu:**
+  - Giao diện sử dụng dữ liệu thật qua `IApiClient`, hỗ trợ đầy đủ `camelCase` error envelope, `401` redirect và responsive Bootstrap tới `390px`.
+  - `DashboardModels` hỗ trợ cả `availabilityRatePercent`/`averageLoanDurationDays` theo `docs/api-contract.md` và `availabilityRate`/`avgLoanDurationDays`; `DashboardController` chặn `fromDate > toDate` và từ chối `dimension=all`.
+  - `appsettings.Production.json` để trống `ApiSettings:BaseUrl` để ép cấu hình qua biến môi trường `ApiSettings__BaseUrl`, kết hợp `ForwardedHeadersOptions` khi chạy sau reverse proxy.
+- **Điểm cần lưu ý / tiếp tục xác minh:**
+  - Toàn bộ luồng runtime (upload 3 mẫu XML, số liệu thật trên Dashboard, drill-down và deploy URL) ở trạng thái `Pending` cho tới khi TV1/TV2 hoàn thiện Backend và Deployed URL.
+- **Kết luận đánh giá:** `Accepted` — Code biên dịch & publish sạch, sẵn sàng tích hợp khi Backend hoàn tất.
+
+---
+
 ## Template đánh giá cho các lượt tiếp theo
 
 ```markdown

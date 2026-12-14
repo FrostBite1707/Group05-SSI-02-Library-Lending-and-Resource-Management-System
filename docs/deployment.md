@@ -138,10 +138,11 @@ dotnet ef database update
    - Chạy EF Core Migrations & Seed Data tự động hoặc qua script một lần khi khởi động.
    - Đảm bảo bật Swagger ở môi trường demo (hoặc `/swagger`) và có endpoint `/health`.
 2. **Tầng Web Frontend (TV3 phụ trách, TV2 hỗ trợ):**
-   - Build bản production (`dotnet publish -c Release`).
+   - Build bản production (`dotnet publish src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release`).
    - Deploy lên Render, Railway, Azure App Service hoặc VPS/Docker (tách riêng với tầng Backend).
-   - Cấu hình biến môi trường `ApiSettings__BaseUrl` trỏ tới **Deployed Backend URL** (HTTPS).
-   - Cập nhật `CORS_ALLOWED_ORIGINS` trên Backend khớp với URL Frontend đã deploy (nếu có request trực tiếp từ browser).
+   - Cấu hình biến môi trường `ApiSettings__BaseUrl` trỏ tới **Deployed Backend URL** (HTTPS, ví dụ `https://<deployed-backend-host>/api`); file `appsettings.Production.json` để trống `BaseUrl` nhằm buộc đọc từ environment variable và tránh fallback về `localhost`.
+   - Gửi **Deployed Frontend URL** (`https://<deployed-frontend-host>`) cho TV2 cập nhật `CORS_ALLOWED_ORIGINS` trên Backend (nếu có request trực tiếp từ browser).
+   - **Deployed Frontend URL:** *(Chờ điền sau khi TV2 hoàn tất Phase 8 & TV3 deploy Phase 7)*
 
 ---
 
