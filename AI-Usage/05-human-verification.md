@@ -227,4 +227,25 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
   5. **Real-Browser Playwright E2E (Desktop `1440x900` & Mobile `390x844`):**
      - Phát hiện footer tràn ngang (`scrollWidth=455`) ở `390x844` -> sửa CSS -> build lại và xác minh `scrollWidth=390 == innerWidth=390` trên `/Dashboard`, `/Books`, `/Loans`, `/Penalties`, `/Users`.
      - Xác minh đăng nhập & menu phân quyền Admin/Librarian/Reader, Books/CatalogMeta/Readers/Loans+StatusHistory/Reservations/Penalties/Users/XmlCatalog/Dashboard, `401` xóa session & redirect `/Account/Login?returnUrl=%2FLoans`; 0 console errors, 0 uncaught page errors, 0 HTTP 5xx.
-  6. **Hạng mục chưa chạy (trung thực ghi nhận):** Public Cloud Deployment (`TV2 P8–P9`, `TV3 P7`) chờ hosting target/credentials; Demo Video recording (`TV4 P7-T2`) chờ quay từ `docs/report/demo-script.md`.
+  6. **Hạng mục chưa chạy (trung thực ghi nhận):** Demo Video recording (`TV4 P7-T2`) chờ quay từ `docs/report/demo-script.md`.
+
+---
+
+## `AI-TV2-005` & `AI-TV4-002` — Kiểm chứng Triển khai Live Azure & Workflow CD (`2026-12-15`, `TV2`, `TV3`, `TV4`)
+
+- **Trạng thái hiện tại:** `Passed` (`37/37` Live Azure API/TLS + `29/29` Playwright E2E trên `https://ssi02-group05.eastasia.cloudapp.azure.com`)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **TLS, Health & Swagger (`curl` + `openssl s_client`):**
+     - Chứng chỉ Let's Encrypt `CN=ssi02-group05.eastasia.cloudapp.azure.com` hợp lệ (`TLS=0`, HTTP/2 via Caddy -> Kestrel `.NET 10`).
+     - `GET /` (`200`, `464.5 ms`), `GET /health` (`200`, `264.7 ms`, `{"status":"Healthy","database":"Connected"}`), `GET /api/health` (`200`, `349.3 ms`), `GET /swagger/index.html` (`200`, `304.4 ms`).
+  2. **Live Azure API, RBAC, Ownership & XML Rollback (`37/37 PASS`, non-destructive):**
+     - Login & `/api/auth/me` cho cả 4 roles (`admin`, `librarian`, `manager`, `reader`) -> `200 OK`.
+     - RBAC: `/api/users` (`admin`/`manager` `200`, `librarian`/`reader` `403`); `/api/reports/dashboard` (`admin`/`manager`/`librarian` `200`, `reader` `403`); cross-reader isolation `403` trên `/api/loans/11`, `/api/loans/11/history`, `/api/penalties/5`.
+     - Dữ liệu & Báo cáo: `GET /api/books` (`totalCount=7312`), `GET /api/loans` (`11`), `GET /api/loans/7/history` (`1`), `GET /api/penalties` (`5`), `GET /api/reservations` (`7`), `/api/reports/dashboard` (`activeLoans=5`, `overdueLoans=2`, `availableCopies=12`, `activeInventoryCopies=21`, `availabilityRatePercent=57.14`, `averageLoanDurationDays=17`), `popular-titles` (`5`), `inactive-items` (`5000`), `drill-down?dimension=active` (`5`).
+     - XML: `GET /api/xml/catalog/export` (`200`, `5062` bytes valid XML), `POST /api/xml/catalog/import` với `samples/xml/catalog-invalid-schema.xml` (`400 XML_VALIDATION_FAILED`, `booksBefore=7312`, `booksAfter=7312`).
+  3. **Playwright Real-Browser E2E (`https://ssi02-group05.eastasia.cloudapp.azure.com`, `29/29 PASS`):**
+     - Unauthenticated `/Loans` -> redirect `/Account/Login?returnUrl=%2FLoans`.
+     - Desktop `1440x900`: Admin (9 nav links), Librarian (8 links), Reader (5 links); kiểm tra `/Dashboard` (`2` Chart.js canvases), `/Books` (search `?q=Harry`, pagination `?page=2`, `/Books/Details/2400`), `/CatalogMeta`, `/Readers`, `/Loans`, `/Loans/Details/7` (`Status History (1)`), `/Reservations`, `/Penalties`, `/Users`, `/XmlCatalog`.
+     - Mobile `390x844`: `scrollWidth=390 == innerWidth=390` (`0px` overflow) trên `/Dashboard`, `/Books`, `/Loans`, `/Penalties`, `/XmlCatalog`; `0` console errors, `0` uncaught page errors, `0` HTTP `5xx`.
+     - Thu thập 6 screenshots Azure tại `tests/evidence/screenshots/deployed/` và báo cáo chi tiết tại `tests/evidence/deployed-e2e-report.md`.
+  4. **CD Workflow Validation:** `.github/workflows/cd-azure.yml` vượt qua `python3 -c "import yaml; yaml.safe_load(...)"` và không chứa bất kỳ secret/IP/password nào.

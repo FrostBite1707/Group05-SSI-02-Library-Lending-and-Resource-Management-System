@@ -254,3 +254,19 @@ Mỗi mục sử dụng AI đáng kể của các thành viên (**TV1**, **TV2**
 - **Implementation:** Tạo và cập nhật `tests/api-collection/*`, `tests/evidence/*`, `tests/LibraryManagement.Tests/*`, `docs/report/*`, `plans/*`, `AI-Usage/*`.
 - **Verification:** `Passed` — `dotnet test -c Release` `45/45 PASSED`, `27/27` Live API PASSED, `11/11` SQL-vs-API MATCH, Playwright Desktop+Mobile E2E PASSED. Chi tiết tại `05-human-verification.md#AI-TV4-001`.
 - **Reflection:** Việc tách rõ bằng chứng kiểm thử thật (`tests/evidence/`) và quy tắc trung thực cho các hạng mục chưa triển khai public giúp hồ sơ bàn giao minh bạch và có thể tự tin bảo vệ trước hội đồng.
+
+---
+
+## `AI-TV2-005` & `AI-TV4-002` — Azure Live Deployment Verification & GitHub Actions CD Wiring (`2026-12-15`, `TV2`, `TV3`, `TV4`)
+
+- **Initial state:** Hệ thống đã được triển khai thực tế lên Azure (`https://ssi02-group05.eastasia.cloudapp.azure.com` qua Caddy HTTPS + Docker Compose), nhưng repository chưa có workflow CD Azure active và chưa có bộ kiểm chứng live + screenshots trên môi trường deployed.
+- **AI action:**
+  1. Tạo `.github/workflows/cd-azure.yml` (Zero Secrets) gồm Pre-deploy `.NET 10` build+test gate, bước SSH deploy (`AZURE_SSH_HOST`, `AZURE_SSH_USER`, `AZURE_SSH_KEY`) chạy `docker compose pull/up -d --build --wait`, và post-deploy health/Swagger/Frontend verification.
+  2. Chạy bộ kiểm chứng non-destructive trên Azure: TLS/HTTPS, `/health`, `/api/health`, `/swagger/index.html`, `/`, 4-role login & RBAC, cross-reader isolation `403`, `7,312` books, `LoanStatusHistory`, Reports KPIs/drill-down, XML export & invalid XSD import `400` rollback (`37/37` PASS), cùng Playwright real-browser E2E Desktop `1440x900` & Mobile `390x844` (`29/29` PASS, `0` console/page/5xx errors, `scrollWidth=390`).
+  3. Cập nhật đồng bộ `tests/evidence/deployed-e2e-report.md`, `tests/evidence/screenshots/deployed/*.png` (6 ảnh), `README.md`, `docs/deployment.md`, `plans/*.md`, `docs/report/*`, và `CHANGELOG.md`.
+- **AI output:** `.github/workflows/cd-azure.yml`, `tests/evidence/deployed-e2e-report.md`, 6 screenshots Azure và bộ tài liệu đồng bộ trạng thái `13/14` deliverables.
+- **Human evaluation:** Xác minh tuyệt đối không lưu IP, mật khẩu, hoặc private key vào `.github/workflows/cd-azure.yml` hay bất kỳ file tài liệu nào; ghi nhận observation thật về bảng `Inactive Items (5000)` trên `/Dashboard` (render toàn bộ 5,000 rows vào DOM nên ảnh full-page quá lớn, chuyển chụp viewport `1440x1100` để giữ bằng chứng rõ nét).
+- **Decision:** `Modified` — Chỉnh cách gate GitHub Secrets qua step output (`configured=true/false`) để tránh lỗi syntax GitHub Actions và an toàn trên fork/PR không có secrets.
+- **Implementation:** Tạo `.github/workflows/cd-azure.yml`, `tests/evidence/deployed-e2e-report.md`, `tests/evidence/screenshots/deployed/01..06*.png`, cập nhật docs/plans/report.
+- **Verification:** `Passed` — `37/37` Live Azure API/TLS checks + `29/29` Playwright real-browser checks + `yaml.safe_load` hợp lệ. Chi tiết tại `05-human-verification.md#AI-TV2-005`.
+- **Reflection:** Việc kiểm thử trực tiếp trên URL HTTPS thật sau reverse proxy Caddy xác nhận `ForwardedHeaders` và TLS Let's Encrypt hoạt động đồng bộ, không gặp lỗi Mixed Content hay tràn ngang trên mobile.

@@ -3,7 +3,7 @@
 - **Owner:** TV4 (QA, AI Docs & Report Lead)
 - **Objective:** Xây dựng Test Plan, thực hiện kiểm thử API, Boundary testing, Business Rule testing, XML/XSD testing, đối chiếu số liệu Report & E2E trên bản deployed; quản lý hồ sơ `AI-Usage/`, biên soạn Báo cáo cuối kỳ (20–30 trang), Presentation Slides, Demo Video (7–10 phút), Contribution table và rà soát 14 deliverables.
 - **Dependencies:** `docs/` và `AI-Usage/` từ TV2; Backend APIs từ TV1 & TV2; Frontend & Deployed URLs từ TV2 & TV3.
-- **Current status:** `IN PROGRESS` *(Phases 1, 2, 3, 4, 6 `DONE` — 45/45 xUnit, 27/27 Live API, 11/11 SQL reconciliation, Boundary rule revision, Final Report DOCX, AI-Usage hoàn tất; Phase 5 `IN PROGRESS` — Local Docker + Playwright E2E `DONE`, public deployed URL E2E `BLOCKED` chờ TV2 P8 & TV3 P7; Phase 7 `IN PROGRESS` — Slides `DONE` & `demo-script.md` sẵn sàng, chưa ghi hình Demo Video MP4/link)*
+- **Current status:** `IN PROGRESS` *(Phases 1–6 `DONE` — `45/45` xUnit, `11/11` SQL reconciliation, Boundary rule revision, Local & Live Azure E2E `37/37` API + `29/29` Playwright, Final Report DOCX, AI-Usage hoàn tất; Phase 7 `IN PROGRESS` — Slides `DONE` & `demo-script.md` sẵn sàng quay trên Azure, còn ghi hình Demo Video MP4/link và rà soát `14/14` cuối cùng)*
 - **Danh sách Phase:**
   - Phase 1: Test Planning & AI-Usage Setup
   - Phase 2: API & Business Rule Testing
@@ -105,17 +105,17 @@
 1. **Mục tiêu:** Kiểm thử End-to-End hoàn chỉnh trên **Deployed Frontend URL + Deployed Backend URL** (tuyệt đối không chỉ chạy localhost).
 2. **Điều kiện tiên quyết:** TV2 Phase 8–9 và TV3 Phase 7 `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV4-P5-T1 *(Local Docker E2E `DONE`; Public Deployed E2E `BLOCKED` chờ TV2 P8 & TV3 P7)*: Đã chạy E2E đầy đủ trên Docker Compose local (`27/27` Live API + Playwright real browser); chờ URL public để chạy lại trên môi trường deployed.
-   - [ ] TV4-P5-T2 *(Local Docker + Playwright E2E `DONE`; Public Deployed E2E `BLOCKED` chờ TV2 P8 & TV3 P7)*: Đã xác minh trên Docker Compose: 4-role nav, `390x844` `scrollWidth=390 == innerWidth=390` (sau khi phát hiện & sửa lỗi tràn footer `455px`), `401` xóa session & redirect `/Account/Login?returnUrl=%2FLoans`, 0 console error, 0 page error, 0 HTTP 5xx; chờ xác minh lại trên URL public.
-   - [x] TV4-P5-T3: Đã thu thập 6 screenshots Playwright thật (`tests/evidence/screenshots/`), lập báo cáo `tests/evidence/e2e-verification-report.md` và chạy Regression Testing sau sửa lỗi mobile overflow (`390x844`).
-4. **Files cần tạo hoặc chỉnh sửa:** Tài liệu E2E test evidence tại `tests/evidence/`, cập nhật `AI-Usage/05-human-verification.md`.
-5. **Các bước thực hiện:** Thực hiện trực tiếp trên trình duyệt với URL production.
-6. **Output:** Bằng chứng E2E trên hệ thống đã deploy.
+   - [x] TV4-P5-T1: Chạy E2E đầy đủ cả trên Docker Compose local và trên môi trường Azure deployed (`https://ssi02-group05.eastasia.cloudapp.azure.com`: `37/37` Live API/TLS/RBAC/XML/Reports PASS).
+   - [x] TV4-P5-T2: Xác minh trên cả Local Docker lẫn Azure Deployed URL: 4-role nav, `390x844` `scrollWidth=390 == innerWidth=390` (0px overflow trên `/Dashboard`, `/Books`, `/Loans`, `/Penalties`, `/XmlCatalog`), unauthenticated `/Loans` redirect `/Account/Login?returnUrl=%2FLoans`, `0` console error, `0` page error, `0` HTTP `5xx` (`29/29` Playwright E2E PASS).
+   - [x] TV4-P5-T3: Thu thập 6 screenshots Playwright local (`tests/evidence/screenshots/`), 6 screenshots Azure deployed (`tests/evidence/screenshots/deployed/`), lập báo cáo `tests/evidence/e2e-verification-report.md` và `tests/evidence/deployed-e2e-report.md`.
+4. **Files cần tạo hoặc chỉnh sửa:** `tests/evidence/deployed-e2e-report.md`, `tests/evidence/screenshots/deployed/*.png`, `AI-Usage/05-human-verification.md`.
+5. **Các bước thực hiện:** Thực hiện trực tiếp trên trình duyệt thật với URL Azure production (`https://ssi02-group05.eastasia.cloudapp.azure.com`).
+6. **Output:** Bằng chứng E2E trên hệ thống Azure đã deploy.
 7. **Acceptance criteria:**
-   - [ ] Toàn bộ luồng E2E chạy thông suốt trên bản deploy public.
-8. **Cách kiểm thử:** Quay màn hình và lưu HAR/Network screenshots chứng minh gọi Deployed API.
-9. **Dependencies hoặc blockers:** **BLOCKED (External):** Phần E2E trên public URL phụ thuộc Deploy cả 2 tầng (TV2 P8 & TV3 P7). *(Phần Local Docker Compose + Playwright E2E đã PASS 100%.)*
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Local Docker + Playwright E2E `DONE`; Public Deployed E2E `BLOCKED` chờ TV2 P8 & TV3 P7)*
+   - [x] Toàn bộ luồng E2E chạy thông suốt trên bản deploy public (`37/37` API/TLS + `29/29` Playwright PASS).
+8. **Cách kiểm thử:** Kiểm thử HTTP/TLS + Playwright Desktop `1440x900` & Mobile `390x844` kèm ảnh chụp màn hình thật.
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE` *(Local Docker & Live Azure Deployed E2E `DONE` `2026-12-15`)*
 
 ---
 
@@ -144,8 +144,8 @@
 2. **Điều kiện tiên quyết:** TV4 Phase 6 `DONE`.
 3. **Checklist nhiệm vụ:**
    - [x] TV4-P7-T1: Thiết kế Presentation Slides tại `docs/report/SSI02-Group05-Presentation.pptx` (kèm ảnh chụp Playwright thật, bảng KPI & kết quả kiểm thử).
-   - [ ] TV4-P7-T2 *(Chưa ghi hình MP4/link)*: Quay Video Demo (7–10 phút) — **đã chuẩn bị sẵn kịch bản từng bước tại `docs/report/demo-script.md` sẵn sàng ghi hình** (chờ thành viên nhóm quay & đính kèm link/MP4).
-   - [ ] TV4-P7-T3: Rà soát cuối cùng 14 deliverables trong `plans/MASTER-ROADMAP.md` (hiện đạt `11/14`; còn 3 mục chờ bên ngoài: Deployed BE URL, Deployed FE URL, Demo Video) và tổ chức buổi tập bảo vệ chéo 4 thành viên.
+   - [ ] TV4-P7-T2 *(Chưa ghi hình MP4/link)*: Quay Video Demo (7–10 phút) — **đã chuẩn bị sẵn kịch bản từng bước tại `docs/report/demo-script.md` sẵn sàng ghi hình trên Azure `https://ssi02-group05.eastasia.cloudapp.azure.com`** (chờ thành viên nhóm quay & đính kèm link/MP4).
+   - [ ] TV4-P7-T3: Rà soát cuối cùng 14 deliverables trong `plans/MASTER-ROADMAP.md` (hiện đạt `13/14`; chỉ còn 1 mục chờ quay bên ngoài: Demo Video) và tổ chức buổi tập bảo vệ chéo 4 thành viên.
 4. **Files cần tạo hoặc chỉnh sửa:** Slides trình chiếu, link/file video demo, cập nhật cuối cùng `plans/MASTER-ROADMAP.md`.
 5. **Các bước thực hiện:** Chuẩn bị kịch bản video, quay trên bản deployed, rà soát checklist nộp bài.
 6. **Output:** Bộ sản phẩm hoàn chỉnh sẵn sàng nộp và bảo vệ.
@@ -153,8 +153,8 @@
    - [ ] Video dài 7–10 phút, âm thanh/hình ảnh rõ, chạy trên bản deployed.
    - [ ] 14/14 mục trong deliverables checklist đều đạt.
 8. **Cách kiểm thử:** Xem lại toàn bộ video và kiểm tra mọi link nộp bài ở chế độ ẩn danh.
-9. **Dependencies hoặc blockers:** Chờ ghi hình Demo Video (đã có `docs/report/demo-script.md`) và URL public deployment (TV2 P8 & TV3 P7).
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Slides `DONE`, Demo Script `DONE`; chờ ghi hình Demo Video & public URLs)*
+9. **Dependencies hoặc blockers:** Chờ ghi hình Demo Video (đã có `docs/report/demo-script.md` và URL Azure live).
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Slides `DONE`, Demo Script `DONE`, Azure URLs live; chờ ghi hình Demo Video)*
 
 ---
 
@@ -164,7 +164,7 @@
 - [x] Phase 2 – API & Business Rule Testing (`DONE` — `45/45` xUnit, `27/27` Live API/RBAC/Concurrency)
 - [x] Phase 3 – Boundary & XML/XSD Testing (`DONE` — `boundary-rule-revision.md` + XML rollback & UTF-8 round-trip)
 - [x] Phase 4 – Aggregation & Integration Testing (`DONE` — `11/11` SQL-vs-API reconciliation in `report-reconciliation.md`)
-- [ ] Phase 5 – End-to-End & Deployment Testing (`IN PROGRESS` — Local Docker + Playwright Desktop/Mobile E2E `DONE`; Public Deployed E2E **BLOCKED** chờ TV2 P8 & TV3 P7)
+- [x] Phase 5 – End-to-End & Deployment Testing (`DONE` — Local Docker + Live Azure `37/37` API/TLS & `29/29` Playwright E2E + `tests/evidence/deployed-e2e-report.md`)
 - [x] Phase 6 – Final Report (`DONE` — `docs/report/SSI02-Group05-Final-Report.docx` & `AI-Usage/01..07.md`)
 - [ ] Phase 7 – Slides, Demo Video & Submission (`IN PROGRESS` — Slides `DONE`, `demo-script.md` ready; Demo Video recording pending)
-- [ ] Đủ 14/14 deliverables nộp bài *(hiện đạt 11/14; còn Deployed BE URL, Deployed FE URL, Demo Video)*.
+- [ ] Đủ 14/14 deliverables nộp bài *(hiện đạt 13/14; chỉ còn Demo Video)*.

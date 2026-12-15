@@ -4,6 +4,21 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
+## [2026-12-15] — Azure Live Deployment Verification & CD Wiring (`feat/complete-ssi02`)
+
+- **Members / Scope:** `TV2` (Phases 8–9), `TV3` (Phase 7), `TV4` (Phase 5 Live Deployed E2E)
+- **Changes:**
+  - Bổ sung workflow CD Azure `.github/workflows/cd-azure.yml` (Zero Secrets: Pre-deploy `.NET 10` build+test gate -> guarded SSH deploy `AZURE_SSH_HOST`/`AZURE_SSH_USER`/`AZURE_SSH_KEY` với `docker compose pull/up -d --build --wait` -> post-deploy `/health`, `/swagger/index.html`, `/` checks).
+  - Lập báo cáo kiểm chứng môi trường thật `tests/evidence/deployed-e2e-report.md` kèm 6 screenshots Azure tại `tests/evidence/screenshots/deployed/`.
+  - Đồng bộ URL live Azure (`https://ssi02-group05.eastasia.cloudapp.azure.com`, `/swagger/index.html`, `/health`) và trạng thái `13/14` deliverables (chỉ còn Demo Video) trong `README.md`, `docs/deployment.md`, `plans/MASTER-ROADMAP.md`, `plans/TV2-INTEGRATION-DEVOPS.md`, `plans/TV3-FRONTEND.md`, `plans/TV4-QA-DOCUMENTATION.md`, `AI-Usage/02-progress-timeline.md`, `AI-Usage/05-human-verification.md`, `AI-Usage/06-contribution-map.md`, `docs/report/*`.
+- **Verification (Live Observed `2026-12-15` on `https://ssi02-group05.eastasia.cloudapp.azure.com`):**
+  - **HTTPS / TLS / Health / Swagger:** Let's Encrypt cert valid (`TLS=0`, HTTP/2 via Caddy -> Kestrel `.NET 10`); `GET /` (`200`, `464.5 ms`), `GET /health` (`200`, `264.7 ms`, `{"status":"Healthy","database":"Connected"}`), `GET /api/health` (`200`, `349.3 ms`), `GET /swagger/index.html` (`200`, `304.4 ms`).
+  - **Live Azure API, RBAC, History, Reports & XML (`37/37 PASSED`, non-destructive):** 4-role login & `/api/auth/me` (`200`); `/api/users` (`admin`/`manager` `200`, `librarian`/`reader` `403`); `/api/reports/dashboard` (`staff` `200`, `reader` `403`); cross-reader isolation (`403` on `/api/loans/11`, `/history`, `/api/penalties/5`); `7,312` books; `LoanStatusHistory` (`GET /api/loans/7/history`); Dashboard KPIs (`activeLoans=5`, `overdueLoans=2`, `availableCopies=12/21 = 57.14%`, `avg=17d`), `popular-titles` (`5`), `inactive-items` (`5000`), `drill-down?dimension=active` (`5`); XML export (`200`, `5062` bytes) & invalid XSD import (`400 XML_VALIDATION_FAILED`, `booksBefore=7312`, `booksAfter=7312`).
+  - **Playwright Real-Browser E2E (`29/29 PASSED`):** Unauthenticated `/Loans` -> `/Account/Login?returnUrl=%2FLoans`; role-scoped nav menus (Admin/Librarian/Reader); Desktop `1440x900` across `/Dashboard` (2 Chart.js canvases), `/Books` (search `?q=Harry`, pagination `?page=2`, `/Books/Details/2400`), `/CatalogMeta`, `/Readers`, `/Loans`, `/Loans/Details/7`, `/Reservations`, `/Penalties`, `/Users`, `/XmlCatalog`; Mobile `390x844` `scrollWidth=390 == innerWidth=390` (`0px` overflow across `/Dashboard`, `/Books`, `/Loans`, `/Penalties`, `/XmlCatalog`); `0` console errors, `0` uncaught page errors, `0` HTTP `5xx`.
+  - **YAML Validation:** `yaml.safe_load` PASS trên `.github/workflows/cd-azure.yml`, `.github/workflows/ci.yml`, `docker-compose.yml`.
+
+---
+
 ## [2026-12-15] — Frontend `.NET 10` Upgrade & Regression Verification (`feat/complete-ssi02`)
 
 - **Member / Scope:** Frontend `.NET 10` Alignment (`TV3` / `TV2` / `TV4` verification)

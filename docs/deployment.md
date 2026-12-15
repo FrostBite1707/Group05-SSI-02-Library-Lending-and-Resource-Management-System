@@ -133,34 +133,32 @@ dotnet ef database update
 4. `backend-ci`: Cài `.NET 10.0.x` SDK, nhận diện `src/Backend/LibraryManagement/LibraryManagement.slnx`, chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release`, **bắt buộc chạy `dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj -c Release`**, và build `docker/backend.Dockerfile`.
 5. `frontend-ci`: Cài `.NET 10.0.x` SDK, nhận diện `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`, chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release`, và build `docker/frontend.Dockerfile`.
 
-### CD Templates (chưa kích hoạt cho tới giai đoạn Deploy)
-- `.github/workflows/cd-backend.yml.template`: Mẫu deploy Backend ASP.NET Core (`.NET 10`, `src/Backend/LibraryManagement/`), kiểm tra `/health` và smoke test (TV2 Phase 8).
-- `.github/workflows/cd-frontend.yml.template`: Mẫu build (`dotnet publish -c Release`) và deploy Web Frontend ASP.NET Core MVC lên Render / Railway / Azure App Service / Docker kèm biến `ApiSettings__BaseUrl` (TV3 Phase 7).
+### CD Workflow đang hoạt động (`.github/workflows/cd-azure.yml`)
+- **Workflow:** `.github/workflows/cd-azure.yml` (kích hoạt khi `push` lên `main` thay đổi `src/**`, `docker/**`, `schemas/**`, `docker-compose.yml`, hoặc chạy tay `workflow_dispatch`).
+- **Pre-deploy Gate:** Build Release Backend (`LibraryManagement.slnx`) + Frontend (`LibraryManagement.Web.csproj`) và chạy `dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj -c Release`.
+- **Deploy via SSH + Docker Compose:** Khi đã cấu hình đủ 3 GitHub Repository Secrets bắt buộc (`AZURE_SSH_HOST`, `AZURE_SSH_USER`, `AZURE_SSH_KEY` — tùy chọn `AZURE_SSH_PORT`, `AZURE_APP_DIR`; tuyệt đối không lưu secrets trong repo), workflow SSH vào Azure VM, `git pull --ff-only origin main`, chạy `docker compose pull --ignore-pull-failures || true` + `docker compose up -d --build --wait`, và kiểm tra hậu deploy `https://ssi02-group05.eastasia.cloudapp.azure.com/health`, `/swagger/index.html`, `/`. (Nếu chưa cấu hình `AZURE_SSH_*` trên repo/fork, bước SSH tự động bỏ qua an toàn khi `push`.)
+- **CD Templates tham khảo thêm:** `.github/workflows/cd-backend.yml.template` và `.github/workflows/cd-frontend.yml.template` (mẫu deploy tách riêng PaaS nếu cần).
 
 ---
 
-## 7. Kế hoạch Deployment 2 tầng (Backend + Database và Web Frontend)
+## 7. Kiến trúc Deployment Live trên Azure (VM + Caddy HTTPS + Docker Compose)
 
-1. **Tầng Backend & Database (TV2 phụ trách):**
-   - Chọn dịch vụ hỗ trợ ASP.NET Core + SQL Server (hoặc Azure SQL / Render / Railway / VPS chạy Docker Compose).
-   - Thiết lập biến môi trường Production (`ConnectionStrings__DefaultConnection`, `Jwt__Secret`, `Cors__AllowedOrigins`).
-   - Chạy EF Core Migrations & Seed Data tự động hoặc qua script một lần khi khởi động.
-   - Đảm bảo bật Swagger ở môi trường demo (hoặc `/swagger`) và có endpoint `/health`.
-2. **Tầng Web Frontend (TV3 phụ trách, TV2 hỗ trợ):**
-   - Build bản production (`dotnet publish src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release`).
-   - Deploy lên Render, Railway, Azure App Service hoặc VPS/Docker (tách riêng với tầng Backend).
-   - Cấu hình biến môi trường `ApiSettings__BaseUrl` trỏ tới **Deployed Backend URL** (HTTPS, ví dụ `https://<deployed-backend-host>/api`); file `appsettings.Production.json` để trống `BaseUrl` nhằm buộc đọc từ environment variable và tránh fallback về `localhost`.
-   - Gửi **Deployed Frontend URL** (`https://<deployed-frontend-host>`) cho TV2 cập nhật `CORS_ALLOWED_ORIGINS` trên Backend (nếu có request trực tiếp từ browser).
-   - **Deployed Frontend URL:** *(Chờ điền sau khi TV2 hoàn tất Phase 8 & TV3 deploy Phase 7)*
+Hệ thống đã được triển khai thực tế trên **Microsoft Azure** (region `eastasia`) sử dụng Docker Compose 3 services (`sqlserver`, `backend`, `frontend`) sau reverse proxy **Caddy** cấp chứng chỉ TLS tự động (Let's Encrypt):
+- **Web Frontend (ASP.NET Core MVC `.NET 10`):** `https://ssi02-group05.eastasia.cloudapp.azure.com`
+- **Backend API & Swagger UI (`.NET 10`):** `https://ssi02-group05.eastasia.cloudapp.azure.com/swagger/index.html` (các endpoint API tại `https://ssi02-group05.eastasia.cloudapp.azure.com/api/*`)
+- **Health Check:** `https://ssi02-group05.eastasia.cloudapp.azure.com/health` (`200 OK`, `{"status":"Healthy","database":"Connected"}`)
+- **Cấu hình bảo mật & tích hợp:**
+  - Frontend chạy container `.NET 10` non-root (`USER app`), nhận `ForwardedHeaders` từ Caddy và gọi Backend qua mạng nội bộ Docker (`ApiSettings__BaseUrl=http://backend:8080/api`).
+  - `JWT_SECRET` (>= 32 ký tự) và `MSSQL_SA_PASSWORD` riêng cho môi trường Azure được lưu trong file `.env` trên server (không commit vào Git).
 
 ---
 
-## 8. Checklist kiểm tra sau Deployment
+## 8. Checklist kiểm tra sau Deployment (Live Azure Verified `2026-12-15`)
 
-- [ ] Truy cập được Deployed Backend `/health` trả `200 OK`.
-- [ ] Truy cập được Deployed Swagger UI (`/swagger`).
-- [ ] Truy cập được Deployed Frontend URL (HTTPS, không lỗi Mixed Content / CORS).
-- [ ] Đăng nhập thành công với cả 4 demo accounts (`Administrator`, `Librarian`, `Reader`, `LibraryManager`).
-- [ ] Xác nhận Production không sử dụng `JWT_SECRET` / `MSSQL_SA_PASSWORD` mẫu từ `.env.example`, và token tự ký sai secret bị từ chối `401 Unauthorized`.
-- [ ] Xác nhận EF Core Migrations đã áp dụng trên Database production (tồn tại bảng `__EFMigrationsHistory`).
-- [ ] Thực hiện End-to-End flow: Thao tác trên Frontend -> gọi Deployed API -> cập nhật Database -> Dashboard KPIs & charts cập nhật đúng -> Validate & Import file XML đạt XSD thành công, và file XML sai bị từ chối với lỗi cụ thể.
+- [x] Truy cập được Deployed Backend `/health` (`200 OK`, `Healthy`, `264.7 ms`) và `/api/health` (`200 OK`, `349.3 ms`).
+- [x] Truy cập được Deployed Swagger UI (`https://ssi02-group05.eastasia.cloudapp.azure.com/swagger/index.html`, `200 OK`).
+- [x] Truy cập được Deployed Frontend URL (`https://ssi02-group05.eastasia.cloudapp.azure.com/`, HTTPS/TLS hợp lệ, 0 lỗi Mixed Content / CORS / console / 5xx).
+- [x] Đăng nhập thành công với cả 4 demo accounts (`Administrator`, `Librarian`, `Reader`, `LibraryManager`) cả qua API và trình duyệt Playwright.
+- [x] Xác nhận Production dùng `JWT_SECRET` / `MSSQL_SA_PASSWORD` riêng ngoài `.env.example` (không commit secret), và RBAC + cross-reader isolation (`403`) hoạt động đúng.
+- [x] Xác nhận EF Core Migrations (`FirstMigration`, `AddLoanStatusHistory`) và seed `7,312` books đã áp dụng trên SQL Server Azure.
+- [x] Thực hiện kiểm chứng End-to-End (`37/37` API/TLS + `29/29` Playwright Desktop `1440x900` & Mobile `390x844` — chi tiết tại [`tests/evidence/deployed-e2e-report.md`](../tests/evidence/deployed-e2e-report.md)).

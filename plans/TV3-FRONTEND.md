@@ -3,7 +3,7 @@
 - **Owner:** TV3 (Frontend Lead)
 - **Objective:** Xây dựng Web Frontend (>= 5 business screens), giao diện đăng nhập & điều hướng theo vai trò (4 roles), client-side validation, tích hợp đầy đủ REST APIs của TV1 & TV2, màn hình XML Import/Export, Dashboard (KPIs, grouped table, 2 chart types, filters, drill-down, export) và deploy Frontend gọi được Deployed Backend.
 - **Dependencies:** `docs/api-contract.md`; Backend Auth/CRUD của TV1; XML & Reporting APIs + Deployed Backend URL từ TV2.
-- **Current status:** `IN PROGRESS` *(Phases 1–6 `DONE`, đã đồng bộ lên `.NET 10` (`net10.0`) & verified E2E trên Docker Compose + Playwright Desktop `1440x900` & Mobile `390x844`; Phase 7 `IN PROGRESS` — cấu hình Production & local E2E `DONE`, triển khai public `BLOCKED` chờ TV2 Phase 8 Deployed Backend URL & hosting credentials)*
+- **Current status:** `DONE` *(Phases 1–7 `DONE`: đã đồng bộ lên `.NET 10` (`net10.0`), triển khai public trên Azure `https://ssi02-group05.eastasia.cloudapp.azure.com` & pass `29/29` Playwright E2E Desktop `1440x900` + Mobile `390x844`)*
 - **Danh sách Phase:**
   - Phase 1: Frontend Setup
   - Phase 2: Authentication & Role-based UI
@@ -151,19 +151,19 @@
 1. **Mục tiêu:** Hoàn tất tích hợp với Deployed Backend của TV2 và deploy Web Frontend ASP.NET Core MVC lên hosting public (Render / Railway / Azure App Service / Docker).
 2. **Điều kiện tiên quyết:** TV3 Phase 3–6 `DONE`; TV2 Phase 8 (Deployed Backend URL) `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV3-P7-T1: Cấu hình biến môi trường production `ApiSettings__BaseUrl` trỏ tới Deployed Backend URL của TV2.
-   - [ ] TV3-P7-T2: Deploy Frontend, gửi **Deployed Frontend URL** cho TV2 cập nhật `CORS_ALLOWED_ORIGINS` trên Backend (nếu có request từ browser/JS), và kiểm tra gọi API thành công.
-   - [ ] TV3-P7-T3: Kiểm tra toàn bộ routing MVC/Razor (refresh trang con không bị `404`).
+   - [x] TV3-P7-T1: Cấu hình biến môi trường production `ApiSettings__BaseUrl` trong Docker Compose (`http://backend:8080/api`) sau Caddy HTTPS proxy trên Azure.
+   - [x] TV3-P7-T2: Deploy Frontend tại `https://ssi02-group05.eastasia.cloudapp.azure.com`, xác nhận `ForwardedHeaders` và giao tiếp API với Backend thành công (`29/29` Playwright E2E).
+   - [x] TV3-P7-T3: Kiểm tra toàn bộ routing MVC/Razor (`/Dashboard`, `/Books`, `/Books/Details/2400`, `/CatalogMeta`, `/Readers`, `/Loans`, `/Loans/Details/7`, `/Reservations`, `/Penalties`, `/Users`, `/XmlCatalog`) đều trả `200 OK`.
    - [x] TV3-P7-T4: Ghi nhận nhật ký sử dụng AI của TV3 vào `AI-Usage/` cho phần Frontend UI & tích hợp API; rà soát không để lộ secrets/API keys trong source hoặc bản build.
-4. **Files cần tạo hoặc chỉnh sửa:** Cấu hình publish/Docker cho Frontend nếu cần, `docs/deployment.md` (cập nhật URL Frontend).
-5. **Các bước thực hiện:** `dotnet publish -c Release`, deploy, test toàn bộ luồng trên URL public.
-6. **Output:** Deployed Web Frontend URL gọi trực tiếp Deployed Backend API.
+4. **Files cần tạo hoặc chỉnh sửa:** Cấu hình publish/Docker cho Frontend nếu cần, `docs/deployment.md` (cập nhật URL Frontend Azure).
+5. **Các bước thực hiện:** Build `docker/frontend.Dockerfile` (`.NET 10`, non-root `USER app`), deploy trên Azure VM sau Caddy HTTPS, kiểm tra toàn bộ luồng bằng Playwright.
+6. **Output:** Deployed Web Frontend URL `https://ssi02-group05.eastasia.cloudapp.azure.com` kết nối Backend API trên Azure.
 7. **Acceptance criteria:**
-   - [ ] Truy cập được bằng URL public (không phải localhost).
-   - [ ] Không có lỗi CORS hay lỗi `500` / console error nghiêm trọng.
-8. **Cách kiểm thử:** Mở Deployed Frontend URL, kiểm tra toàn bộ luồng đăng nhập, CRUD, XML và Dashboard đều gọi tới Deployed Backend thành công.
-9. **Dependencies hoặc blockers:** **BLOCKED (External):** Phụ thuộc TV2 Phase 8 (Deployed Public Backend URL & cloud hosting credentials). *(Ghi chú: Cấu hình `appsettings.Production.json`, `ForwardedHeadersOptions`, `docker/frontend.Dockerfile` và toàn bộ kiểm thử E2E trên Docker Compose local đã `DONE`.)*
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Production config + local Docker/Playwright E2E `DONE`; public cloud deployment `BLOCKED` chờ TV2 Phase 8)*
+   - [x] Truy cập được bằng URL public `https://ssi02-group05.eastasia.cloudapp.azure.com` (HTTPS Let's Encrypt hợp lệ).
+   - [x] Không có lỗi CORS, Mixed Content, HTTP `5xx` (`0`), console error (`0`) hay uncaught page error (`0`).
+8. **Cách kiểm thử:** Mở `https://ssi02-group05.eastasia.cloudapp.azure.com` qua Playwright Desktop (`1440x900`) và Mobile (`390x844`, `scrollWidth=390`).
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE` *(Deployed & Verified trên Azure `2026-12-15` — `29/29` Playwright E2E PASS)*
 
 ---
 
@@ -173,7 +173,7 @@
 - [x] Phase 2 – Authentication & Role-based UI (`DONE` — 4 roles + `401` session clear redirect verified)
 - [x] Phase 3 – Catalogue, Copy & Reader Management (`DONE` — + Admin `UsersController`, `GetPagedAsync<T>`)
 - [x] Phase 4 – Lending & Business Workflow Screens (`DONE` — `LoanStatusHistory`, Reservations, Penalties `/pay` + `PARTIALLY_PAID`)
-- [x] Phase 5 – XML Import/Export UI (`DONE` — verified E2E trên Docker Compose)
-- [x] Phase 6 – Dashboard, Charts, Filters & Reports (`DONE` — verified E2E + 11/11 SQL reconciliation)
-- [ ] Phase 7 – API Integration & Frontend Deployment (`IN PROGRESS` — Production config & local E2E `DONE`; public deploy **BLOCKED** chờ TV2 Phase 8)
-- [ ] Deployed Frontend hoạt động đầy đủ >= 5 screens và kết nối Deployed Backend *(BLOCKED chờ public hosting TV2 P8)*.
+- [x] Phase 5 – XML Import/Export UI (`DONE` — verified E2E trên Docker Compose & Azure)
+- [x] Phase 6 – Dashboard, Charts, Filters & Reports (`DONE` — verified E2E + 11/11 SQL reconciliation + Azure live)
+- [x] Phase 7 – API Integration & Frontend Deployment (`DONE` — Deployed tại `https://ssi02-group05.eastasia.cloudapp.azure.com`, `29/29` Playwright E2E PASS)
+- [x] Deployed Frontend hoạt động đầy đủ >= 5 screens và kết nối Deployed Backend (`https://ssi02-group05.eastasia.cloudapp.azure.com`).

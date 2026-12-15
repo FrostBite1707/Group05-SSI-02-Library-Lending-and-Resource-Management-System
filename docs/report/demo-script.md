@@ -2,8 +2,8 @@
 
 **System:** Library Lending and Resource Management System (SSI-02)  
 **Target Duration:** 6 minutes (flexible 5–7 minutes)  
-**Environment:** Local Docker Compose 3-service stack (`http://localhost:3000` Frontend MVC `.NET 10`, `http://localhost:8080` Backend API `.NET 10` + `/swagger`, `localhost:1433` SQL Server 2022).  
-> **Note on Public Cloud URLs:** Public cloud deployment (TV2 Phases 8–9 & TV3 Phase 7) is pending cloud hosting credentials. Once deployed, replace `http://localhost:3000` and `http://localhost:8080` below with the deployed HTTPS URLs.
+**Environment:** Live Azure Deployment (`https://ssi02-group05.eastasia.cloudapp.azure.com` Frontend MVC `.NET 10` & Backend API `.NET 10` via Caddy HTTPS, `/swagger/index.html`, `/health`) or Local Docker Compose 3-service stack (`http://localhost:3000`, `http://localhost:8080`, `localhost:1433`).  
+> **Live Azure URLs (Deployed & Verified):** Frontend `https://ssi02-group05.eastasia.cloudapp.azure.com` | Swagger `https://ssi02-group05.eastasia.cloudapp.azure.com/swagger/index.html` | Health `https://ssi02-group05.eastasia.cloudapp.azure.com/health`. You can demo directly on the live Azure HTTPS URLs or run the local Docker Compose fallback below.
 
 ---
 

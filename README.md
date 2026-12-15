@@ -176,14 +176,18 @@ docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
 
 ### API Collections & Bằng chứng Kiểm thử
 - **REST Client / Postman:** [tests/api-collection/ssi02-library.http](tests/api-collection/ssi02-library.http) và [tests/api-collection/ssi02-library.postman_collection.json](tests/api-collection/ssi02-library.postman_collection.json).
-- **Bằng chứng kiểm thử (`tests/evidence/`):** [test-plan.md](tests/evidence/test-plan.md), [unit-integration-test-results.md](tests/evidence/unit-integration-test-results.md) (`45/45` xUnit), [boundary-rule-revision.md](tests/evidence/boundary-rule-revision.md), [report-reconciliation.md](tests/evidence/report-reconciliation.md) (`11/11` SQL-vs-API MATCH), [e2e-verification-report.md](tests/evidence/e2e-verification-report.md) (`27/27` Live API + Playwright Desktop `1440x900` & Mobile `390x844`).
+- **Bằng chứng kiểm thử (`tests/evidence/`):** [test-plan.md](tests/evidence/test-plan.md), [unit-integration-test-results.md](tests/evidence/unit-integration-test-results.md) (`45/45` xUnit), [boundary-rule-revision.md](tests/evidence/boundary-rule-revision.md), [report-reconciliation.md](tests/evidence/report-reconciliation.md) (`11/11` SQL-vs-API MATCH), [e2e-verification-report.md](tests/evidence/e2e-verification-report.md) (Local Docker + Playwright), và [deployed-e2e-report.md](tests/evidence/deployed-e2e-report.md) (`37/37` Live Azure API/TLS + `29/29` Playwright E2E trên Azure kèm 6 screenshots tại `tests/evidence/screenshots/deployed/`).
 
 ---
 
-## 7. Hướng dẫn Triển khai (Deployment) & Trạng thái
+## 7. Live Deployment (Azure) & Trạng thái
 
+- **Live Deployed URLs (Azure + Caddy HTTPS + Docker Compose):**
+  - **Web Frontend (ASP.NET Core MVC `.NET 10`):** `https://ssi02-group05.eastasia.cloudapp.azure.com`
+  - **Backend API & Swagger UI (`.NET 10`):** `https://ssi02-group05.eastasia.cloudapp.azure.com/swagger/index.html` (`/api/*`)
+  - **Health Check:** `https://ssi02-group05.eastasia.cloudapp.azure.com/health` (`200 OK` / `Healthy`)
 - **Local / Self-Hosted Docker Compose (`READY & VERIFIED`):** Dùng `docker-compose.yml`, `docker/backend.Dockerfile` (`.NET 10`, non-root `USER app`), `docker/frontend.Dockerfile` (`.NET 10`, non-root `USER app`).
-- **Public Cloud Deployment (`BLOCKED — External Hosting Pending`):** Toàn bộ Dockerfile, `appsettings.Production.json` (`ApiSettings__BaseUrl`), `ForwardedHeadersOptions`, và CD templates (`.github/workflows/cd-backend.yml.template`, `cd-frontend.yml.template`) đã sẵn sàng. Xem hướng dẫn từng bước triển khai 2 tầng (Backend+SQL Server và Frontend) tại [docs/deployment.md](docs/deployment.md).
+- **GitHub Actions CI/CD:** CI tại [`.github/workflows/ci.yml`](.github/workflows/ci.yml) và Azure CD workflow tại [`.github/workflows/cd-azure.yml`](.github/workflows/cd-azure.yml) (chạy build/test gate `.NET 10`, triển khai SSH + `docker compose up -d --build --wait` khi cấu hình GitHub Secrets `AZURE_SSH_HOST`, `AZURE_SSH_USER`, `AZURE_SSH_KEY`, và kiểm tra hậu deploy `/health`). Xem chi tiết tại [docs/deployment.md](docs/deployment.md).
 
 ---
 
