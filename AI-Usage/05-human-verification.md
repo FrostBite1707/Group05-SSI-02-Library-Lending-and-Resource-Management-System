@@ -14,6 +14,36 @@ Lưu bằng chứng kiểm chứng thực tế do **TV1** thực hiện sau khi 
 
 ---
 
+## `AI-002` — Kiểm chứng chuyển đổi tài liệu & Build Tuần 1 ASP.NET Core MVC (`2026-12-11`, `TV3`)
+
+- **Trạng thái hiện tại:** `Passed` (Build & kiểm tra nhất quán tài liệu) / `Pending` (Runtime E2E & responsive `390x844`)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Kiểm tra nhất quán tài liệu (`rg -n -i "(react|vite|npm|node)" plans/TV3-FRONTEND.md src/Frontend/README.md docs/architecture.md docs/api-contract.md`):** Không còn hướng dẫn cài/chạy React, Vite hay npm trong kế hoạch và đặc tả Frontend.
+  2. **Kiểm tra SDK (`dotnet --version`):** Trả về `8.0.133` sau khi cài `dotnet-sdk-8.0`.
+  3. **Kiểm tra Release build (`dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --configuration Release --no-restore`):** Exited `0` — `Build succeeded. 0 Warning(s), 0 Error(s)`, xuất ra `bin/Release/net8.0/LibraryManagement.Web.dll`.
+  4. **Kiểm tra Git (`git status -s` & `git log -n 6 --oneline`):** Toàn bộ 6 bước được commit sạch thành `e2a978e`..`dd41ef9` trên nhánh `feat/tv3-mvc-setup`, `git status` sạch, không commit `.env` hay `bin/`/`obj/`.
+
+---
+
+## `AI-003` — Kiểm chứng Build & Publish Phase 3–7 (`2026-12-14`, `TV3`)
+
+- **Trạng thái hiện tại:** `Passed` (Build & Release Publish) / `Pending` (Runtime E2E & Deployed URL)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Kiểm tra Build Phase 3–6 (`dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`):** Exited `0` — `0 Warning(s), 0 Error(s)`.
+  2. **Kiểm tra Release Publish (`dotnet publish src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release`):** Exited `0` — `0 Warning(s), 0 Error(s)`, gói publish tạo sạch tại `bin/Release/net8.0/publish/`.
+  3. **Kiểm tra cấu hình & bảo mật:** `appsettings.Production.json` không chứa `localhost` hay secrets; `Program.cs` cấu hình `ForwardedHeadersOptions` và fail-fast nếu thiếu `ApiSettings:BaseUrl`.
+
+---
+
+## `AI-004` — Kiểm chứng Kịch bản Kiểm thử Thủ công Runtime (`2026-12-15`, `TV3`)
+
+- **Trạng thái hiện tại:** `Pending` *(Đã hoàn tất kịch bản checklist; chờ Backend API chạy để thực thi và điền kết quả thực tế)*
+- **Lệnh / Thao tác dự kiến chạy:**
+  - Khởi chạy `LibraryManagement.Web` với `ApiSettings__BaseUrl` trỏ tới Backend API và thực thi lần lượt 6 nhóm kiểm thử (`401`, RBAC 4 roles, CRUD & Workflow, XML Import/Export, Dashboard/Drill-down/Export, Responsive `390x844`).
+
+---
+
+## Template kiểm chứng cho các lượt tiếp theo
 ## `AI-003` — Kiểm chứng Entities & `LibraryDbContext` (`2026-12-04`, `TV1`)
 
 - **Trạng thái hiện tại:** `Passed (Build)` | `Pending (Live SQL Server Migration & Schema Update)`

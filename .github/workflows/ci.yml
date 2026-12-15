@@ -73,7 +73,7 @@ jobs:
             has_backend="true"
           fi
           has_frontend="false"
-          if [ -f "src/Frontend/package.json" ]; then
+          if find src/Frontend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
             has_frontend="true"
           fi
           echo "has_backend=${has_backend}" >> "$GITHUB_OUTPUT"
@@ -235,42 +235,43 @@ jobs:
           fi
 
   frontend-ci:
-    name: Frontend CI (Web Application)
+    name: Frontend CI (ASP.NET Core MVC)
     runs-on: ubuntu-latest
     needs: infrastructure-check
     if: needs.infrastructure-check.outputs.has_frontend == 'true'
-    defaults:
-      run:
-        working-directory: src/Frontend
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js 20
-        uses: actions/setup-node@v4
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
         with:
-          node-version: "20"
+          dotnet-version: "8.0.x"
 
-      - name: Install Frontend dependencies
+      - name: Locate Frontend target (.csproj)
+        id: target
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f "package-lock.json" ]; then
-            npm ci
-          else
-            npm install
-          fi
+          csproj_file="$(find src/Frontend -name '*.csproj' | sort | head -n 1 || true)"
+          echo "path=$csproj_file" >> "$GITHUB_OUTPUT"
 
-      - name: Run lint (if configured in package.json)
+      - name: Restore Frontend dependencies
+        run: dotnet restore "${{ steps.target.outputs.path }}"
+
+      - name: Check Frontend C# formatting (.editorconfig)
+        run: dotnet format "${{ steps.target.outputs.path }}" --verify-no-changes --verbosity diagnostic
+
+      - name: Build Frontend (Release)
+        run: dotnet build "${{ steps.target.outputs.path }}" --no-restore --configuration Release
+
+      - name: Build Frontend Docker image (if docker/frontend.Dockerfile exists)
         shell: bash
         run: |
           set -euo pipefail
-          if node -e "const pkg = require('./package.json'); process.exit(pkg.scripts && pkg.scripts.lint ? 0 : 1)"; then
-            npm run lint
+          if [ -f "docker/frontend.Dockerfile" ]; then
+            docker build -f docker/frontend.Dockerfile -t ssi02-frontend:ci-check .
           else
-            echo "INFO: No 'lint' script configured in src/Frontend/package.json."
+            echo "INFO: docker/frontend.Dockerfile not finalized yet (using docker/frontend.Dockerfile.template)."
           fi
-
-      - name: Build production bundle
-        run: npm run build

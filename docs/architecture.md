@@ -11,12 +11,12 @@
 | **Backend API** | ASP.NET Core Web API (.NET 8 LTS đề xuất) | Đã thống nhất ASP.NET Core Web API; phiên bản .NET 8 LTS chờ TV1 xác nhận |
 | **ORM** | Entity Framework Core 8 | Sử dụng Code-First Migrations (`dotnet ef migrations add` / `MigrateAsync`); không dùng `EnsureCreated()` |
 | **Database** | Microsoft SQL Server 2022 (`2022-CU16-ubuntu-22.04`) | Chạy qua Docker Compose cho local & CI |
-| **Frontend** | React + TypeScript + Vite (đề xuất) | Đề xuất đơn giản, dễ deploy Cloudflare Pages / Vercel; chờ TV3 xác nhận |
+| **Frontend** | ASP.NET Core MVC / Razor Pages (.NET) | Không dùng Node.js/React/Vite; gọi Backend API qua `HttpClient` |
 | **API Integration** | RESTful API + JSON + Swagger/OpenAPI | `Swashbuckle.AspNetCore` |
 | **XML Integration** | `System.Xml.Schema` (`XmlSchemaSet`, `XmlReader`) | Validate XSD trước khi mở/commit transaction DB |
 | **Authentication** | JWT Bearer + Role-Based Authorization | 4 roles: `Administrator`, `Librarian`, `Reader`, `LibraryManager` |
 | **Container & CI/CD** | Docker, Docker Compose, GitHub Actions | Không dùng Kubernetes hay Terraform |
-| **Hosting** | Backend+DB: Render/Railway/Azure/VPS; Frontend: Cloudflare Pages / Vercel | Chờ nhóm thống nhất tài khoản hosting miễn phí phù hợp |
+| **Hosting** | Backend+DB & Frontend: Render / Railway / Azure / VPS | Chạy tách 2 tiers (Web Frontend gọi Deployed Backend URL) |
 
 ---
 
@@ -24,7 +24,7 @@
 
 ```mermaid
 flowchart LR
-    User["Người dùng\n(Admin / Librarian / Reader / Manager)"] --> FE["Deployed Web Frontend\n(React / Vite SPA)"]
+    User["Người dùng\n(Admin / Librarian / Reader / Manager)"] --> FE["Deployed Web Frontend\n(ASP.NET Core MVC / Razor)"]
     FE -- "HTTPS REST + JSON\nJWT Bearer Token" --> API["Deployed ASP.NET Core Web API\n(Controllers -> Services -> DbContext)"]
     FE -- "Upload XML / Download XML, CSV" --> API
     API -- "EF Core / SQL" --> DB[("Microsoft SQL Server 2022")]
@@ -299,7 +299,7 @@ Giữ giải pháp thuần ASP.NET Core 8 + EF Core + SQL Server (không dùng R
 | Hạng mục | Đề xuất đơn giản hiện tại | Người xác nhận | Thời hạn |
 |---|---|---|---|
 | Phiên bản .NET & EF Core | .NET 8.0 LTS + EF Core 8.0 | TV1 | Trước TV1 Phase 1 |
-| Frontend Framework | React 18 + TypeScript + Vite | TV3 | Trước TV3 Phase 1 |
+| Frontend Framework | ASP.NET Core MVC / Razor Pages (.NET) | TV3 | Đã chốt |
 | Tham số nghiệp vụ | 5/8 sách, 14 ngày, gia hạn 1 lần +7 ngày, giữ chỗ 3 ngày, phạt 5.000 VND/ngày, chặn mượn khi có phạt `Unpaid > 0` | Cả nhóm | Trước TV1 Phase 5 |
 | Biên quá hạn `DueDate` | So sánh mốc UTC timestamp (`DueDate < DateTime.UtcNow`) để xác định `Overdue`/chặn gia hạn; tính ngày phạt theo `(ReturnDate.Date - DueDate.Date).Days` | Cả nhóm + TV1 | Trước TV1 Phase 5 |
 | `Overdue` trong `LoanStatusHistory` | Suy diễn động khi `GET` + tự động ghi **1 lần** `Active/Renewed -> Overdue` khi trả sách trễ hạn (trước `Overdue -> Returned`) | Cả nhóm + TV1 | Trước TV1 Phase 6 |
@@ -308,5 +308,5 @@ Giữ giải pháp thuần ASP.NET Core 8 + EF Core + SQL Server (không dùng R
 | Xử lý hết hạn giữ chỗ (`HoldExpiresAt`) | Lazy expiration tự động trong transaction khi mượn/trả/hủy đặt trước (không cần background worker) | Cả nhóm + TV1 | Trước TV1 Phase 5 |
 | Quy ước 7 chỉ số Báo cáo | Chi tiết tại `docs/integration.md` (`ActiveLoans` gồm mọi phiếu chưa trả, `PopularTitles` Top 5, `AvgDuration` theo giờ/24, `InactiveItems` mức Book, `Damaged` giữ trong mẫu số Availability) | Cả nhóm + TV2 | Trước TV2 Phase 6 |
 | Hosting Backend & SQL Server | Render / Railway / Azure Student / VPS | TV2 + nhóm | Trước TV2 Phase 8 |
-| Hosting Frontend | Cloudflare Pages / Vercel / GitHub Pages | TV3 + TV2 | Trước TV3 Phase 7 |
+| Hosting Frontend | Render / Railway / Azure App Service / VPS | TV3 + TV2 | Trước TV3 Phase 7 |
 | Định dạng Export báo cáo | CSV + JSON + XML | TV2 + TV3 | Trước TV2 Phase 6 |

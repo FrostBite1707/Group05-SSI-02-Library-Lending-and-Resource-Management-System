@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LibraryCatalog xmlns="urn:ssi02:library-catalog:v1" exportedAt="2026-12-09T16:00:00Z">
+  <Publication>
+    <ISBN>978-0134757599</ISBN>
+    <Title>Refactoring: Improving the Design of Existing Code</Title>
+    <Authors>
+      <Author>Martin Fowler</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>Addison-Wesley</Publisher>
+    <Year>2018</Year>
+    <Copies>
+      <Copy code="COPY-DUP-001" status="Available" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>978-0321125217</ISBN>
+    <Title>Domain-Driven Design: Tackling Complexity in the Heart of Software</Title>
+    <Authors>
+      <Author>Eric Evans</Author>
+    </Authors>
+    <Category>Software Architecture</Category>
+    <Publisher>Addison-Wesley</Publisher>
+    <Year>2003</Year>
+    <Copies>
+      <Copy code="COPY-DUP-001" status="Available" />
+    </Copies>
+  </Publication>
+</LibraryCatalog>

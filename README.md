@@ -9,6 +9,7 @@ Dự án capstone của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: 
 | Thành phần | Công nghệ sử dụng |
 |---|---|
 | **Backend API** | ASP.NET Core Web API (.NET 8 LTS đề xuất) |
+| **Web Frontend** | ASP.NET Core MVC / Razor Pages (.NET 8 LTS) |
 | **ORM & Migrations** | Entity Framework Core (Code-First Migrations) |
 | **Database** | Microsoft SQL Server 2022 (`2022-CU16-ubuntu-22.04`) |
 | **API & Integration** | RESTful API (JSON), Swagger / OpenAPI, XML & XSD Validation (`System.Xml.Schema`) |
@@ -23,7 +24,7 @@ Dự án capstone của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: 
 Group05-SSI-02-Library-Lending-and-Resource-Management-System/
 ├── .github/                  # GitHub Actions CI + CD templates (Backend & Frontend)
 ├── AI-Usage/                 # Hồ sơ minh bạch sử dụng AI theo quy định môn học
-├── docker/                   # Dockerfile templates cho Backend & Frontend + Nginx config
+├── docker/                   # Dockerfile templates cho Backend & Frontend (ASP.NET Core .NET 8)
 ├── docs/                     # Tài liệu yêu cầu, kiến trúc, API contract, tích hợp, deployment
 ├── plans/                    # Master Roadmap & kế hoạch triển khai chi tiết cho TV1–TV4
 ├── samples/xml/              # Mẫu XML hợp lệ & không hợp lệ (TV2 Phase 4)
@@ -31,7 +32,7 @@ Group05-SSI-02-Library-Lending-and-Resource-Management-System/
 ├── scripts/                  # Script khởi chạy tự động 1 lệnh (`./scripts/up.sh`)
 ├── src/
 │   ├── Backend/              # Workspace ASP.NET Core Web API (TV1 sở hữu, TV2 tích hợp XML/Reports)
-│   └── Frontend/             # Workspace Web Frontend SPA (TV3 sở hữu)
+│   └── Frontend/             # Workspace Web Frontend ASP.NET Core MVC (TV3 sở hữu)
 ├── tests/                    # Unit/Integration tests, API collection & QA evidence (TV4, TV1, TV2)
 ├── .dockerignore             # Loại trừ file không cần thiết khi build Docker image
 ├── .editorconfig             # Chuẩn formatting thống nhất cho C#, Python, YAML, JSON, Markdown
@@ -54,7 +55,7 @@ Group05-SSI-02-Library-Lending-and-Resource-Management-System/
 |---|---|---|---|
 | **TV1** | Backend & Database Lead | [src/Backend/](src/Backend/README.md) | Khởi tạo ASP.NET Core Web API, ERD, Entities, `LibraryDbContext`, EF Core Migrations, Auth/RBAC, CRUD APIs, Search/Filter/Sort/Pagination, Lending/Return/Renewal/Reservation, Overdue/Penalty/Payment, Status History, Seed Data |
 | **TV2** | Integration, Data & DevOps | [schemas/](schemas/README.md), [samples/xml/](samples/xml/README.md), [src/Backend/](src/Backend/README.md) | Repo setup, Docker Compose & SQL Server, Environment config, CI/CD, XML/XSD schema & sample files, XML Import/Export APIs (transaction-safe), Data Aggregation & Reporting APIs, Export (CSV/JSON/XML), hỗ trợ FE–BE integration, Deploy Backend & DB |
-| **TV3** | Frontend Lead | [src/Frontend/](src/Frontend/README.md) | Khởi tạo Web Frontend SPA, Auth UI, Role-based navigation, màn hình Catalogue/Reader/Lending/Penalty, Client-side validation, XML Import/Export UI, Dashboard (KPIs, Charts, Filters, Drill-down, Export UI), Deploy Frontend |
+| **TV3** | Frontend Lead | [src/Frontend/](src/Frontend/README.md) | Khởi tạo Web Frontend ASP.NET Core MVC, Auth UI, Role-based navigation, màn hình Catalogue/Reader/Lending/Penalty, Client-side validation, XML Import/Export UI, Dashboard (KPIs, Charts, Filters, Drill-down, Export UI), Deploy Frontend |
 | **TV4** | QA, AI Docs & Report Lead | [tests/](tests/README.md), [AI-Usage/](AI-Usage/README.md) | Test Plan, API/Boundary/Business Rule/XML/Report/E2E testing, quản lý `AI-Usage/`, Final Report (20–30 trang), Presentation Slides, Demo Video (7–10 phút), Contribution table & rà soát deliverables |
 
 ---
@@ -70,7 +71,7 @@ Group05-SSI-02-Library-Lending-and-Resource-Management-System/
 Script sẽ tự động:
 1. Tạo `.env` từ `.env.example` nếu chưa có.
 2. Khởi chạy **SQL Server 2022** (`ssi02-sqlserver`) ở port `1433` và chờ `healthy`.
-3. Tự động nhận diện nếu đã có `docker/backend.Dockerfile` + `src/Backend/*.csproj` và `docker/frontend.Dockerfile` + `src/Frontend/package.json` thì build & chạy luôn cả **Backend** (`http://localhost:8080`) và **Frontend** (`http://localhost:3000`, Nginx reverse proxy `/api` -> `backend:8080`).
+3. Tự động nhận diện nếu đã có `docker/backend.Dockerfile` + `src/Backend/**/*.csproj` và `docker/frontend.Dockerfile` + `src/Frontend/**/*.csproj` thì build & chạy luôn cả **Backend** (`http://localhost:8080`) và **Frontend** (`http://localhost:3000`, gọi Backend qua `http://backend:8080/api`).
 
 ### Trạng thái Full-Stack Docker Compose (`SQL Server + Backend + Frontend`)
 
@@ -87,7 +88,7 @@ Script sẽ tự động:
   *(Hoặc dùng ngay `docker compose --profile full up -d --build` mà không cần sửa `docker-compose.yml`.)*
 
 > [!NOTE]
-> Với kiến trúc React/Vite, `docker/nginx.conf` phục vụ SPA tại `http://localhost:3000` (port `80` trong container) và reverse proxy mọi request `/api/` tới `http://backend:8080`, giúp Frontend gọi `/api/...` trực tiếp trên cùng origin.
+> Với kiến trúc ASP.NET Core MVC, container `frontend` chạy tại `http://localhost:3000` (port `8080` trong container) và gọi Backend API qua mạng nội bộ Docker bằng biến môi trường `ApiSettings__BaseUrl=http://backend:8080/api`.
 
 ### Chạy thủ công từng bước (khi cần tùy chỉnh `.env`)
 

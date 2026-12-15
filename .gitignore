@@ -12,7 +12,8 @@ x86/
 
 # Node / Frontend (React / Vite)
 node_modules/
-dist/
+/dist/
+!src/Frontend/**/wwwroot/lib/**/dist/
 dist-ssr/
 .vite/
 npm-debug.log*

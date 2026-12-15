@@ -1,0 +1,151 @@
+@model LibraryManagement.Web.Models.BookListViewModel
+@using LibraryManagement.Web.Services
+@{
+    ViewData["Title"] = "Books Catalogue";
+    var role = Context.Session.GetString(AuthSessionKeys.Role);
+    var canManage = role is "Administrator" or "Librarian";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Books Catalogue</h1>
+    @if (canManage)
+    {
+        <div class="d-flex flex-wrap gap-2">
+            <a class="btn btn-outline-secondary btn-sm" asp-controller="CatalogMeta" asp-action="Index">Authors / Categories / Publishers</a>
+            <a class="btn btn-primary btn-sm" asp-action="Create">+ Add Book</a>
+        </div>
+    }
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+<form method="get" class="card card-body bg-light mb-3 shadow-sm">
+    <div class="row g-2 align-items-end">
+        <div class="col-12 col-md-4">
+            <label class="form-label small mb-1" for="q">Search</label>
+            <input id="q" name="q" value="@Model.Query" class="form-control form-control-sm" placeholder="Title, ISBN, author..." />
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="categoryId">Category</label>
+            <select id="categoryId" name="categoryId" class="form-select form-select-sm">
+                <option value="">All</option>
+                @foreach (var cat in Model.Categories)
+                {
+                    <option value="@cat.Id" selected="@(Model.CategoryId == cat.Id)">@cat.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="publisherId">Publisher</label>
+            <select id="publisherId" name="publisherId" class="form-select form-select-sm">
+                <option value="">All</option>
+                @foreach (var pub in Model.Publishers)
+                {
+                    <option value="@pub.Id" selected="@(Model.PublisherId == pub.Id)">@pub.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="sortBy">Sort By</label>
+            <select id="sortBy" name="sortBy" class="form-select form-select-sm">
+                <option value="title" selected="@(Model.SortBy == "title")">Title</option>
+                <option value="publicationYear" selected="@(Model.SortBy == "publicationYear")">Year</option>
+                <option value="isbn" selected="@(Model.SortBy == "isbn")">ISBN</option>
+            </select>
+        </div>
+        <div class="col-6 col-md-2">
+            <label class="form-label small mb-1" for="sortDir">Order</label>
+            <select id="sortDir" name="sortDir" class="form-select form-select-sm">
+                <option value="asc" selected="@(Model.SortDir == "asc")">Asc</option>
+                <option value="desc" selected="@(Model.SortDir == "desc")">Desc</option>
+            </select>
+        </div>
+        <div class="col-12 d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+            <div class="form-check">
+                <input class="form-check-input" type="checkbox" id="availableOnly" name="availableOnly" value="true" checked="@Model.AvailableOnly" />
+                <label class="form-check-label small" for="availableOnly">Available copies only</label>
+            </div>
+            <div class="d-flex gap-2">
+                <a asp-action="Index" class="btn btn-outline-secondary btn-sm">Reset</a>
+                <button type="submit" class="btn btn-primary btn-sm">Filter</button>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div class="table-responsive shadow-sm rounded border">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th>ISBN</th>
+                <th>Title</th>
+                <th>Authors</th>
+                <th>Category</th>
+                <th>Publisher</th>
+                <th>Year</th>
+                <th>Copies</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Result.Items.Count == 0)
+            {
+                <tr>
+                    <td colspan="8" class="text-center text-muted py-4">No books found.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var book in Model.Result.Items)
+                {
+                    <tr>
+                        <td class="text-nowrap"><code>@book.Isbn</code></td>
+                        <td class="fw-semibold">@book.Title</td>
+                        <td>@string.Join(", ", book.Authors)</td>
+                        <td>@book.CategoryName</td>
+                        <td>@book.PublisherName</td>
+                        <td>@book.PublicationYear</td>
+                        <td class="text-nowrap">
+                            <span class="badge @(book.AvailableCopies > 0 ? "bg-success" : "bg-secondary")">
+                                @book.AvailableCopies / @book.TotalCopies
+                            </span>
+                        </td>
+                        <td class="text-end text-nowrap">
+                            <a class="btn btn-outline-primary btn-sm" asp-action="Details" asp-route-id="@book.Id">Details</a>
+                            @if (canManage)
+                            {
+                                <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@book.Id">Edit</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (Model.Result.TotalPages > 1)
+{
+    <nav class="mt-3" aria-label="Books pagination">
+        <ul class="pagination pagination-sm justify-content-center flex-wrap mb-0">
+            @for (var i = 1; i <= Model.Result.TotalPages; i++)
+            {
+                <li class="page-item @(i == Model.Result.Page ? "active" : "")">
+                    <a class="page-link"
+                       asp-action="Index"
+                       asp-route-q="@Model.Query"
+                       asp-route-categoryId="@Model.CategoryId"
+                       asp-route-publisherId="@Model.PublisherId"
+                       asp-route-availableOnly="@Model.AvailableOnly"
+                       asp-route-sortBy="@Model.SortBy"
+                       asp-route-sortDir="@Model.SortDir"
+                       asp-route-page="@i"
+                       asp-route-pageSize="@Model.PageSize">@i</a>
+                </li>
+            }
+        </ul>
+    </nav>
+}

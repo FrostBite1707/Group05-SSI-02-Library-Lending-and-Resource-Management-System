@@ -1,0 +1,95 @@
+@model LibraryManagement.Web.Controllers.CatalogMetaViewModel
+@{
+    ViewData["Title"] = "Catalog Reference Data";
+}
+
+<div class="mb-3">
+    <a class="text-decoration-none small" asp-controller="Books" asp-action="Index">&larr; Back to Books</a>
+    <h1 class="h3 mt-1">Authors, Categories &amp; Publishers</h1>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Authors (@Model.Authors.Count)</div>
+            <div class="card-body">
+                <form asp-action="CreateItem" method="post" class="input-group input-group-sm mb-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="type" value="Author" />
+                    <input name="name" class="form-control" maxlength="150" required placeholder="New author name" />
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </form>
+                <ul class="list-group list-group-flush small">
+                    @foreach (var item in Model.Authors)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span>@item.Name</span>
+                            <form asp-action="DeleteItem" method="post" onsubmit="return confirm('Delete this author?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="type" value="Author" />
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm py-0">Delete</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Categories (@Model.Categories.Count)</div>
+            <div class="card-body">
+                <form asp-action="CreateItem" method="post" class="input-group input-group-sm mb-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="type" value="Category" />
+                    <input name="name" class="form-control" maxlength="100" required placeholder="New category name" />
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </form>
+                <ul class="list-group list-group-flush small">
+                    @foreach (var item in Model.Categories)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span>@item.Name</span>
+                            <form asp-action="DeleteItem" method="post" onsubmit="return confirm('Delete this category?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="type" value="Category" />
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm py-0">Delete</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Publishers (@Model.Publishers.Count)</div>
+            <div class="card-body">
+                <form asp-action="CreateItem" method="post" class="input-group input-group-sm mb-3">
+                    @Html.AntiForgeryToken()
+                    <input type="hidden" name="type" value="Publisher" />
+                    <input name="name" class="form-control" maxlength="150" required placeholder="New publisher name" />
+                    <button type="submit" class="btn btn-primary">Add</button>
+                </form>
+                <ul class="list-group list-group-flush small">
+                    @foreach (var item in Model.Publishers)
+                    {
+                        <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+                            <span>@item.Name</span>
+                            <form asp-action="DeleteItem" method="post" onsubmit="return confirm('Delete this publisher?');">
+                                @Html.AntiForgeryToken()
+                                <input type="hidden" name="type" value="Publisher" />
+                                <input type="hidden" name="id" value="@item.Id" />
+                                <button type="submit" class="btn btn-outline-danger btn-sm py-0">Delete</button>
+                            </form>
+                        </li>
+                    }
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

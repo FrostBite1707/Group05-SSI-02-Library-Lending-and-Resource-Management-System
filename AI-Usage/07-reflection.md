@@ -33,6 +33,9 @@ Tài liệu tổng hợp đánh giá phản biện về hiệu quả, rủi ro k
 
 ## 3. Nhận xét & Bài học kinh nghiệm của TV1 (Phối hợp đa mô hình Claude + Gemini)
 
+- **Giai đoạn khởi tạo (`2026-12-03`):** AI giúp tăng tốc việc chuẩn hóa tài liệu kỹ thuật (`docs/`), lộ trình 4 thành viên (`plans/`) và khung kiểm soát chất lượng (`AI-Usage/`), nhưng con người bắt buộc phải kiểm soát phạm vi để tránh overengineering, tránh tạo mã giả và đảm bảo mọi thông số môi trường (như image SQL Server và path `sqlcmd`) khớp thực tế.
+- **Giai đoạn khởi tạo Frontend (`2026-12-11`):** Khi AI đề xuất stack React/Vite theo thói quen phổ biến, TV3 chủ động đánh giá sự tương thích của nhóm, từ chối phụ thuộc Node.js và điều chỉnh sang ASP.NET Core MVC (.NET 8) cùng quy trình commit từng bước có kiểm chứng `dotnet build --configuration Release` sạch lỗi.
+- *(Các thành viên tiếp tục bổ sung nhận xét qua từng milestone M2–M5 trước khi tổng hợp vào Final Report).*
 - **Hiệu quả khi kết hợp hai AI (Claude thiết kế -> Gemini cài đặt):** Dùng `Claude Sonnet 5.5` cho bước thiết kế kiến trúc dữ liệu (`Database Design.docx`) và hợp đồng DTO trước khi đưa sang `Antigravity / Gemini 4.0 Hydrogen` để sinh code C# giúp phân tách rõ tầng thiết kế và tầng cài đặt, tránh code mò ngay từ đầu.
 - **Rủi ro & Hạn chế đã gặp:**
   1. **Thiếu đồng bộ giữa phần tóm tắt và chi tiết của AI:** Claude tuyên bố 19 bảng nhưng chỉ xuất 17 bảng chi tiết (`1.1`–`1.17`), nhảy số mục DTO (`10` -> `13`), và nhầm phương thức `GET /penalties/calculate` ở bước DB Design. Nếu không đọc phản biện từng mục, lỗi sẽ lan thẳng vào code.

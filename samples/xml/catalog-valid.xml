@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LibraryCatalog xmlns="urn:ssi02:library-catalog:v1" exportedAt="2026-12-09T16:00:00Z">
+  <Publication>
+    <ISBN>978-0132350884</ISBN>
+    <Title>Clean Code: A Handbook of Agile Software Craftsmanship</Title>
+    <Authors>
+      <Author>Robert C. Martin</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>Prentice Hall</Publisher>
+    <Year>2008</Year>
+    <Copies>
+      <Copy code="COPY-CC-001" status="Available" />
+      <Copy code="COPY-CC-002" status="Loaned" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>978-0-201-63361-0</ISBN>
+    <Title>Design Patterns: Elements of Reusable Object-Oriented Software</Title>
+    <Authors>
+      <Author>Erich Gamma</Author>
+      <Author>Richard Helm</Author>
+      <Author>Ralph Johnson</Author>
+      <Author>John Vlissides</Author>
+    </Authors>
+    <Category>Software Architecture</Category>
+    <Publisher>Addison-Wesley</Publisher>
+    <Year>1994</Year>
+    <Copies>
+      <Copy code="COPY-DP-001" status="Available" />
+      <Copy code="COPY-DP-002" status="Reserved" />
+      <Copy code="COPY-DP-003" status="Damaged" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>0-306-40615-X</ISBN>
+    <Title>Introduction to Algorithms (Classic Edition)</Title>
+    <Authors>
+      <Author>Thomas H. Cormen</Author>
+      <Author>Charles E. Leiserson</Author>
+    </Authors>
+    <Category>Algorithms</Category>
+    <Publisher>MIT Press</Publisher>
+    <Year>2001</Year>
+    <Copies>
+      <Copy code="COPY-CLRS-001" status="Available" />
+    </Copies>
+  </Publication>
+</LibraryCatalog>
