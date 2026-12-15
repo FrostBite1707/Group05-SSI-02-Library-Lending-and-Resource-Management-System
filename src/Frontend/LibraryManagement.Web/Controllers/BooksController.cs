@@ -54,7 +54,16 @@ public class BooksController : Controller
 
         if (!string.IsNullOrWhiteSpace(q))
         {
-            queryParts.Add($"q={Uri.EscapeDataString(q.Trim())}");
+            var trimmedQ = q.Trim();
+            var normalizedIsbnQuery = Regex.Replace(trimmedQ, @"[\s\-]", "");
+            if (Regex.IsMatch(normalizedIsbnQuery, @"^97[89][0-9]{10}$"))
+            {
+                queryParts.Add($"isbn={Uri.EscapeDataString(normalizedIsbnQuery)}");
+            }
+            else
+            {
+                queryParts.Add($"q={Uri.EscapeDataString(trimmedQ)}");
+            }
         }
 
         if (categoryId.HasValue)
