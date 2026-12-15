@@ -1,0 +1,25 @@
+# Build outputs
+[Bb]in/
+[Oo]bj/
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.suo
+*.user
+*.userosscache
+*.sln.docstates
+
+# ASP.NET Core local configuration
+appsettings.Development.json
+
+# Test and coverage results
+[TestR]esults/
+TestResult*/
+*.coverage
+*.coveragexml
+coverage/
+
+# OS and editor files
+.DS_Store
+Thumbs.db
