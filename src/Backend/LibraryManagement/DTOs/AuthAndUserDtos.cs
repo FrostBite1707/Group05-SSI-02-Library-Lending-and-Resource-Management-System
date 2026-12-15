@@ -50,6 +50,52 @@ public class UpdateUserRequest
     public bool? IsActive { get; set; }
 }
 
+public class UpdateUserRoleRequest : IValidatableObject
+{
+    public RoleName? RoleName { get; set; }
+
+    [MaxLength(40)]
+    public string? Role { get; set; }
+
+    public RoleName? ResolveRoleName()
+    {
+        if (RoleName.HasValue)
+        {
+            return RoleName.Value;
+        }
+
+        if (string.IsNullOrWhiteSpace(Role))
+        {
+            return null;
+        }
+
+        return Role.Trim().ToUpperInvariant().Replace(" ", "_").Replace("-", "_") switch
+        {
+            "ADMINISTRATOR" or "ADMIN" => Models.RoleName.ADMINISTRATOR,
+            "LIBRARIAN" => Models.RoleName.LIBRARIAN,
+            "READER" => Models.RoleName.READER,
+            "LIBRARY_MANAGER" or "LIBRARYMANAGER" or "MANAGER" => Models.RoleName.LIBRARY_MANAGER,
+            _ => null
+        };
+    }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (ResolveRoleName() is null)
+        {
+            yield return new ValidationResult(
+                "A valid role (ADMINISTRATOR, LIBRARIAN, READER, or LIBRARY_MANAGER) is required.",
+                [nameof(RoleName), nameof(Role)]);
+        }
+    }
+}
+
+public class UpdateUserStatusRequest
+{
+    [Required]
+    public bool? IsActive { get; set; }
+}
+
 public class RegisterAccountRequest
 {
     [Required]

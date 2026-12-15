@@ -31,11 +31,22 @@
         <div class="row g-3">
             <div class="col-12 col-md-6 col-lg-4">
                 <div class="card h-100 shadow-sm">
-                    <div class="card-body">
-                        <h2 class="h5 card-title">Catalogue &amp; Loans</h2>
-                        <p class="card-text text-muted small">
-                            Browse books, check copy availability, and manage lending workflows (Phase 3–4).
-                        </p>
+                    <div class="card-body d-flex flex-column justify-content-between">
+                        <div>
+                            <h2 class="h5 card-title">Catalogue &amp; Lending</h2>
+                            <p class="card-text text-muted small">
+                                Search the library catalogue, check copy availability, and manage loans, reservations, and penalties.
+                            </p>
+                        </div>
+                        <div class="d-flex flex-wrap gap-2 mt-3">
+                            <a class="btn btn-primary btn-sm" asp-controller="Books" asp-action="Index">Browse Catalogue</a>
+                            <a class="btn btn-outline-primary btn-sm" asp-controller="Loans" asp-action="Index">Loans</a>
+                            @if (Model.Role is "Administrator" or "Librarian" or "Reader")
+                            {
+                                <a class="btn btn-outline-secondary btn-sm" asp-controller="Reservations" asp-action="Index">Reservations</a>
+                            }
+                            <a class="btn btn-outline-secondary btn-sm" asp-controller="Penalties" asp-action="Index">Penalties</a>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -43,28 +54,81 @@
             {
                 <div class="col-12 col-md-6 col-lg-4">
                     <div class="card h-100 shadow-sm">
-                        <div class="card-body">
-                            <h2 class="h5 card-title">XML &amp; Reports</h2>
-                            <p class="card-text text-muted small">
-                                Import/Export XSD-validated XML catalog and view KPI Dashboard (Phase 5–6).
-                            </p>
+                        <div class="card-body d-flex flex-column justify-content-between">
+                            <div>
+                                <h2 class="h5 card-title">Reports &amp; XML Catalog</h2>
+                                <p class="card-text text-muted small">
+                                    Monitor KPIs with interactive drill-down charts, export reports, and import/export XSD-validated XML catalogs.
+                                </p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                <a class="btn btn-primary btn-sm" asp-controller="Dashboard" asp-action="Index">KPI Dashboard</a>
+                                <a class="btn btn-outline-primary btn-sm" asp-controller="XmlCatalog" asp-action="Index">XML Catalog</a>
+                                <a class="btn btn-outline-secondary btn-sm" asp-controller="Readers" asp-action="Index">Readers</a>
+                            </div>
                         </div>
                     </div>
                 </div>
             }
-            @if (Model.Role == "Administrator")
+            @if (Model.Role is "Administrator" or "Librarian")
             {
                 <div class="col-12 col-md-6 col-lg-4">
                     <div class="card h-100 shadow-sm">
-                        <div class="card-body">
-                            <h2 class="h5 card-title">System Administration</h2>
-                            <p class="card-text text-muted small">
-                                Manage staff/reader accounts, role assignments, and account status.
-                            </p>
+                        <div class="card-body d-flex flex-column justify-content-between">
+                            <div>
+                                <h2 class="h5 card-title">@(Model.Role == "Administrator" ? "System Administration" : "Catalog Metadata")</h2>
+                                <p class="card-text text-muted small">
+                                    @(Model.Role == "Administrator"
+                                        ? "Manage staff and reader accounts, role assignments, account status, and catalog metadata."
+                                        : "Maintain authors, categories, and publishers across the library collection.")
+                                </p>
+                            </div>
+                            <div class="d-flex flex-wrap gap-2 mt-3">
+                                @if (Model.Role == "Administrator")
+                                {
+                                    <a class="btn btn-primary btn-sm" asp-controller="Users" asp-action="Index">Manage Users</a>
+                                }
+                                <a class="btn btn-outline-primary btn-sm" asp-controller="CatalogMeta" asp-action="Index">Catalog Metadata</a>
+                            </div>
                         </div>
                     </div>
                 </div>
             }
+        </div>
+    }
+    else
+    {
+        <div class="row g-3">
+            <div class="col-12 col-md-4">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">Smart Catalogue</h2>
+                        <p class="card-text text-muted small mb-0">
+                            Browse thousands of titles by keyword, category, author, and real-time copy availability.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">Circulation &amp; Reservations</h2>
+                        <p class="card-text text-muted small mb-0">
+                            End-to-end lending, renewals, status history auditing, reservations, and automated penalty tracking.
+                        </p>
+                    </div>
+                </div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="card h-100 shadow-sm">
+                    <div class="card-body">
+                        <h2 class="h5 card-title">Analytics &amp; XML Exchange</h2>
+                        <p class="card-text text-muted small mb-0">
+                            Interactive KPI dashboard with CSV/JSON/XML exports and XSD-validated catalog import/export.
+                        </p>
+                    </div>
+                </div>
+            </div>
         </div>
     }
 </div>

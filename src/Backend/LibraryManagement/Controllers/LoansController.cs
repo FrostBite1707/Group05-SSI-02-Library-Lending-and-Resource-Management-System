@@ -66,15 +66,23 @@ public class LoansController : ControllerBase
         return Ok(await _circulation.GetRenewalHistoryAsync(id, scopedReaderId, ct));
     }
 
+    [HttpGet("{id:long}/history")]
+    [ProducesResponseType(typeof(IReadOnlyList<LoanStatusHistoryItem>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<IReadOnlyList<LoanStatusHistoryItem>>> GetStatusHistory(long id, CancellationToken ct)
+    {
+        var scopedReaderId = ResolveScopedReaderId();
+        return Ok(await _circulation.GetLoanStatusHistoryAsync(id, scopedReaderId, ct));
+    }
+
     [HttpPost("{id:long}/return")]
     [Authorize(Roles = "LIBRARIAN,ADMINISTRATOR")]
     [ProducesResponseType(typeof(ReturnResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<ReturnResponse>> Return(
         long id,
-        [FromBody] ReturnLoanRequest request,
+        [FromBody(EmptyBodyBehavior = EmptyBodyBehavior.Allow)] ReturnLoanRequest? request,
         CancellationToken ct)
     {
-        return Ok(await _circulation.ReturnLoanAsync(id, request, User.GetUserId(), ct));
+        return Ok(await _circulation.ReturnLoanAsync(id, request ?? new ReturnLoanRequest(), User.GetUserId(), ct));
     }
 
     private long? ResolveScopedReaderId()

@@ -32,8 +32,8 @@ public class CategoriesController : ControllerBase
         var total = await query.LongCountAsync(ct);
         var items = await query
             .OrderBy(c => c.Name)
-            .Skip(paging.Page * paging.Size)
-            .Take(paging.Size)
+            .Skip(paging.SkipCount)
+            .Take(paging.EffectivePageSize)
             .Select(c => new CategoryResponse
             {
                 CategoryId = c.CategoryId,
@@ -44,7 +44,7 @@ public class CategoriesController : ControllerBase
             })
             .ToListAsync(ct);
 
-        return Ok(MappingHelpers.ToPagedResponse(items, paging.Page, paging.Size, total));
+        return Ok(MappingHelpers.ToPagedResponse(items, paging.EffectivePage, paging.EffectivePageSize, total));
     }
 
     [HttpGet("{id:long}")]

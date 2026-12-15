@@ -5,7 +5,17 @@
     var role = Context.Session.GetString(AuthSessionKeys.Role);
     var canReturn = role is "Administrator" or "Librarian";
     var canRenew = role is "Administrator" or "Librarian" or "Reader";
-    var isOpen = Model.Status != "Returned";
+    var normalizedStatus = (Model.Status ?? string.Empty).ToUpperInvariant();
+    var isOpen = normalizedStatus is not ("RETURNED" or "LOST");
+    var badgeClass = (Model.DisplayStatus ?? string.Empty).ToUpperInvariant() switch
+    {
+        "ACTIVE" => "bg-primary",
+        "RENEWED" => "bg-info text-dark",
+        "OVERDUE" => "bg-danger",
+        "RETURNED" => "bg-success",
+        "LOST" => "bg-dark",
+        _ => "bg-secondary"
+    };
 }
 
 <div class="mb-3">
@@ -18,7 +28,7 @@
         <div class="row g-3">
             <div class="col-12 col-md-4"><strong>Reader:</strong> @Model.ReaderName (#@Model.ReaderId)</div>
             <div class="col-6 col-md-4"><strong>Copy:</strong> <code>@Model.CopyCode</code></div>
-            <div class="col-6 col-md-4"><strong>Status:</strong> <span class="badge bg-primary">@Model.Status</span></div>
+            <div class="col-6 col-md-4"><strong>Status:</strong> <span class="badge @badgeClass">@Model.DisplayStatus</span></div>
             <div class="col-6 col-md-4"><strong>Loan Date:</strong> @Model.LoanDate.ToString("yyyy-MM-dd")</div>
             <div class="col-6 col-md-4"><strong>Due Date:</strong> @Model.DueDate.ToString("yyyy-MM-dd")</div>
             <div class="col-6 col-md-4"><strong>Renewals:</strong> @Model.RenewalCount</div>
@@ -43,7 +53,12 @@
                 {
                     <form asp-action="Return" asp-route-id="@Model.Id" method="post" class="d-flex flex-wrap gap-2 align-items-center">
                         @Html.AntiForgeryToken()
-                        <input name="conditionNote" class="form-control form-control-sm" style="width: 220px;" placeholder="Condition note (Good)" />
+                        <select name="conditionOnReturn" class="form-select form-select-sm" style="width: auto;" aria-label="Return condition">
+                            <option value="GOOD">GOOD</option>
+                            <option value="DAMAGED">DAMAGED</option>
+                            <option value="LOST">LOST</option>
+                        </select>
+                        <input name="conditionNote" maxlength="255" class="form-control form-control-sm" style="width: 200px;" placeholder="Optional return note" />
                         <button type="submit" class="btn btn-success btn-sm">Return Book</button>
                     </form>
                 }

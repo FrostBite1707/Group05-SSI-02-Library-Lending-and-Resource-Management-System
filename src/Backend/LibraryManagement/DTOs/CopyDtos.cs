@@ -65,20 +65,14 @@ public class ChangeCopyStatusRequest : IValidatableObject
                 "Copy status can only be manually changed to AVAILABLE, DAMAGED, LOST, or WITHDRAWN.",
                 [nameof(Status)]);
         }
-
-        if ((Status == CopyStatus.LOST || Status == CopyStatus.WITHDRAWN || Status == CopyStatus.DAMAGED) &&
-            string.IsNullOrWhiteSpace(Reason))
-        {
-            yield return new ValidationResult(
-                "Reason is required when changing copy status to LOST, WITHDRAWN, or DAMAGED.",
-                [nameof(Reason)]);
-        }
     }
 }
 
 public class CopyResponse
 {
     public long CopyId { get; set; }
+    public long Id => CopyId;
+    public long BookId => Book?.BookId ?? 0;
     public string CopyCode { get; set; } = string.Empty;
     public CopyStatus Status { get; set; }
     public BookSummary Book { get; set; } = null!;

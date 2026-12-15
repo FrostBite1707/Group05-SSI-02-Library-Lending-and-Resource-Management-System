@@ -9,7 +9,7 @@ Dự án capstone của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: 
 | Thành phần | Công nghệ sử dụng |
 |---|---|
 | **Backend API** | ASP.NET Core Web API (`.NET 10`, `net10.0`, `LibraryManagement.slnx`) |
-| **Web Frontend** | ASP.NET Core MVC / Razor Pages (`.NET 8 LTS`, `net8.0`) |
+| **Web Frontend** | ASP.NET Core MVC / Razor Pages (`.NET 10`, `net10.0`) |
 | **ORM & Migrations** | Entity Framework Core `10.0` (Code-First Migrations) |
 | **Database** | Microsoft SQL Server 2022 (`2022-CU16-ubuntu-22.04`) |
 | **API & Integration** | RESTful API (JSON), Swagger / OpenAPI, XML & XSD Validation (`System.Xml.Schema`) |
@@ -24,16 +24,19 @@ Dự án capstone của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: 
 Group05-SSI-02-Library-Lending-and-Resource-Management-System/
 ├── .github/                  # GitHub Actions CI + CD templates (Backend & Frontend)
 ├── AI-Usage/                 # Hồ sơ minh bạch sử dụng AI theo quy định môn học
-├── docker/                   # Dockerfiles chính thức cho Backend (.NET 10) & Frontend (.NET 8, non-root USER app)
-├── docs/                     # Tài liệu yêu cầu, kiến trúc, API contract, tích hợp, deployment
+├── docker/                   # Dockerfiles chính thức cho Backend (.NET 10) & Frontend (.NET 10, non-root USER app)
+├── docs/                     # Tài liệu yêu cầu, kiến trúc, API contract, tích hợp, deployment & report/ (DOCX, PPTX, demo-script)
 ├── plans/                    # Master Roadmap & kế hoạch triển khai chi tiết cho TV1–TV4
 ├── samples/xml/              # Mẫu XML hợp lệ & không hợp lệ (TV2 Phase 4)
 ├── schemas/                  # XSD schema chuẩn kiểm tra XML (TV2 Phase 4)
 ├── scripts/                  # Script khởi chạy tự động 1 lệnh (`./scripts/up.sh`)
 ├── src/
 │   ├── Backend/LibraryManagement/       # ASP.NET Core Web API .NET 10 (TV1 sở hữu, TV2 tích hợp XML/Reports/Glue)
-│   └── Frontend/LibraryManagement.Web/  # ASP.NET Core MVC .NET 8 (TV3 sở hữu)
-├── tests/LibraryManagement.Tests/       # Hermetic xUnit unit & integration tests (TV2 & TV4)
+│   └── Frontend/LibraryManagement.Web/  # ASP.NET Core MVC .NET 10 (TV3 sở hữu)
+├── tests/
+│   ├── LibraryManagement.Tests/         # 45 hermetic xUnit unit & integration tests (TV2 & TV4)
+│   ├── api-collection/                  # Bộ REST Client (.http) & Postman v2.1 collection
+│   └── evidence/                        # Test Plan, SQL reconciliation (11/11), Boundary revision, E2E report & 6 screenshots
 ├── .dockerignore             # Loại trừ file không cần thiết khi build Docker image (**/bin, **/obj, **/node_modules)
 ├── .editorconfig             # Chuẩn formatting thống nhất cho C#, Python, YAML, JSON, Markdown
 ├── .env.example              # Mẫu biến môi trường (tuyệt đối không commit .env)
@@ -75,7 +78,7 @@ Script sẽ tự động:
 
 ### Trạng thái Full-Stack Docker Compose (`SQL Server + Backend + Frontend`)
 
-- **3 services chạy mặc định (không dùng `profiles:`):** `sqlserver` (`1433`), `backend` (`8080`, `.NET 10` non-root `USER app`), và `frontend` (`3000`, `.NET 8` non-root `USER app`) đều được kích hoạt sẵn trong [docker-compose.yml](docker-compose.yml):
+- **3 services chạy mặc định (không dùng `profiles:`):** `sqlserver` (`1433`), `backend` (`8080`, `.NET 10` non-root `USER app`), và `frontend` (`3000`, `.NET 10` non-root `USER app`) đều được kích hoạt sẵn trong [docker-compose.yml](docker-compose.yml):
   ```bash
   cp .env.example .env   # Bắt buộc có JWT_SECRET (>= 32 ký tự) và MSSQL_SA_PASSWORD
   docker compose up -d --build --wait
@@ -126,7 +129,69 @@ Chi tiết các lệnh quản trị DB, EF Core Migrations và cấu hình CI/CD
 
 ---
 
-## 5. Tài liệu kỹ thuật (`docs/`) & Kế hoạch (`plans/`)
+## 5. Tài khoản Demo (`SEED_DEMO_DATA=true`)
+
+Khi khởi chạy với `SEED_DEMO_DATA=true` (mặc định trong `docker-compose.yml`), hệ thống tự động áp dụng 2 EF Core Migrations (`FirstMigration`, `AddLoanStatusHistory`) và seed `7.300` đầu sách CSV + `12` sách demo (`7.312` tổng), `24` bản sao, `11` phiếu mượn, `20` bản ghi `LoanStatusHistory`, `5` tiền phạt, `7` đặt trước cùng các tài khoản demo cho đủ 4 vai trò:
+
+| Role | Username | Email | Mật khẩu Demo | Phạm vi chính |
+|---|---|---|---|---|
+| **Administrator** | `admin` | `admin@library.local` | `Admin@1234` | Toàn quyền hệ thống + Quản trị tài khoản (`/Users`, đổi role/status) |
+| **Librarian** | `librarian` | `librarian@library.local` | `Librarian@1234` | Quản lý Sách/Bản sao, Độc giả, Mượn/Trả/Gia hạn, Thu phạt, XML Import/Export |
+| **LibraryManager** | `manager` | `manager@library.local` | `Manager@1234` | Dashboard KPIs, Báo cáo, Drill-down, Export (CSV/JSON/XML), Miễn phạt (`Waive`) |
+| **Reader** | `reader` *(cùng `reader2`–`reader4`)* | `reader@library.local` | `Reader@1234` | Tra cứu danh mục, đặt trước sách, xem/gia hạn phiếu mượn & tiền phạt của chính mình |
+
+> **URL truy cập local (Docker Compose mặc định):**
+> - Web Frontend (ASP.NET Core MVC): `http://localhost:3000`
+> - Backend API & Swagger UI: `http://localhost:8080/swagger` (`/health`, `/api/health`)
+> - SQL Server 2022: `localhost,1433`
+
+---
+
+## 6. Kiểm thử (Testing & Verification)
+
+### Chạy bộ xUnit Tests (`45/45 PASSED`)
+
+Nếu máy có sẵn `.NET 10 SDK`:
+```bash
+dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj -c Release --logger "console;verbosity=normal"
+```
+
+Hoặc chạy hoàn toàn trong Docker (không cần cài `.NET SDK` trên host):
+```bash
+docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
+  dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj -c Release --logger "console;verbosity=normal"
+```
+
+### Build Backend & Frontend
+
+```bash
+# Backend (.NET 10)
+docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
+  dotnet build src/Backend/LibraryManagement/LibraryManagement.csproj -c Release
+
+# Frontend (.NET 10)
+docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
+  dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release
+```
+
+### API Collections & Bằng chứng Kiểm thử
+- **REST Client / Postman:** [tests/api-collection/ssi02-library.http](tests/api-collection/ssi02-library.http) và [tests/api-collection/ssi02-library.postman_collection.json](tests/api-collection/ssi02-library.postman_collection.json).
+- **Bằng chứng kiểm thử (`tests/evidence/`):** [test-plan.md](tests/evidence/test-plan.md), [unit-integration-test-results.md](tests/evidence/unit-integration-test-results.md) (`45/45` xUnit), [boundary-rule-revision.md](tests/evidence/boundary-rule-revision.md), [report-reconciliation.md](tests/evidence/report-reconciliation.md) (`11/11` SQL-vs-API MATCH), [e2e-verification-report.md](tests/evidence/e2e-verification-report.md) (Local Docker + Playwright), và [deployed-e2e-report.md](tests/evidence/deployed-e2e-report.md) (`37/37` Live Azure API/TLS + `29/29` Playwright E2E trên Azure kèm 6 screenshots tại `tests/evidence/screenshots/deployed/`).
+
+---
+
+## 7. Live Deployment (Azure) & Trạng thái
+
+- **Live Deployed URLs (Azure + Caddy HTTPS + Docker Compose):**
+  - **Web Frontend (ASP.NET Core MVC `.NET 10`):** `https://ssi02-group05.eastasia.cloudapp.azure.com`
+  - **Backend API & Swagger UI (`.NET 10`):** `https://ssi02-group05.eastasia.cloudapp.azure.com/swagger/index.html` (`/api/*`)
+  - **Health Check:** `https://ssi02-group05.eastasia.cloudapp.azure.com/health` (`200 OK` / `Healthy`)
+- **Local / Self-Hosted Docker Compose (`READY & VERIFIED`):** Dùng `docker-compose.yml`, `docker/backend.Dockerfile` (`.NET 10`, non-root `USER app`), `docker/frontend.Dockerfile` (`.NET 10`, non-root `USER app`).
+- **GitHub Actions CI/CD:** CI tại [`.github/workflows/ci.yml`](.github/workflows/ci.yml) và Azure CD workflow tại [`.github/workflows/cd-azure.yml`](.github/workflows/cd-azure.yml) (chạy build/test gate `.NET 10`, triển khai SSH + `docker compose up -d --build --wait` khi cấu hình GitHub Secrets `AZURE_SSH_HOST`, `AZURE_SSH_USER`, `AZURE_SSH_KEY`, và kiểm tra hậu deploy `/health`). Xem chi tiết tại [docs/deployment.md](docs/deployment.md).
+
+---
+
+## 8. Tài liệu kỹ thuật (`docs/`), Báo cáo (`docs/report/`) & Kế hoạch (`plans/`)
 
 ### Tài liệu kỹ thuật (`docs/`)
 - [Yêu cầu hệ thống & Business Rules](docs/requirements.md)
@@ -134,6 +199,11 @@ Chi tiết các lệnh quản trị DB, EF Core Migrations và cấu hình CI/CD
 - [API Contract & DTOs](docs/api-contract.md)
 - [Tích hợp XML/XSD & Aggregation Reporting](docs/integration.md)
 - [Môi trường, Docker & Deployment](docs/deployment.md)
+
+### Báo cáo cuối kỳ, Slides & Kịch bản Demo (`docs/report/`)
+- Final Report (DOCX): `docs/report/SSI02-Group05-Final-Report.docx`
+- Presentation Slides (PPTX): `docs/report/SSI02-Group05-Presentation.pptx`
+- Demo Script (sẵn sàng ghi hình video 7–10 phút): `docs/report/demo-script.md`
 
 ### Lộ trình & Kế hoạch từng thành viên (`plans/`)
 - [Master Roadmap & Milestones](plans/MASTER-ROADMAP.md)

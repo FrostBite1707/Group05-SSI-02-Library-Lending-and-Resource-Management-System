@@ -63,6 +63,8 @@ public class InactiveItemDto
 
 public class DashboardViewModel
 {
+    public const int DefaultMaxDisplayedInactiveItems = 50;
+
     public DateOnly FromDate { get; set; }
     public DateOnly ToDate { get; set; }
     public int? CategoryId { get; set; }
@@ -70,5 +72,6 @@ public class DashboardViewModel
     public DashboardResponseDto Dashboard { get; set; } = new();
     public List<PopularTitleDto> PopularTitles { get; set; } = new();
     public List<InactiveItemDto> InactiveItems { get; set; } = new();
+    public int TotalInactiveItemsCount { get; set; }
     public string? ErrorMessage { get; set; }
 }

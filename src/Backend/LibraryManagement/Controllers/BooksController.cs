@@ -30,6 +30,7 @@ public class BooksController : ControllerBase
         var query = _db.Books
             .AsNoTracking()
             .Include(b => b.Category)
+            .Include(b => b.Publisher)
             .Include(b => b.BookAuthors)
                 .ThenInclude(ba => ba.Author)
             .Include(b => b.Copies)
@@ -47,7 +48,8 @@ public class BooksController : ControllerBase
 
         if (!string.IsNullOrWhiteSpace(request.Isbn))
         {
-            query = query.Where(b => b.Isbn == request.Isbn.Trim());
+            var normalizedIsbn = Isbn13Attribute.NormalizeIsbn(request.Isbn);
+            query = query.Where(b => b.Isbn == normalizedIsbn);
         }
 
         if (request.CategoryId.HasValue)
@@ -81,17 +83,26 @@ public class BooksController : ControllerBase
             query = query.Where(b => b.Copies.Any(c => c.Status == CopyStatus.AVAILABLE));
         }
 
-        query = request.Sort?.ToLowerInvariant() switch
+        var effectiveSort = (request.SortBy ?? request.Sort)?.ToLowerInvariant();
+        var descending = string.Equals(request.SortDir, "desc", StringComparison.OrdinalIgnoreCase);
+
+        query = effectiveSort switch
         {
-            "year" => query.OrderByDescending(b => b.PublicationYear).ThenBy(b => b.Title),
-            "popularity" => query.OrderByDescending(b => b.Copies.SelectMany(c => c.Loans).Count()).ThenBy(b => b.Title),
-            _ => query.OrderBy(b => b.Title)
+            "year" or "publicationyear" => descending || string.IsNullOrWhiteSpace(request.SortDir)
+                ? query.OrderByDescending(b => b.PublicationYear).ThenBy(b => b.Title)
+                : query.OrderBy(b => b.PublicationYear).ThenBy(b => b.Title),
+            "popularity" => descending || string.IsNullOrWhiteSpace(request.SortDir)
+                ? query.OrderByDescending(b => b.Copies.SelectMany(c => c.Loans).Count()).ThenBy(b => b.Title)
+                : query.OrderBy(b => b.Copies.SelectMany(c => c.Loans).Count()).ThenBy(b => b.Title),
+            _ => descending
+                ? query.OrderByDescending(b => b.Title)
+                : query.OrderBy(b => b.Title)
         };
 
         var total = await query.LongCountAsync(ct);
         var books = await query
-            .Skip(request.Page * request.Size)
-            .Take(request.Size)
+            .Skip(request.SkipCount)
+            .Take(request.EffectivePageSize)
             .ToListAsync(ct);
 
         var items = books.Select(b => new BookListItemResponse
@@ -100,13 +111,16 @@ public class BooksController : ControllerBase
             Isbn = b.Isbn,
             Title = b.Title,
             Authors = b.BookAuthors.OrderBy(ba => ba.AuthorOrder).Select(ba => ba.Author.FullName).ToArray(),
+            CategoryId = b.CategoryId,
             CategoryName = b.Category.Name,
+            PublisherId = b.PublisherId,
+            PublisherName = b.Publisher.Name,
             PublicationYear = b.PublicationYear,
             AvailableCopies = b.Copies.Count(c => c.Status == CopyStatus.AVAILABLE),
             TotalCopies = b.Copies.Count
         }).ToArray();
 
-        return Ok(MappingHelpers.ToPagedResponse(items, request.Page, request.Size, total));
+        return Ok(MappingHelpers.ToPagedResponse(items, request.EffectivePage, request.EffectivePageSize, total));
     }
 
     [HttpGet("{id:long}")]
@@ -161,9 +175,10 @@ public class BooksController : ControllerBase
     [ProducesResponseType(typeof(BookResponse), StatusCodes.Status201Created)]
     public async Task<ActionResult<BookResponse>> Create([FromBody] CreateBookRequest request, CancellationToken ct)
     {
-        if (await _db.Books.AnyAsync(b => b.Isbn == request.Isbn, ct))
+        var normalizedIsbn = Isbn13Attribute.NormalizeIsbn(request.Isbn);
+        if (await _db.Books.AnyAsync(b => b.Isbn == normalizedIsbn, ct))
         {
-            throw ApiException.Conflict("DUPLICATE_ISBN", $"A book with ISBN '{request.Isbn}' already exists.");
+            throw ApiException.Conflict("DUPLICATE_ISBN", $"A book with ISBN '{normalizedIsbn}' already exists.");
         }
 
         await ValidateReferencesAsync(request.PublisherId, request.CategoryId, request.AuthorIds, ct);
@@ -171,7 +186,7 @@ public class BooksController : ControllerBase
         var distinctAuthorIds = request.AuthorIds.Distinct().ToList();
         var book = new Book
         {
-            Isbn = request.Isbn,
+            Isbn = normalizedIsbn,
             Title = request.Title.Trim(),
             Subtitle = request.Subtitle?.Trim(),
             PublisherId = request.PublisherId,
@@ -463,6 +478,10 @@ public class BooksController : ControllerBase
                     Biography = ba.Author.Biography,
                     BirthYear = ba.Author.BirthYear
                 })
+                .ToArray(),
+            Copies = book.Copies
+                .OrderBy(c => c.CopyCode)
+                .Select(MappingHelpers.ToCopySummary)
                 .ToArray(),
             PublicationYear = book.PublicationYear,
             Edition = book.Edition,

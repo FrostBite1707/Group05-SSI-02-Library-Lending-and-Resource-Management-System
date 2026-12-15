@@ -48,11 +48,16 @@ public class ApiException : Exception
 
 /// <summary>
 /// Thrown when the Backend returns 401 Unauthorized so the global filter can clear session and redirect to login.
+/// Intentionally does NOT inherit from ApiException so controller catch (ApiException) blocks do not swallow 401s.
 /// </summary>
-public class UnauthorizedApiException : ApiException
+public class UnauthorizedApiException : Exception
 {
+    public int StatusCode => StatusCodes.Status401Unauthorized;
+    public ApiErrorEnvelope Error { get; }
+
     public UnauthorizedApiException(ApiErrorEnvelope error)
-        : base(StatusCodes.Status401Unauthorized, error)
+        : base(error.DisplayMessage)
     {
+        Error = error;
     }
 }

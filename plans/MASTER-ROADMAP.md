@@ -65,29 +65,29 @@ flowchart LR
 | Milestone | Mô tả mục tiêu | Điều kiện đạt | Dự kiến |
 |---|---|---|---|
 | **M1 — Foundation & Infra** | Repo, Docs, Plans, Docker SQL Server, Full-Stack Compose prep, Infra CI sẵn sàng | SQL Server chạy healthy qua Docker Compose, GitHub Actions CI xanh | Tuần 1 (`DONE` — xác minh local & GitHub Actions `#47155567411` `2026-12-03`/`04`) |
-| **M2 — Core Backend & DB** | Entities, Migrations, Auth, CRUD, Lending, Penalty & CSV Seed Data (`src/Backend/LibraryManagement/`) | Swagger đầy đủ, CSV 7.300 sách seed thành công | Tuần 2 (`DONE` trên `main` qua PR #5; giữ nguyên sở hữu TV1) |
-| **M3 — Integration & FE** | XML/XSD Import/Export, Aggregation APIs, toàn bộ UI & Dashboard, Docker Compose 3 services & 34 xUnit tests | FE `/XmlCatalog` & `/Dashboard` gọi BE qua Docker Compose, XML rollback & 7 KPIs hoạt động | Tuần 3 (`IN PROGRESS` — TV2 Phases 1,2,4,5,6 `DONE` & verified E2E trên `feat/tv2-main-integration`; Phase 3 & Phase 7 `IN PROGRESS` do còn chênh lệch contract liên nhóm TV1 BE <-> TV3 FE ngoài phạm vi TV2) |
-| **M4 — Deployment & QA** | Deploy 2 tiers (BE+DB & FE), E2E Verification, Boundary test | FE gọi được Deployed BE, TV4 xác nhận báo cáo | Tuần 4 |
-| **M5 — Submission** | Final Report (20–30 trang), AI-Usage, Slides, Video 7–10 phút | Đủ 14 deliverables trong checklist | Trước hạn nộp |
+| **M2 — Core Backend & DB** | Entities, Migrations, Auth, CRUD, Lending, Penalty, `LoanStatusHistory`, Concurrency & CSV Seed Data (`src/Backend/LibraryManagement/`) | Swagger đầy đủ, 2 migrations, CSV 7.300 + demo seed, 45/45 xUnit & 27/27 Live API | Tuần 2 (`DONE` — hoàn tất TV1 P1–P7 trên `feat/complete-ssi02`) |
+| **M3 — Integration & FE** | XML/XSD Import/Export, Aggregation APIs, toàn bộ UI & Dashboard, đồng bộ 6 contract gaps FE–BE, nâng cấp Frontend `.NET 10`, Docker Compose 3 services & Playwright E2E | Toàn bộ màn hình MVC `.NET 10` (Books/CatalogMeta/Readers/Loans+History/Reservations/Penalties/Users/XmlCatalog/Dashboard) pass Desktop `1440x900` & Mobile `390x844` | Tuần 3 (`DONE` — TV2 P1–P7 & TV3 P1–P6 verified 100% qua Docker Compose + Playwright) |
+| **M4 — Deployment & QA** | QA Test Suite, Boundary & SQL Reconciliation (`11/11`), Deploy lên Azure (Caddy HTTPS + Docker Compose), E2E Verification | QA/Boundary/SQL Reconciliation/Local & Azure Deployed E2E (`37/37` API + `29/29` Playwright) + `.github/workflows/cd-azure.yml` | Tuần 4 (`DONE` — Deployed & Verified trên Azure `2026-12-15`) |
+| **M5 — Submission** | Final Report DOCX (20–30 trang), AI-Usage, Presentation Slides, Demo Script & Video 7–10 phút | Đủ 14 deliverables trong checklist | Trước hạn nộp (`IN PROGRESS` — `13/14` `DONE`; còn ghi hình Demo Video MP4/link từ `demo-script.md`) |
 
 ---
 
 ## 5. Checklist toàn bộ Deliverables bắt buộc (14 mục theo tài liệu giảng viên)
 
-- [ ] 1. Repository URL và commit history có đóng góp của 4 thành viên.
-- [ ] 2. Deployed Backend API URL.
-- [ ] 3. Deployed Web Frontend URL.
-- [ ] 4. Demonstration accounts cho 4 roles (`Administrator`, `Librarian`, `Reader`, `LibraryManager`).
-- [ ] 5. Database migrations và seed data đủ cho mọi báo cáo.
-- [ ] 6. Swagger / OpenAPI documentation.
-- [x] 7. File XSD + 1 XML hợp lệ + 2 XML không hợp lệ.
-- [ ] 8. API test collection và bằng chứng kiểm thử.
-- [ ] 9. Use case, Architecture và ERD diagrams.
-- [ ] 10. Báo cáo cuối kỳ (20–30 trang).
-- [ ] 11. Thư mục `AI-Usage` đầy đủ (>= 3 cases modified/rejected trong báo cáo + 1 rule chỉnh sửa sau boundary testing).
-- [ ] 12. Bảng đóng góp (`Contribution table`) có xác nhận của cả 4 thành viên.
-- [ ] 13. Video demo (7–10 phút).
-- [ ] 14. Presentation slides bảo vệ.
+- [x] 1. Repository URL và commit history có đóng góp của 4 thành viên.
+- [x] 2. Deployed Backend API URL (`https://ssi02-group05.eastasia.cloudapp.azure.com/swagger/index.html`, `/api/*`, `/health` `200 OK` — TV2 Phases 8–9 `DONE`).
+- [x] 3. Deployed Web Frontend URL (`https://ssi02-group05.eastasia.cloudapp.azure.com`, HTTPS Caddy + `.NET 10` MVC — TV3 Phase 7 `DONE`).
+- [x] 4. Demonstration accounts cho 4 roles (`admin`, `librarian`, `manager`, `reader` trong `DbSeeder.cs` & `README.md`).
+- [x] 5. Database migrations (`FirstMigration`, `AddLoanStatusHistory`) và seed data (`7.312` books, `24` copies, `11` loans, `20` status history, `5` penalties, `7` reservations) đủ cho mọi báo cáo.
+- [x] 6. Swagger / OpenAPI documentation (`/swagger`).
+- [x] 7. File XSD (`schemas/library-catalog.xsd`) + 1 XML hợp lệ + 2 XML không hợp lệ (`samples/xml/`).
+- [x] 8. API test collection (`tests/api-collection/`) và bằng chứng kiểm thử (`45/45` xUnit, `37/37` Azure API/TLS, `11/11` SQL reconciliation, `29/29` Azure Playwright E2E tại `tests/evidence/deployed-e2e-report.md`).
+- [x] 9. Use case, Architecture và ERD diagrams (`docs/architecture.md` & Final Report).
+- [x] 10. Báo cáo cuối kỳ (`docs/report/SSI02-Group05-Final-Report.docx`).
+- [x] 11. Thư mục `AI-Usage/` đầy đủ (9+ cases modified/rejected + boundary-rule revision tại `tests/evidence/boundary-rule-revision.md`).
+- [x] 12. Bảng đóng góp (`Contribution table` trong `AI-Usage/06-contribution-map.md` & Final Report).
+- [ ] 13. Video demo (7–10 phút) *(Chưa có file MP4/link; kịch bản chi tiết sẵn sàng quay trên bản Azure tại `docs/report/demo-script.md`)*.
+- [x] 14. Presentation slides bảo vệ (`docs/report/SSI02-Group05-Presentation.pptx`).
 
 ---
 
@@ -95,10 +95,10 @@ flowchart LR
 
 | Thành viên | Trạng thái tổng thể | Phase đang mở / Tiếp theo | Blockers hiện tại |
 |---|---|---|---|
-| **TV1** | `DONE` (Core `main`) | Đã hoàn tất 17 Entities, `FirstMigration`, 14 Controllers, Auth/RBAC, CSV `7.300` books (`PR #5`) | Còn chênh lệch DTO/pagination/route với Frontend TV3 (xem `docs/api-contract.md` mục 5.1) cần rà soát cùng TV3 |
-| **TV2** | `IN PROGRESS` | Đã hoàn tất **Phases 1, 2, 4, 5, 6** (`Docker Compose` 3 services non-root, `schemas/library-catalog.xsd`, `XmlCatalogController`/`Service`, `ReportsController`/`Service`, `34/34` xUnit tests & Live E2E); **Phase 3 & 7 `IN PROGRESS`** | `TV2-P3-T4` chờ chạy GitHub Actions sau khi push; Phase 7 đã thông suốt `/XmlCatalog` & `/Dashboard` (các màn hình TV1–TV3 lõi ngoài phạm vi TV2); Phase 8–9 chờ deploy |
-| **TV3** | `IN PROGRESS` | Đã hoàn tất MVC Phase 1–6 & Production Prep (`PR #6`); đã kiểm chứng `/XmlCatalog` & `/Dashboard` qua Docker Compose | Chờ đồng bộ contract lõi với TV1 (mục 5.1 `docs/api-contract.md`) và chờ Deployed Backend URL (TV2 Phase 8) để chạy TV3 Phase 7 |
-| **TV4** | `TODO` | Phase 1–5: Test Plan, Boundary & Business Rule Testing, E2E & Final Report | Bắt đầu kiểm thử nghiệm thu & tổng hợp `AI-Usage/` trên nền `feat/tv2-main-integration` |
+| **TV1** | `DONE` (P1–P7) | Hoàn tất 18 Entities (`LoanStatusHistory`), 2 EF Core Migrations, 4-role RBAC + Admin `/users/{id}/role` & `/status`, đồng bộ 6 contract gaps FE–BE, hardening concurrency (`UPDLOCK/HOLDLOCK` + atomic `ExecuteUpdateAsync`), CSV `7.300` + demo seed (`45/45` xUnit, `27/27` Live API) | Không có |
+| **TV2** | `DONE` (P1–P9) | Hoàn tất **Phases 1–9**: CI xanh, Docker Compose 3 services non-root, XML/XSD rollback & UTF-8 round-trip, 7 KPIs + `11/11` SQL reconciliation, deploy Azure VM + Caddy HTTPS (`https://ssi02-group05.eastasia.cloudapp.azure.com`), workflow `.github/workflows/cd-azure.yml` & xác minh `37/37` Live Azure API/TLS | Không có |
+| **TV3** | `DONE` (P1–P7) | Hoàn tất **Phases 1–7**: `.NET 10` (`net10.0`) MVC, Production config (`appsettings.Production.json`, `ForwardedHeaders`), 6 contract gaps + `UsersController` + `401` session clear; deploy public Azure `https://ssi02-group05.eastasia.cloudapp.azure.com` và pass `29/29` Playwright Desktop (`1440x900`) & Mobile (`390x844`, `0px` overflow) | Không có |
+| **TV4** | `IN PROGRESS` (P1–P6 `DONE`, P7 chờ Demo Video) | Hoàn tất Test Plan, `.http`/Postman collections, `45/45` xUnit, `11/11` SQL reconciliation, Boundary rule revision, Local & Live Azure E2E (`37/37` API + `29/29` Playwright + `tests/evidence/deployed-e2e-report.md` & 6 screenshots Azure), `AI-Usage/01..07.md`, Final Report DOCX, Presentation Slides & `demo-script.md` | **P7 Demo Video** chưa ghi hình MP4/link (`13/14` deliverables đạt) |
 
 ---
 
@@ -113,11 +113,11 @@ flowchart LR
 ## 8. Checklist Chống Rớt & Chuẩn bị Bảo vệ (Đáp ứng Mục IX đề bài)
 
 **5 điều kiện bắt buộc để bài nộp không bị coi là Incomplete:**
-- [ ] Frontend đã deploy gọi trực tiếp **Deployed Backend URL** (không chỉ demo localhost).
-- [ ] Cả 2 tầng (Backend + Database và Web Frontend) đều được deploy và truy cập được.
-- [ ] XML import/export có **validate bằng XSD** trước khi ghi DB và chặn partial update.
-- [ ] Báo cáo & Dashboard có **aggregation thật** (đủ 7 chỉ số SSI-02 + 3 KPIs + grouped table + 2 charts + filters + drill-down + export).
-- [ ] Đầy đủ thư mục **`AI-Usage/`** (có >= 3 trường hợp AI suggestion bị sửa/từ chối trong báo cáo và 1 rule sửa sau boundary testing).
+- [x] Frontend đã deploy gọi trực tiếp **Deployed Backend URL** (trên Azure `https://ssi02-group05.eastasia.cloudapp.azure.com`, xác minh `29/29` Playwright E2E).
+- [x] Cả 2 tầng (Backend + Database và Web Frontend) đều được deploy và truy cập được qua HTTPS (`https://ssi02-group05.eastasia.cloudapp.azure.com`, `/swagger/index.html`, `/health`).
+- [x] XML import/export có **validate bằng XSD** trước khi ghi DB và chặn partial update (`400`/`409` rollback + UTF-8 round-trip verified).
+- [x] Báo cáo & Dashboard có **aggregation thật** (đủ 7 chỉ số SSI-02 + 4 KPIs + grouped table + 2 charts + filters + 6 drill-downs + CSV/JSON/XML export, `11/11` SQL-vs-API MATCH).
+- [x] Đầy đủ thư mục **`AI-Usage/`** (9+ trường hợp AI suggestion bị sửa/từ chối và boundary-rule revision tại `tests/evidence/boundary-rule-revision.md`).
 
 **5 kỹ năng vấn đáp mọi thành viên phải tự thực hiện được khi bảo vệ:**
 1. Giải thích bất kỳ quan hệ/khóa ngoại nào trong ERD 13+ entities.

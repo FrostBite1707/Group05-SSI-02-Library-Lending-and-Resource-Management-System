@@ -22,6 +22,7 @@ public class LibraryDbContext : DbContext
     public DbSet<Reader> Readers => Set<Reader>();
     public DbSet<Membership> Memberships => Set<Membership>();
     public DbSet<Loan> Loans => Set<Loan>();
+    public DbSet<LoanStatusHistory> LoanStatusHistories => Set<LoanStatusHistory>();
     public DbSet<Return> Returns => Set<Return>();
     public DbSet<Renewal> Renewals => Set<Renewal>();
     public DbSet<Reservation> Reservations => Set<Reservation>();
@@ -257,6 +258,23 @@ public class LibraryDbContext : DbContext
             entity.HasOne(e => e.IssuedByUser)
                 .WithMany(u => u.IssuedLoans)
                 .HasForeignKey(e => e.IssuedBy)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<LoanStatusHistory>(entity =>
+        {
+            entity.HasIndex(e => new { e.LoanId, e.ChangedAt });
+
+            entity.Property(e => e.ChangedAt).HasDefaultValueSql("GETUTCDATE()");
+
+            entity.HasOne(e => e.Loan)
+                .WithMany(l => l.StatusHistory)
+                .HasForeignKey(e => e.LoanId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            entity.HasOne(e => e.ChangedByUser)
+                .WithMany()
+                .HasForeignKey(e => e.ChangedBy)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

@@ -53,7 +53,7 @@ services:
       start_period: 30s
 
   # ---------------------------------------------------------------------------
-  # Frontend Service (ASP.NET Core MVC .NET 8)
+  # Frontend Service (ASP.NET Core MVC .NET 10)
   # ---------------------------------------------------------------------------
   # ASP.NET Core MVC Web Frontend listens on container port 8080 (mapped to
   # FRONTEND_PORT) and calls Backend API via `ApiSettings__BaseUrl`.

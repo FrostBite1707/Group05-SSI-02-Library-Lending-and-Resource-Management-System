@@ -35,12 +35,12 @@ public class UsersController : ControllerBase
         var total = await query.LongCountAsync(ct);
         var users = await query
             .OrderBy(u => u.UserId)
-            .Skip(paging.Page * paging.Size)
-            .Take(paging.Size)
+            .Skip(paging.SkipCount)
+            .Take(paging.EffectivePageSize)
             .ToListAsync(ct);
 
         var items = users.Select(MappingHelpers.ToUserResponse).ToArray();
-        return Ok(MappingHelpers.ToPagedResponse(items, paging.Page, paging.Size, total));
+        return Ok(MappingHelpers.ToPagedResponse(items, paging.EffectivePage, paging.EffectivePageSize, total));
     }
 
     [HttpGet("{id:long}")]
@@ -127,6 +127,11 @@ public class UsersController : ControllerBase
 
         if (request.RoleName.HasValue)
         {
+            if (id == User.GetUserId() && request.RoleName.Value != RoleName.ADMINISTRATOR)
+            {
+                throw ApiException.Conflict("SELF_ROLE_CHANGE_FORBIDDEN", "Administrators cannot demote their own role.");
+            }
+
             var roleName = request.RoleName.Value.ToString();
             var role = await _db.Roles.FirstOrDefaultAsync(r => r.RoleName == roleName, ct)
                 ?? throw ApiException.NotFound("ROLE_NOT_FOUND", $"Role '{roleName}' was not found.");
@@ -136,18 +141,92 @@ public class UsersController : ControllerBase
 
         if (request.IsActive.HasValue)
         {
+            if (id == User.GetUserId() && !request.IsActive.Value)
+            {
+                throw ApiException.Conflict("SELF_DEACTIVATION_FORBIDDEN", "Administrators cannot deactivate their own account.");
+            }
+
             user.IsActive = request.IsActive.Value;
         }
 
         await _db.SaveChangesAsync(ct);
         return Ok(MappingHelpers.ToUserResponse(user));
     }
+
+    [HttpPut("{id:long}/role")]
+    [Authorize(Roles = "ADMINISTRATOR")]
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<UserResponse>> UpdateRole(
+        long id,
+        [FromBody] UpdateUserRoleRequest request,
+        CancellationToken ct)
+    {
+        var targetRole = request.ResolveRoleName()
+            ?? throw ApiException.BadRequest("INVALID_ROLE", "Invalid role name.");
+
+        if (id == User.GetUserId() && targetRole != RoleName.ADMINISTRATOR)
+        {
+            throw ApiException.Conflict("SELF_ROLE_CHANGE_FORBIDDEN", "Administrators cannot demote their own role.");
+        }
+
+        var user = await _db.Users
+            .Include(u => u.Role)
+            .Include(u => u.Reader)
+            .FirstOrDefaultAsync(u => u.UserId == id, ct)
+            ?? throw ApiException.NotFound("USER_NOT_FOUND", $"User {id} was not found.");
+
+        var roleName = targetRole.ToString();
+        var role = await _db.Roles.FirstOrDefaultAsync(r => r.RoleName == roleName, ct)
+            ?? throw ApiException.NotFound("ROLE_NOT_FOUND", $"Role '{roleName}' was not found.");
+
+        user.RoleId = role.RoleId;
+        user.Role = role;
+        await _db.SaveChangesAsync(ct);
+
+        return Ok(MappingHelpers.ToUserResponse(user));
+    }
+
+    [HttpPut("{id:long}/status")]
+    [Authorize(Roles = "ADMINISTRATOR")]
+    [ProducesResponseType(typeof(UserResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
+    public async Task<ActionResult<UserResponse>> UpdateStatus(
+        long id,
+        [FromBody] UpdateUserStatusRequest request,
+        CancellationToken ct)
+    {
+        var isActive = request.IsActive!.Value;
+
+        if (id == User.GetUserId() && !isActive)
+        {
+            throw ApiException.Conflict("SELF_DEACTIVATION_FORBIDDEN", "Administrators cannot deactivate their own account.");
+        }
+
+        var user = await _db.Users
+            .Include(u => u.Role)
+            .Include(u => u.Reader)
+            .FirstOrDefaultAsync(u => u.UserId == id, ct)
+            ?? throw ApiException.NotFound("USER_NOT_FOUND", $"User {id} was not found.");
+
+        user.IsActive = isActive;
+        await _db.SaveChangesAsync(ct);
+
+        return Ok(MappingHelpers.ToUserResponse(user));
+    }
+
     // Chuyen sang Deactive user in list ids
     [HttpDelete("{id:long}")]
     [Authorize(Roles = "ADMINISTRATOR")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     public async Task<IActionResult> Delete(long id, CancellationToken ct)
     {
+        if (id == User.GetUserId())
+        {
+            throw ApiException.Conflict("SELF_DEACTIVATION_FORBIDDEN", "Administrators cannot delete or deactivate their own account.");
+        }
         var user = await _db.Users.FirstOrDefaultAsync(u => u.UserId == id, ct)
             ?? throw ApiException.NotFound("USER_NOT_FOUND", $"User {id} was not found.");
 

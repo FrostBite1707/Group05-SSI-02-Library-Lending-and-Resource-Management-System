@@ -1,0 +1,125 @@
+name: CD — Deploy Full Stack to Azure VM
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "docker/**"
+      - "schemas/**"
+      - "docker-compose.yml"
+      - ".github/workflows/cd-azure.yml"
+  workflow_dispatch:
+    inputs:
+      skip_tests:
+        description: "Skip pre-deploy unit tests (default: false)"
+        required: false
+        default: false
+        type: boolean
+
+concurrency:
+  group: cd-azure-production
+  cancel-in-progress: false
+
+jobs:
+  pre-deploy-verify:
+    name: Pre-Deploy Build & Test Gate
+    runs-on: ubuntu-latest
+    if: ${{ !inputs.skip_tests }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Build Backend & Frontend (Release)
+        run: |
+          dotnet restore src/Backend/LibraryManagement/LibraryManagement.slnx
+          dotnet build src/Backend/LibraryManagement/LibraryManagement.slnx --no-restore --configuration Release
+          dotnet restore src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj
+          dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --no-restore --configuration Release
+
+      - name: Run xUnit test suite
+        run: dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj --configuration Release --verbosity normal
+
+  deploy-azure:
+    name: Deploy to Azure VM (Docker Compose)
+    runs-on: ubuntu-latest
+    needs: pre-deploy-verify
+    if: ${{ always() && (needs.pre-deploy-verify.result == 'success' || needs.pre-deploy-verify.result == 'skipped') }}
+
+    steps:
+      - name: Check Azure SSH secrets configuration
+        id: check_secrets
+        env:
+          AZURE_SSH_HOST: ${{ secrets.AZURE_SSH_HOST }}
+          AZURE_SSH_USER: ${{ secrets.AZURE_SSH_USER }}
+          AZURE_SSH_KEY: ${{ secrets.AZURE_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AZURE_SSH_HOST}" ] || [ -z "${AZURE_SSH_USER}" ] || [ -z "${AZURE_SSH_KEY}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            if [ "${GITHUB_EVENT_NAME}" = "workflow_dispatch" ]; then
+              echo "::error::AZURE_SSH_HOST, AZURE_SSH_USER, and AZURE_SSH_KEY secrets must all be configured for manual Azure deployment."
+              exit 1
+            fi
+            echo "::notice::Azure SSH secrets are not configured; skipping Azure CD deployment on push."
+            exit 0
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
+
+      - name: Deploy stack over SSH
+        if: ${{ steps.check_secrets.outputs.configured == 'true' }}
+        env:
+          AZURE_SSH_HOST: ${{ secrets.AZURE_SSH_HOST }}
+          AZURE_SSH_PORT: ${{ secrets.AZURE_SSH_PORT }}
+          AZURE_SSH_USER: ${{ secrets.AZURE_SSH_USER }}
+          AZURE_SSH_KEY: ${{ secrets.AZURE_SSH_KEY }}
+          AZURE_APP_DIR: ${{ secrets.AZURE_APP_DIR }}
+        run: |
+          set -euo pipefail
+          KEY_FILE="$(mktemp)"
+          trap 'rm -f "$KEY_FILE"' EXIT
+          printf '%s\n' "${AZURE_SSH_KEY}" > "$KEY_FILE"
+          chmod 600 "$KEY_FILE"
+
+          SSH_PORT="${AZURE_SSH_PORT:-22}"
+          APP_DIR="${AZURE_APP_DIR:-~/group05-ssi02}"
+
+          ssh -i "$KEY_FILE" \
+            -p "$SSH_PORT" \
+            -o StrictHostKeyChecking=accept-new \
+            -o BatchMode=yes \
+            "${AZURE_SSH_USER}@${AZURE_SSH_HOST}" \
+            "APP_DIR='${APP_DIR}' bash -s" <<'REMOTE_EOF'
+          set -euo pipefail
+          eval cd "$APP_DIR"
+          git fetch origin main
+          git checkout main
+          git pull --ff-only origin main
+          docker compose pull --ignore-pull-failures || true
+          docker compose up -d --build --wait
+          docker compose ps
+          REMOTE_EOF
+
+      - name: Post-deploy live HTTPS health & smoke check
+        if: ${{ steps.check_secrets.outputs.configured == 'true' }}
+        run: |
+          set -euo pipefail
+          BASE_URL="https://ssi02-group05.eastasia.cloudapp.azure.com"
+          for i in $(seq 1 12); do
+            if curl -fsS "${BASE_URL}/health" | grep -q "Healthy"; then
+              echo "Health check passed on attempt ${i}."
+              curl -fsS -o /dev/null "${BASE_URL}/swagger/index.html"
+              curl -fsS -o /dev/null "${BASE_URL}/"
+              echo "Swagger UI and Frontend root verified (HTTP 200)."
+              exit 0
+            fi
+            echo "Waiting for Azure deployment health (${i}/12)..."
+            sleep 10
+          done
+          echo "::error::Post-deploy Azure health check failed after timeout."
+          exit 1
