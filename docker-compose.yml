@@ -19,17 +19,12 @@ services:
       start_period: 30s
 
   # ---------------------------------------------------------------------------
-  # Backend Service (Inactive via `profiles` while src/Backend has no .csproj)
+  # Backend Service (ASP.NET Core .NET 10)
   # ---------------------------------------------------------------------------
-  # - Now (local DB only): `docker compose up -d sqlserver` (or `docker compose up -d --wait`)
-  # - Once TV1 pushes src/Backend/*.csproj and activates `docker/backend.Dockerfile`:
-  #   run `./scripts/up.sh` or `docker compose --profile full up -d --build`.
-  # - Once BOTH Backend & Frontend code and Dockerfiles are active, remove the
-  #   `profiles:` lines below so a plain `docker compose up -d --build` starts
-  #   all 3 services (while `docker compose up -d sqlserver` still runs DB alone).
+  # `docker compose up -d --build` starts sqlserver + backend + frontend.
+  # `docker compose up -d sqlserver` still runs SQL Server alone for local dev.
   # ---------------------------------------------------------------------------
   backend:
-    profiles: ["backend", "full"]
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -56,13 +51,12 @@ services:
       start_period: 20s
 
   # ---------------------------------------------------------------------------
-  # Frontend Service (Inactive via `profiles` while src/Frontend has no .csproj)
+  # Frontend Service (ASP.NET Core MVC .NET 8)
   # ---------------------------------------------------------------------------
   # ASP.NET Core MVC Web Frontend listens on container port 8080 (mapped to
   # FRONTEND_PORT) and calls Backend API via `ApiSettings__BaseUrl`.
   # ---------------------------------------------------------------------------
   frontend:
-    profiles: ["frontend", "full"]
     build:
       context: .
       dockerfile: docker/frontend.Dockerfile

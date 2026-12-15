@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="urn:ssi02:library-catalog:v1"
+           xmlns="urn:ssi02:library-catalog:v1"
+           elementFormDefault="qualified">
+
+  <!-- Root element -->
+  <xs:element name="LibraryCatalog" type="LibraryCatalogType" />
+
+  <xs:complexType name="LibraryCatalogType">
+    <xs:sequence>
+      <xs:element name="Publication" type="PublicationType" minOccurs="1" maxOccurs="unbounded" />
+    </xs:sequence>
+    <xs:attribute name="exportedAt" type="xs:dateTime" use="optional" />
+  </xs:complexType>
+
+  <xs:complexType name="PublicationType">
+    <xs:sequence>
+      <xs:element name="ISBN" type="IsbnType" />
+      <xs:element name="Title" type="TitleType" />
+      <xs:element name="Authors" type="AuthorsType" />
+      <xs:element name="Category" type="CategoryType" />
+      <xs:element name="Publisher" type="PublisherType" />
+      <xs:element name="Year" type="PublicationYearType" />
+      <xs:element name="Copies" type="CopiesType" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="AuthorsType">
+    <xs:sequence>
+      <xs:element name="Author" type="AuthorNameType" minOccurs="1" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="CopiesType">
+    <xs:sequence>
+      <xs:element name="Copy" type="CopyType" minOccurs="1" maxOccurs="unbounded" />
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="CopyType">
+    <xs:attribute name="code" type="CopyCodeType" use="required" />
+    <xs:attribute name="status" type="CopyStatusType" use="required" />
+  </xs:complexType>
+
+  <!-- Simple types & constraints aligned with docs/integration.md -->
+  <xs:simpleType name="IsbnType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="10" />
+      <xs:maxLength value="17" />
+      <xs:pattern value="97[89]([\- ]?[0-9]){10}|([0-9][\- ]?){9}[0-9Xx]" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="TitleType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="255" />
+      <xs:pattern value=".*\S.*" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="AuthorNameType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="150" />
+      <xs:pattern value=".*\S.*" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CategoryType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="100" />
+      <xs:pattern value=".*\S.*" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PublisherType">
+    <xs:restriction base="xs:string">
+      <xs:minLength value="1" />
+      <xs:maxLength value="150" />
+      <xs:pattern value=".*\S.*" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PublicationYearType">
+    <xs:restriction base="xs:integer">
+      <xs:minInclusive value="1450" />
+      <xs:maxInclusive value="2100" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CopyCodeType">
+    <xs:restriction base="xs:string">
+      <xs:pattern value="[A-Za-z0-9\-_]{3,50}" />
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CopyStatusType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="Available" />
+      <xs:enumeration value="Loaned" />
+      <xs:enumeration value="Reserved" />
+      <xs:enumeration value="Damaged" />
+      <xs:enumeration value="Lost" />
+      <xs:enumeration value="Inactive" />
+    </xs:restriction>
+  </xs:simpleType>
+
+</xs:schema>

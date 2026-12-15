@@ -6,6 +6,25 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ## [2026-12-12]
 
+- **Member:** `TV1` & `TV2` (Backend Sync, DevOps, XML/XSD, Reporting & Verification trên nhánh `backend`)
+- **Plan & Phase:** `plans/TV2-INTEGRATION-DEVOPS.md` — Phase 2 (`DONE`), Phase 3 (`IN PROGRESS`), Phase 5 (`DONE`), Phase 6 (`IN PROGRESS` — APIs & Export `DONE`), Phase 7 (`IN PROGRESS` — Docker Compose Auth FE->BE)
+- **Changes:**
+  - Đồng bộ `origin/develop` vào nhánh `backend` và di chuyển project Backend `.NET 10` vào `src/Backend/LibraryManagement.Api/` (`LibraryManagement.slnx`, `LibraryManagement.csproj`); chuẩn hóa prefix `/api/...`, `/health`, fail-fast `Jwt:Secret`, `Cors__AllowedOrigins` chuỗi phân cách dấu phẩy, DTO Auth/Error `camelCase`, `MigrateAsync()` + idempotent `DbSeeder` (4 demo accounts), và concurrency lock cho lưu thông.
+  - Hoàn thiện `docker/backend.Dockerfile` (`.NET 10`), `docker/frontend.Dockerfile` (`.NET 8`), bỏ `profiles:` trong `docker-compose.yml`, cập nhật `scripts/up.sh` và `.github/workflows/ci.yml` (`backend-ci` cài `.NET 8.0` + `10.0`, nhận diện `*.slnx`, `sqlserver-smoke-test` chạy riêng `sqlserver`).
+  - Cài đặt TV2 Phase 5 (`XmlCatalogService`, `XmlCatalogController`, `XmlDtos`, `Schemas/library-catalog.xsd`): `POST /api/xml/catalog/import` (XSD validation trước transaction, lỗi `400` `camelCase`, rollback `409` khi trùng `CopyCode`, chuẩn hóa ISBN-10/13 & map `CopyStatus`) và `GET /api/xml/catalog/export` (`MemoryStream` + `UTF8Encoding(false)`).
+  - Cài đặt TV2 Phase 6 (`ReportService`, `ReportsController`, `ReportDtos`): `GET /api/reports/dashboard`, `popular-titles`, `inactive-items`, `drill-down` (`active|overdue|returned|category|month|book`), `export` (`csv|json|xml`), validate `fromDate <= toDate`.
+- **Verification & Blockers:**
+  - `Passed (Local Docker Stack)`:
+    - Static checks: `yaml.safe_load` (`ci.yml`, `docker-compose.yml`), `docker compose --env-file .env.example config --quiet`, `bash -n scripts/up.sh`, `.editorconfig` (LF/no trailing whitespace/final newline/UTF-8 no BOM), `.gitignore` (`.env` ignored).
+    - `docker compose up -d --build --wait` (test với `FRONTEND_PORT=3001` trong `.env` tạm do `:3000` trên host đang dùng bởi `ssi02-demo-frontend`): cả 3 containers (`ssi02-sqlserver`, `ssi02-backend`, `ssi02-frontend`) lên `healthy`; EF Core migration `20261205015752_FirstMigration` và `DbSeeder` chạy thành công.
+    - API & XML/XSD: `/health` (`200`), `/swagger` & `/swagger/v1/swagger.json` (`200`), 4 demo logins (`200`), forged JWT (`401`), RBAC `reader1` (`403`), `catalog-invalid-schema.xml` (`400` `camelCase` errors + 0 DB change), `catalog-invalid-business.xml` (`409` rollback + 0 DB change), `catalog-valid.xml` (`200`, `3` books / `6` copies), `GET /api/xml/catalog/export` (`application/xml; charset=utf-8`, XML declaration `utf-8`, strict XML parse + round-trip XSD check).
+    - Reports & MVC: tạo 2 loans, trả 1 loan, kiểm chứng 7 chỉ số SSI-02 (`activeLoans=1`, `overdueLoans=1`, `availableCopies=1`, `activeInventoryCopies=5` loại `WITHDRAWN` & giữ `DAMAGED`, `availabilityRatePercent=20`, `averageLoanDurationDays=4`), 6 dimensions `drill-down`, `popular-titles`, `inactive-items`, `fromDate > toDate` -> `400` trên cả 5 endpoints, `export` (`csv`/`json`/`xml`), và MVC `Account/Login` -> `Home/Index` qua `http://backend:8080/api`.
+  - `Remaining / Blockers`: Chưa chạy `backend-ci`/`frontend-ci` trên GitHub Actions runner (`TV2-P3-T4`, chờ push/PR); chưa cập nhật bảng mẫu `docs/integration.md` (`TV2-P6-T5`); thiếu các màn hình XML/Dashboard phía TV3 (`TV2-P7-T3`); chưa deploy lên môi trường public (`Phase 8–9`).
+
+---
+
+## [2026-12-12 — Infra Sync]
+
 - **Member:** `TV2` (Integration, Data & DevOps)
 - **Plan & Phase:** `plans/TV2-INTEGRATION-DEVOPS.md` — Đồng bộ hạ tầng & xử lý review PR #2 (`docs/tv3-aspnet-frontend`)
 - **Changes:**

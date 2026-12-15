@@ -77,9 +77,9 @@ flowchart LR
 - [ ] 1. Repository URL và commit history có đóng góp của 4 thành viên.
 - [ ] 2. Deployed Backend API URL.
 - [ ] 3. Deployed Web Frontend URL.
-- [ ] 4. Demonstration accounts cho 4 roles (`Administrator`, `Librarian`, `Reader`, `LibraryManager`).
-- [ ] 5. Database migrations và seed data đủ cho mọi báo cáo.
-- [ ] 6. Swagger / OpenAPI documentation.
+- [x] 4. Demonstration accounts cho 4 roles (`Administrator`, `Librarian`, `Reader`, `LibraryManager`).
+- [ ] 5. Database migrations và seed data đủ cho mọi báo cáo *(EF Core migration `FirstMigration` và seed 4 demo accounts + 3 membership types đã chạy; chưa seed sách/phiếu mượn mẫu)*.
+- [x] 6. Swagger / OpenAPI documentation.
 - [x] 7. File XSD + 1 XML hợp lệ + 2 XML không hợp lệ.
 - [ ] 8. API test collection và bằng chứng kiểm thử.
 - [ ] 9. Use case, Architecture và ERD diagrams.
@@ -95,10 +95,10 @@ flowchart LR
 
 | Thành viên | Trạng thái tổng thể | Phase đang mở / Tiếp theo | Blockers hiện tại |
 |---|---|---|---|
-| **TV1** | `TODO` | Phase 1: Backend Setup & Architecture | Chờ chốt phiên bản .NET 8 LTS & tham số nghiệp vụ |
-| **TV2** | `IN PROGRESS` | Đã xong Foundation (Phase 1, SQL Server & Compose prep, Infra CI) và **Phase 4 (XML/XSD + 3 mẫu XML)**; đã đồng bộ Compose/CI sang ASP.NET Core MVC; tiếp theo chờ **Phase 5–6** | Kích hoạt full-stack `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`, `backend-ci`/`frontend-ci` & Phase 5–6 chờ TV1 (`src/Backend/`) và TV3 (`src/Frontend/`) |
-| **TV3** | `TODO` | Phase 1: Frontend Setup (ASP.NET Core MVC) | Đã chốt **ASP.NET Core MVC / Razor Pages (.NET 8 LTS)**; chờ TV1 hoàn thành API Auth/CRUD để tích hợp |
-| **TV4** | `TODO` | Phase 1: Test Planning & AI-Usage Setup | Có thể bắt đầu Phase 1 ngay dựa trên `docs/` |
+| **TV1** | `IN PROGRESS` | API Backend `.NET 10` (`src/Backend/LibraryManagement.Api/`), `/health`, JWT/CORS, Migrations & Circulation đã chuẩn hóa trên nhánh `backend` | Chờ bổ sung seed sách/phiếu mượn mẫu (nếu cần) và unit/integration test project `tests/` |
+| **TV2** | `IN PROGRESS` | Đã xong Phase 1, 2 (3 containers `sqlserver`+`backend`+`frontend` `healthy`), Phase 4 (XML/XSD), Phase 5 (XML Import/Export API), và toàn bộ `/api/reports/*` + Export của Phase 6 | Chờ GitHub Actions CI chạy sau push (`TV2-P3-T4`), `docs/integration.md` (`TV2-P6-T5`), màn hình XML/Dashboard của TV3 (`TV2-P7-T3`), và Deploy public (`Phase 8–9`) |
+| **TV3** | `IN PROGRESS` | Đã có khung MVC `.NET 8` (`AccountController`, `HomeController`) & xác nhận đăng nhập Backend qua Docker Compose | Chờ hoàn thiện các màn hình CRUD, Lending, XML và Dashboard (`Phase 3–6`) |
+| **TV4** | `TODO` | Phase 1: Test Planning & AI-Usage Setup | Có thể bắt đầu kiểm thử API/XML/Report trên stack Docker `backend` ngay |
 
 ---
 
@@ -115,7 +115,7 @@ flowchart LR
 **5 điều kiện bắt buộc để bài nộp không bị coi là Incomplete:**
 - [ ] Frontend đã deploy gọi trực tiếp **Deployed Backend URL** (không chỉ demo localhost).
 - [ ] Cả 2 tầng (Backend + Database và Web Frontend) đều được deploy và truy cập được.
-- [ ] XML import/export có **validate bằng XSD** trước khi ghi DB và chặn partial update.
+- [x] XML import/export có **validate bằng XSD** trước khi ghi DB và chặn partial update.
 - [ ] Báo cáo & Dashboard có **aggregation thật** (đủ 7 chỉ số SSI-02 + 3 KPIs + grouped table + 2 charts + filters + drill-down + export).
 - [ ] Đầy đủ thư mục **`AI-Usage/`** (có >= 3 trường hợp AI suggestion bị sửa/từ chối trong báo cáo và 1 rule sửa sau boundary testing).
 
