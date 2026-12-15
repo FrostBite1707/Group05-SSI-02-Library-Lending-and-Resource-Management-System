@@ -11,7 +11,7 @@
 | **Backend API** | ASP.NET Core Web API (`.NET 10`, `net10.0`, `LibraryManagement.slnx`) | TV1 triển khai tại `src/Backend/LibraryManagement/`; TV2 giữ nguyên cấu trúc & tích hợp XML/Reports/Glue |
 | **ORM** | Entity Framework Core `10.0` | Sử dụng Code-First Migrations (`20261205015752_FirstMigration`, `MigrateAsync()`); không dùng `EnsureCreated()` |
 | **Database** | Microsoft SQL Server 2022 (`2022-CU16-ubuntu-22.04`) | Chạy qua Docker Compose cho local & CI |
-| **Frontend** | ASP.NET Core MVC / Razor Pages (`.NET 8 LTS`, `net8.0`) | Không dùng Node.js/React/Vite; gọi Backend API qua `HttpClient` (`src/Frontend/LibraryManagement.Web/`) |
+| **Frontend** | ASP.NET Core MVC / Razor Pages (`.NET 10`, `net10.0`) | Không dùng Node.js/React/Vite; gọi Backend API qua `HttpClient` (`src/Frontend/LibraryManagement.Web/`) |
 | **API Integration** | RESTful API + JSON + Swagger/OpenAPI | `Swashbuckle.AspNetCore` |
 | **XML Integration** | `System.Xml.Schema` (`XmlSchemaSet`, `XmlReader`) | Validate XSD trước khi mở/commit transaction DB |
 | **Authentication** | JWT Bearer + Role-Based Authorization | 4 roles: `Administrator`, `Librarian`, `Reader`, `LibraryManager` |
@@ -298,8 +298,8 @@ Giữ giải pháp thuần ASP.NET Core + EF Core + SQL Server (không dùng Red
 
 | Hạng mục | Thực tế hiện tại / Quyết định | Người xác nhận | Trạng thái |
 |---|---|---|---|
-| Phiên bản .NET & EF Core | Backend `.NET 10` (`net10.0`) + `EF Core 10.0`; Frontend `.NET 8 LTS` (`net8.0`) | TV1 & TV3 | Đã chốt trên `main` |
-| Frontend Framework | ASP.NET Core MVC / Razor Pages (`.NET 8`) | TV3 | Đã chốt |
+| Phiên bản .NET & EF Core | Backend `.NET 10` (`net10.0`) + `EF Core 10.0`; Frontend `.NET 10` (`net10.0`) | TV1 & TV3 | Đã chốt & đồng bộ `.NET 10` |
+| Frontend Framework | ASP.NET Core MVC / Razor Pages (`.NET 10`) | TV3 | Đã chốt |
 | Enum `CopyStatus` & `LoanStatus` trên `main` | `CopyStatus`: `AVAILABLE`, `ON_LOAN`, `ON_HOLD`, `DAMAGED`, `LOST`, `WITHDRAWN`; `LoanStatus`: `ACTIVE`, `RETURNED`, `LOST` (`Overdue` suy diễn động khi `Return == null && DueDate < today`) | TV1 & TV2 | Đã đồng bộ trong `XmlCatalogService` & `ReportService` |
 | Quy ước 7 chỉ số Báo cáo | Chi tiết tại `docs/integration.md` (`ActiveLoans` gồm mọi phiếu `ACTIVE` chưa trả, `PopularTitles` Top 5, `AvgDuration` theo phút/1440, `InactiveItems` mức Book, `DAMAGED` giữ trong mẫu số `ActiveInventoryCopies`, loại `LOST`/`WITHDRAWN`) | TV2 & TV3 | Đã triển khai |
 | Định dạng Export báo cáo | CSV (chống CWE-1236) + JSON + XML (UTF-8 no-BOM) | TV2 & TV3 | Đã triển khai |

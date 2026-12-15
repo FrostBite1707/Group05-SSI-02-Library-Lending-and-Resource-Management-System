@@ -24,9 +24,14 @@ public class RegisterReaderRequest : IValidatableObject
     [PastDate]
     public DateOnly? DateOfBirth { get; set; }
 
-    [Required]
+    [MaxLength(20)]
+    public string? ReaderCode { get; set; }
+
     [Range(1, short.MaxValue)]
-    public short MembershipTypeId { get; set; }
+    public short? MembershipTypeId { get; set; }
+
+    [MaxLength(50)]
+    public string? Tier { get; set; }
 
     public DateOnly? StartDate { get; set; }
 
@@ -103,9 +108,14 @@ public class ChangeReaderStatusRequest : IValidatableObject
 
 public class RenewMembershipRequest
 {
-    [Required]
     [Range(1, short.MaxValue)]
-    public short MembershipTypeId { get; set; }
+    public short? MembershipTypeId { get; set; }
+
+    [MaxLength(50)]
+    public string? Tier { get; set; }
+
+    [Range(1, 60)]
+    public int? DurationMonths { get; set; }
 
     [Range(0, double.MaxValue)]
     public decimal? FeePaid { get; set; }
@@ -116,7 +126,9 @@ public class RenewMembershipRequest
 public class ReaderResponse
 {
     public long ReaderId { get; set; }
+    public long Id => ReaderId;
     public string CardNumber { get; set; } = string.Empty;
+    public string ReaderCode => CardNumber;
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string? Phone { get; set; }
@@ -125,6 +137,11 @@ public class ReaderResponse
     public ReaderStatus Status { get; set; }
     public DateTime RegisteredAt { get; set; }
     public MembershipResponse? CurrentMembership { get; set; }
+    public string? MembershipTier => CurrentMembership?.MembershipType;
+    public string? MembershipStatus => CurrentMembership?.Status.ToString();
+    public DateOnly? MembershipExpiryDate => CurrentMembership?.EndDate;
+    public short? MaxBorrowLimit => CurrentMembership?.MaxActiveLoans;
+    public IReadOnlyList<MembershipResponse> Memberships { get; set; } = Array.Empty<MembershipResponse>();
     public int ActiveLoanCount { get; set; }
     public int BorrowLimitRemaining { get; set; }
     public int ActiveReservationCount { get; set; }
@@ -136,12 +153,16 @@ public class ReaderResponse
 public class MembershipResponse
 {
     public long MembershipId { get; set; }
+    public long Id => MembershipId;
     public string MembershipType { get; set; } = string.Empty;
+    public string Tier => MembershipType;
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
+    public DateOnly ExpiryDate => EndDate;
     public MembershipStatus Status { get; set; }
     public decimal FeePaid { get; set; }
     public short MaxActiveLoans { get; set; }
+    public short MaxBorrowLimit => MaxActiveLoans;
     public short LoanDays { get; set; }
     public short MaxRenewals { get; set; }
     public short RenewalDays { get; set; }

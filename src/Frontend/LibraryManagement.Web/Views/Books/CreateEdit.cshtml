@@ -17,8 +17,9 @@
 
             <div class="row g-3">
                 <div class="col-12 col-md-4">
-                    <label asp-for="Form.Isbn" class="form-label">ISBN</label>
-                    <input asp-for="Form.Isbn" class="form-control" maxlength="17" placeholder="978-0132350884" />
+                    <label asp-for="Form.Isbn" class="form-label">ISBN-13</label>
+                    <input asp-for="Form.Isbn" class="form-control" maxlength="17" placeholder="978-0132350884" readonly="@isEdit" />
+                    <div class="form-text">13-digit ISBN (hyphens optional).</div>
                     <span asp-validation-for="Form.Isbn" class="text-danger small"></span>
                 </div>
 

@@ -6,7 +6,19 @@
     var isStaff = role is "Administrator" or "Librarian";
 }
 
-<h1 class="h3 mb-3">Reservations (FIFO Queue)</h1>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Reservations (FIFO Queue)</h1>
+    <form method="get" class="d-flex gap-2 align-items-center">
+        <select name="status" class="form-select form-select-sm" style="width: auto;">
+            <option value="" selected="@(string.IsNullOrEmpty(Model.StatusFilter))">All statuses</option>
+            @foreach (var s in new[] { "PENDING", "READY", "FULFILLED", "CANCELLED", "EXPIRED" })
+            {
+                <option value="@s" selected="@(string.Equals(Model.StatusFilter, s, StringComparison.OrdinalIgnoreCase))">@s</option>
+            }
+        </select>
+        <button type="submit" class="btn btn-outline-primary btn-sm">Filter</button>
+    </form>
+</div>
 
 @if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
 {
@@ -57,24 +69,34 @@
             {
                 @foreach (var r in Model.Reservations)
                 {
-                    var badgeClass = r.Status switch
+                    var normalizedStatus = (r.Status ?? string.Empty).ToUpperInvariant();
+                    var badgeClass = normalizedStatus switch
                     {
-                        "Pending" => "bg-warning text-dark",
-                        "ReadyForPickup" => "bg-success",
-                        "Fulfilled" => "bg-primary",
-                        "Cancelled" or "Expired" => "bg-secondary",
+                        "PENDING" => "bg-warning text-dark",
+                        "READY" or "READYFORPICKUP" => "bg-success",
+                        "FULFILLED" => "bg-primary",
+                        "CANCELLED" or "EXPIRED" => "bg-secondary",
                         _ => "bg-secondary"
                     };
                     <tr>
                         <td>@r.Id</td>
-                        <td><span class="badge bg-dark">#@r.QueuePosition</span></td>
+                        <td>
+                            @if (r.QueuePosition.HasValue)
+                            {
+                                <span class="badge bg-dark">#@r.QueuePosition.Value</span>
+                            }
+                            else
+                            {
+                                <span class="text-muted">-</span>
+                            }
+                        </td>
                         <td>@r.ReaderName</td>
                         <td>@r.BookTitle</td>
                         <td class="text-nowrap">@r.ReservedAt.ToString("yyyy-MM-dd HH:mm")</td>
                         <td class="text-nowrap">@(r.HoldExpiresAt?.ToString("yyyy-MM-dd HH:mm") ?? "-")</td>
                         <td><span class="badge @badgeClass">@r.Status</span></td>
                         <td class="text-end">
-                            @if (r.Status is "Pending" or "ReadyForPickup")
+                            @if (normalizedStatus is "PENDING" or "READY" or "READYFORPICKUP")
                             {
                                 <form asp-action="Cancel" asp-route-id="@r.Id" method="post" onsubmit="return confirm('Cancel this reservation?');">
                                     @Html.AntiForgeryToken()
@@ -88,3 +110,28 @@
         </tbody>
     </table>
 </div>
+
+@if (Model.Result.TotalPages > 1)
+{
+    var currentPage = Model.Page;
+    var totalPages = Model.Result.TotalPages;
+    var startPage = Math.Max(1, currentPage - 2);
+    var endPage = Math.Min(totalPages, currentPage + 2);
+    <nav class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2" aria-label="Reservations pagination">
+        <span class="small text-muted">Page @currentPage of @totalPages (@Model.Result.TotalItems.ToString("N0") reservations)</span>
+        <ul class="pagination pagination-sm flex-wrap mb-0">
+            <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-status="@Model.StatusFilter" asp-route-page="@(currentPage - 1)" asp-route-pageSize="@Model.PageSize">&laquo; Prev</a>
+            </li>
+            @for (var i = startPage; i <= endPage; i++)
+            {
+                <li class="page-item @(i == currentPage ? "active" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-status="@Model.StatusFilter" asp-route-page="@i" asp-route-pageSize="@Model.PageSize">@i</a>
+                </li>
+            }
+            <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-status="@Model.StatusFilter" asp-route-page="@(currentPage + 1)" asp-route-pageSize="@Model.PageSize">Next &raquo;</a>
+            </li>
+        </ul>
+    </nav>
+}

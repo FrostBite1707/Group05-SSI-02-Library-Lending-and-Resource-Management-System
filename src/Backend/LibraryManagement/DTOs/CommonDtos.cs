@@ -7,7 +7,8 @@ public class PagedResponse<T>
 {
     public IReadOnlyList<T> Items { get; set; } = Array.Empty<T>();
     public int Page { get; set; }
-    public int Size { get; set; }
+    public int PageSize { get; set; }
+    public int Size => PageSize;
     public long TotalItems { get; set; }
     public int TotalPages { get; set; }
 }
@@ -15,10 +16,17 @@ public class PagedResponse<T>
 public class PagedRequest
 {
     [Range(0, int.MaxValue)]
-    public int Page { get; set; } = 0;
+    public int Page { get; set; } = 1;
 
     [Range(1, 100)]
     public int Size { get; set; } = 20;
+
+    [Range(1, 100)]
+    public int? PageSize { get; set; }
+
+    public int EffectivePage => Page <= 0 ? 1 : Page;
+    public int EffectivePageSize => PageSize ?? Size;
+    public int SkipCount => (EffectivePage - 1) * EffectivePageSize;
 }
 
 public class ErrorResponse
@@ -48,6 +56,8 @@ public class BookSummary
 public class CopySummary
 {
     public long CopyId { get; set; }
+    public long Id => CopyId;
+    public long BookId { get; set; }
     public string CopyCode { get; set; } = string.Empty;
     public CopyStatus Status { get; set; }
 }

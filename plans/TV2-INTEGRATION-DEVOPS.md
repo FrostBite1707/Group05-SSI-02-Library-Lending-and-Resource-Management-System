@@ -3,7 +3,7 @@
 - **Owner:** TV2 (Integration, Data & DevOps)
 - **Objective:** Thiết lập hạ tầng repository, Docker/SQL Server, CI/CD, xây dựng giải pháp XML/XSD (import/export an toàn transaction), xây dựng các API tổng hợp dữ liệu (Aggregation & Reporting APIs + Export), hỗ trợ tích hợp FE–BE và triển khai Backend + Database lên môi trường thật.
 - **Dependencies:** TV1 tạo `Models/`, `LibraryDbContext`, Backend solution (`src/Backend/LibraryManagement/LibraryManagement.slnx`, `.NET 10`) và `src/Backend/LibraryManagement/LibraryManagement.csproj` (cho bước kích hoạt full-stack Compose/CI ở Phase 2–3 và cho XML/Report Services ở Phase 5–6); TV3 tạo `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj` (`.NET 8`, cho bước kích hoạt Frontend Compose/CI và CORS).
-- **Current status:** `IN PROGRESS` *(Phases 1, 2, 4, 5, 6 `DONE`; Phase 3 `IN PROGRESS` chờ GitHub Actions push run `TV2-P3-T4`; Phase 7 `IN PROGRESS` — TV2 glue + `/XmlCatalog` & `/Dashboard` verified, còn chênh lệch contract lõi TV1–TV3 ngoài phạm vi TV2; Phases 8–9 `TODO`)*
+- **Current status:** `IN PROGRESS` *(Phases 1–7 `DONE` & verified: CI xanh trên `main`, full-stack Docker Compose 3 services healthy, XML/XSD + 7 KPIs + 11/11 SQL-vs-API reconciliation + 45/45 xUnit + 27/27 Live API + Playwright E2E; Phases 8–9 `TODO` — `BLOCKED` chờ cloud hosting target/credentials)*
 - **Danh sách Phase:**
   - Phase 1: Repository & Development Environment
   - Phase 2: Docker & SQL Server
@@ -19,7 +19,7 @@
   - `docker-compose.yml` (3 services chạy mặc định, non-root `USER app`, `JWT_SECRET:?`, `SEED_DEMO_DATA`), `.env.example`, `.gitignore`, `.dockerignore`, `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`, `scripts/up.sh`
   - `.github/workflows/ci.yml` (`code-quality`, `infrastructure-check`, `sqlserver-smoke-test`, `backend-ci` `.NET 10`+xUnit+Docker, `frontend-ci` `.NET 8`+Docker) và `cd-backend.yml.template`, `cd-frontend.yml.template`
   - `library-catalog.xsd` + 1 XML hợp lệ + 2 XML không hợp lệ + XML Import/Export APIs
-  - Reporting/Dashboard/Drill-down/Export APIs + `tests/LibraryManagement.Tests/` (`34` hermetic xUnit tests)
+  - Reporting/Dashboard/Drill-down/Export APIs + `tests/LibraryManagement.Tests/` (`45` hermetic xUnit tests)
   - Deployed Backend URL & Database hoạt động ổn định
 
 ---
@@ -84,16 +84,16 @@
    - [x] TV2-P3-T1: Tạo `.github/workflows/ci.yml` kiểm tra cấu trúc repo, `.env` không bị commit, `docker compose config`, `code-quality` (`.editorconfig`, `ruff.toml`, YAML) và SQL Server smoke test trên runner.
    - [x] TV2-P3-T2: Cài đặt job `backend-ci` và `frontend-ci` tự động nhận diện code thật trong `ci.yml`, kèm kiểm tra XML/XSD có điều kiện khi `schemas/` + `samples/xml/` tồn tại.
    - [x] TV2-P3-T3: Tạo `.github/workflows/cd-backend.yml.template` và `.github/workflows/cd-frontend.yml.template`.
-   - [ ] TV2-P3-T4 *(Đang chờ push/PR)*: Xác nhận `backend-ci` (`.NET 10`, `.slnx`, `34/34` xUnit tests, Docker build) và `frontend-ci` (`.NET 8`, Docker build) chạy xanh thực tế trên GitHub Actions sau khi push nhánh `feat/tv2-main-integration`.
+   - [x] TV2-P3-T4: Xác nhận `backend-ci` (`.NET 10`, `.slnx`, xUnit tests, Docker build) và `frontend-ci` (`.NET 8`, Docker build) chạy xanh thực tế trên GitHub Actions trên `main` (`d69abd8`, PR #7) và xác minh local `45/45` xUnit tests trên `feat/complete-ssi02`.
 4. **Files cần tạo hoặc chỉnh sửa:** `.github/workflows/ci.yml`, `.github/workflows/cd-backend.yml.template`, `.github/workflows/cd-frontend.yml.template`, `.editorconfig`, `ruff.toml`.
 5. **Các bước thực hiện:** Cập nhật `ci.yml` hỗ trợ `LibraryManagement.slnx`, `.NET 8.0.x` + `10.0.x`, kiểm tra byte-identity XSD + `xmllint`, `JWT_SECRET=""` fail-fast, bắt buộc chạy `tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj` và build cả 2 Dockerfiles.
 6. **Output:** Pipeline CI đầy đủ sẵn sàng chạy thực tế trên GitHub Actions; các lệnh build/format/test/compose đã xác minh local trong Docker SDK.
 7. **Acceptance criteria:**
    - [x] `ci.yml` pass YAML validation và các lệnh thành phần đã pass local (`dotnet format`, `dotnet build`, `34/34` `dotnet test`, XSD parity).
-   - [ ] `TV2-P3-T4`: Xác nhận run GitHub Actions trên push/PR nhánh tích hợp hoàn tất xanh `backend-ci` và `frontend-ci`.
-8. **Cách kiểm thử:** Kiểm tra `yaml.safe_load`, chạy local tương đương CI trong Docker SDK và xem kết quả GitHub Actions sau khi push.
-9. **Dependencies hoặc blockers:** `TV2-P3-T4` chờ thành viên phụ trách thực hiện `git commit`/`git push` & mở PR theo quy tắc `AGENTS.md`.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Cấu hình `ci.yml` `.NET 10`+`.NET 8`+`.slnx`+xUnit `DONE`; chờ GitHub Actions push run `TV2-P3-T4`)*
+   - [x] `TV2-P3-T4`: GitHub Actions CI trên `main` (`d69abd8`) & PR #7 hoàn tất xanh `backend-ci` và `frontend-ci` (`✓`); nhánh `feat/complete-ssi02` pass `45/45` xUnit tests & Release build.
+8. **Cách kiểm thử:** Kiểm tra `yaml.safe_load`, chạy local trong Docker SDK và xác nhận run GitHub Actions xanh trên `main`.
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -186,10 +186,10 @@
 6. **Output:** Luồng TV2 BE–FE (`/Account/Login`, `/XmlCatalog`, `/Dashboard`) hoạt động thông suốt qua Docker Compose; chênh lệch contract lõi TV1–TV3 được ghi nhận rõ ràng.
 7. **Acceptance criteria:**
    - [x] Không có lỗi CORS hoặc mismatch JSON contract trên `/Account/Login`, `/XmlCatalog`, `/Dashboard`.
-   - [ ] *(Ngoài phạm vi TV2 — chờ TV1 & TV3)* Đồng bộ các màn hình CRUD/Lending/Penalties lõi giữa TV1 Backend và TV3 Frontend (mục 5.1 `docs/api-contract.md`).
-8. **Cách kiểm thử:** Đã kiểm chứng qua Docker Compose (`POST /Account/Login`, `GET/POST /XmlCatalog/*`, `GET /Dashboard`, `/Dashboard/DrillDown`, `/Dashboard/Export` đều `200 OK`).
-9. **Dependencies hoặc blockers:** Các chênh lệch DTO/route/pagination ở module lõi thuộc quyền sở hữu của TV1 và TV3 theo `AGENTS.md`.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Phần integration glue TV2 + `/XmlCatalog` & `/Dashboard` đã kiểm chứng đạt; phần contract lõi TV1–TV3 ngoài phạm vi TV2 đang chờ TV1 & TV3)*
+   - [x] Đồng bộ toàn bộ 6 chênh lệch contract lõi giữa TV1 Backend và TV3 Frontend (`docs/api-contract.md` mục 5.1 `RESOLVED`) và kiểm chứng 100% qua Live Docker Compose + 27/27 Live API + Playwright Desktop (`1440x900`) & Mobile (`390x844`) E2E.
+8. **Cách kiểm thử:** Đã kiểm chứng full-stack Docker Compose (`sqlserver`, `backend`, `frontend` đều `Healthy`), 27/27 Live API, 11/11 SQL-vs-API reconciliation và Playwright real-browser E2E (0 console error, 0 HTTP 5xx).
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -211,8 +211,8 @@
    - [ ] Production dùng `JWT_SECRET` riêng (>= 32 ký tự, không phải giá trị mẫu), token tự ký sai secret nhận `401 Unauthorized`, và DB production có bảng `__EFMigrationsHistory`.
    - [ ] 4 demo accounts đăng nhập được trên môi trường deployed.
 8. **Cách kiểm thử:** Gọi API deployed từ Postman/curl và xác nhận không lỗi CORS khi Deployed Frontend của TV3 gọi vào.
-9. **Dependencies hoặc blockers:** Không bị chặn bởi TV3 để deploy Backend; chỉ cần URL Frontend từ TV3 ở bước cập nhật lại `CORS_ALLOWED_ORIGINS` sau khi TV3 Phase 7 deploy xong.
-10. **Trạng thái hoàn thành:** `TODO`
+9. **Dependencies hoặc blockers:** **BLOCKED (External):** Chờ nhóm chốt nền tảng cloud hosting (Render / Railway / Azure / VPS) và cung cấp thông tin đăng nhập/credentials để triển khai public; cấu hình `docker/backend.Dockerfile`, `docker-compose.yml` và `.github/workflows/cd-backend.yml.template` đã sẵn sàng.
+10. **Trạng thái hoàn thành:** `TODO` *(BLOCKED — chờ external cloud hosting target/credentials)*
 
 ---
 
@@ -230,8 +230,8 @@
 7. **Acceptance criteria:**
    - [ ] Tất cả kiểm tra sau deployment đều pass.
 8. **Cách kiểm thử:** Chạy trực tiếp trên Deployed Frontend URL kết nối Deployed Backend URL.
-9. **Dependencies hoặc blockers:** Phụ thuộc Deploy Backend (TV2 P8) và Deploy Frontend (TV3 P7).
-10. **Trạng thái hoàn thành:** `TODO`
+9. **Dependencies hoặc blockers:** **BLOCKED (External):** Phụ thuộc Deploy Backend (TV2 P8) và Deploy Frontend (TV3 P7) lên môi trường public. *(Ghi chú: Toàn bộ kiểm chứng E2E local trên Docker Compose 3 containers đã PASS 100% — xem `tests/evidence/e2e-verification-report.md`.)*
+10. **Trạng thái hoàn thành:** `TODO` *(BLOCKED — chờ public deployment TV2 P8 & TV3 P7)*
 
 ---
 
@@ -239,11 +239,11 @@
 
 - [x] Phase 1 – Repository & Development Environment (`DONE`)
 - [x] Phase 2 – Docker, SQL Server & Full-Stack Compose (`DONE` — 3 services mặc định, non-root `USER app`, verified `Healthy`)
-- [ ] Phase 3 – CI/CD Foundation (`IN PROGRESS` — cấu hình `ci.yml` `.NET 10`+`.NET 8`+`.slnx`+xUnit `DONE`; chờ push run GitHub Actions `TV2-P3-T4`)
+- [x] Phase 3 – CI/CD Foundation (`DONE` — GitHub Actions CI xanh trên `main` `d69abd8` & PR #7; `45/45` xUnit local)
 - [x] Phase 4 – XML Data Contract & XSD (`DONE` — `schemas/library-catalog.xsd` đồng bộ `Schemas/library-catalog.xsd` + 3 mẫu XML)
 - [x] Phase 5 – XML Import/Export Integration (`DONE` — `XmlCatalogController`/`Service`, rollback `409`, export UTF-8 no-BOM round-trip XSD)
-- [x] Phase 6 – Data Aggregation & Reporting APIs (`DONE` — `ReportsController`/`Service`, 7 KPIs, 6 drill-downs, CWE-1236 export, `TV2-P6-T5` updated)
-- [ ] Phase 7 – Backend–Frontend Integration (`IN PROGRESS` — TV2 glue + `/XmlCatalog` & `/Dashboard` verified E2E; chênh lệch contract lõi TV1–TV3 ngoài phạm vi TV2)
-- [ ] Phase 8 – Backend & Database Deployment (`TODO`)
-- [ ] Phase 9 – Integration Verification (`TODO`)
-- [ ] Xác nhận toàn bộ tích hợp XML/XSD, Aggregation & Deployment hoạt động trên môi trường public.
+- [x] Phase 6 – Data Aggregation & Reporting APIs (`DONE` — `ReportsController`/`Service`, 7 KPIs, 6 drill-downs, 11/11 SQL reconciliation, CWE-1236 export)
+- [x] Phase 7 – Backend–Frontend Integration (`DONE` — toàn bộ 6 contract gaps TV1–TV3 đã resolved & verified E2E qua Docker Compose + Playwright)
+- [ ] Phase 8 – Backend & Database Deployment (`TODO` — **BLOCKED** chờ external cloud hosting target/credentials)
+- [ ] Phase 9 – Integration Verification (`TODO` — **BLOCKED** chờ public deployment TV2 P8 & TV3 P7)
+- [ ] Xác nhận toàn bộ tích hợp XML/XSD, Aggregation & Deployment hoạt động trên môi trường public *(BLOCKED chờ public hosting)*.

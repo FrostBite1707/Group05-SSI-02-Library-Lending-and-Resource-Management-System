@@ -51,12 +51,12 @@ public class CopiesController : ControllerBase
         var total = await query.LongCountAsync(ct);
         var copies = await query
             .OrderBy(c => c.CopyCode)
-            .Skip(paging.Page * paging.Size)
-            .Take(paging.Size)
+            .Skip(paging.SkipCount)
+            .Take(paging.EffectivePageSize)
             .ToListAsync(ct);
 
         var items = copies.Select(MapCopyResponse).ToArray();
-        return Ok(MappingHelpers.ToPagedResponse(items, paging.Page, paging.Size, total));
+        return Ok(MappingHelpers.ToPagedResponse(items, paging.EffectivePage, paging.EffectivePageSize, total));
     }
 
     [HttpGet("{id:long}")]
@@ -100,6 +100,7 @@ public class CopiesController : ControllerBase
     }
 
     [HttpPatch("{id:long}/status")]
+    [HttpPut("{id:long}/status")]
     [Authorize(Roles = "ADMINISTRATOR,LIBRARIAN")]
     [ProducesResponseType(typeof(CopyResponse), StatusCodes.Status200OK)]
     public async Task<ActionResult<CopyResponse>> ChangeStatus(

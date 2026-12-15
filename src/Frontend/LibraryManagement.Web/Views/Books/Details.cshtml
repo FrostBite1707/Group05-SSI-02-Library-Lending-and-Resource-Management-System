@@ -32,9 +32,7 @@
             <div class="col-12 col-md-4"><strong>Publisher:</strong> @Model.PublisherName</div>
             <div class="col-12 col-md-8">
                 <strong>Authors:</strong>
-                @(Model.AuthorDetails.Count > 0
-                    ? string.Join(", ", Model.AuthorDetails.Select(a => a.Name))
-                    : string.Join(", ", Model.Authors))
+                @string.Join(", ", Model.Authors.Select(a => a.Name))
             </div>
         </div>
     </div>
@@ -67,13 +65,14 @@
             {
                 @foreach (var copy in Model.Copies)
                 {
-                    var badgeClass = copy.Status switch
+                    var normalizedStatus = (copy.Status ?? string.Empty).ToUpperInvariant();
+                    var badgeClass = normalizedStatus switch
                     {
-                        "Available" => "bg-success",
-                        "Loaned" => "bg-warning text-dark",
-                        "Reserved" => "bg-info text-dark",
-                        "Damaged" => "bg-danger",
-                        "Lost" => "bg-dark",
+                        "AVAILABLE" => "bg-success",
+                        "ON_LOAN" or "LOANED" => "bg-warning text-dark",
+                        "ON_HOLD" or "RESERVED" => "bg-info text-dark",
+                        "DAMAGED" => "bg-danger",
+                        "LOST" => "bg-dark",
                         _ => "bg-secondary"
                     };
                     <tr>
@@ -82,14 +81,15 @@
                         @if (canManage)
                         {
                             <td class="text-end">
-                                <form asp-action="UpdateCopyStatus" asp-route-bookId="@Model.Id" asp-route-copyId="@copy.Id" method="post" class="d-inline-flex gap-1 align-items-center">
+                                <form asp-action="UpdateCopyStatus" asp-route-bookId="@Model.Id" asp-route-copyId="@copy.Id" method="post" class="d-inline-flex flex-wrap gap-1 align-items-center justify-content-end">
                                     @Html.AntiForgeryToken()
                                     <select name="status" class="form-select form-select-sm" style="width: auto;">
-                                        @foreach (var status in new[] { "Available", "Damaged", "Lost", "Inactive" })
+                                        @foreach (var status in new[] { "AVAILABLE", "DAMAGED", "LOST", "WITHDRAWN" })
                                         {
-                                            <option value="@status" selected="@(copy.Status == status)">@status</option>
+                                            <option value="@status" selected="@(normalizedStatus == status)">@status</option>
                                         }
                                     </select>
+                                    <input name="reason" maxlength="255" class="form-control form-control-sm" style="width: 140px;" placeholder="Reason (optional)" />
                                     <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
                                 </form>
                             </td>
@@ -109,15 +109,13 @@
             @Html.AntiForgeryToken()
             <div class="col-12 col-sm-5">
                 <label class="form-label small mb-1" for="copyCode">Copy Code</label>
-                <input id="copyCode" name="copyCode" class="form-control form-control-sm" minlength="3" maxlength="50" required placeholder="CP-XXX-001" />
+                <input id="copyCode" name="copyCode" class="form-control form-control-sm" minlength="4" maxlength="30" required placeholder="CP-XXX-001" />
             </div>
             <div class="col-8 col-sm-4">
                 <label class="form-label small mb-1" for="copyStatus">Status</label>
                 <select id="copyStatus" name="status" class="form-select form-select-sm">
-                    <option value="Available">Available</option>
-                    <option value="Damaged">Damaged</option>
-                    <option value="Lost">Lost</option>
-                    <option value="Inactive">Inactive</option>
+                    <option value="AVAILABLE">AVAILABLE</option>
+                    <option value="DAMAGED">DAMAGED</option>
                 </select>
             </div>
             <div class="col-4 col-sm-3">

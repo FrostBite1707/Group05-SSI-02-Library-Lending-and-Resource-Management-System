@@ -12,9 +12,9 @@
     <form method="get" class="d-flex gap-2 align-items-center">
         <select name="status" class="form-select form-select-sm" style="width: auto;">
             <option value="" selected="@(string.IsNullOrEmpty(Model.StatusFilter))">All statuses</option>
-            @foreach (var s in new[] { "Unpaid", "Paid", "Waived" })
+            @foreach (var s in new[] { "UNPAID", "PARTIALLY_PAID", "PAID", "WAIVED" })
             {
-                <option value="@s" selected="@(Model.StatusFilter == s)">@s</option>
+                <option value="@s" selected="@(string.Equals(Model.StatusFilter, s, StringComparison.OrdinalIgnoreCase))">@s</option>
             }
         </select>
         <button type="submit" class="btn btn-outline-primary btn-sm">Filter</button>
@@ -54,18 +54,27 @@
             {
                 @foreach (var p in Model.Penalties)
                 {
-                    var badgeClass = p.Status switch
+                    var normalizedStatus = (p.Status ?? string.Empty).ToUpperInvariant();
+                    var isPayable = normalizedStatus is "UNPAID" or "PARTIALLY_PAID";
+                    var badgeClass = normalizedStatus switch
                     {
-                        "Unpaid" => "bg-danger",
-                        "Paid" => "bg-success",
-                        "Waived" => "bg-info text-dark",
+                        "UNPAID" => "bg-danger",
+                        "PARTIALLY_PAID" => "bg-warning text-dark",
+                        "PAID" => "bg-success",
+                        "WAIVED" => "bg-info text-dark",
                         _ => "bg-secondary"
                     };
                     <tr>
                         <td>@p.Id</td>
                         <td><a asp-controller="Loans" asp-action="Details" asp-route-id="@p.LoanId">#@p.LoanId</a></td>
                         <td>@p.ReaderName</td>
-                        <td class="text-nowrap fw-semibold">@p.Amount.ToString("N0")</td>
+                        <td class="text-nowrap fw-semibold">
+                            @p.Amount.ToString("N0")
+                            @if (p.AmountPaid > 0 && isPayable)
+                            {
+                                <div class="small text-muted">Due: @p.RemainingAmount.ToString("N0")</div>
+                            }
+                        </td>
                         <td>
                             @p.Reason
                             @if (!string.IsNullOrWhiteSpace(p.WaiveReason))
@@ -78,17 +87,19 @@
                         @if (canPay || canWaive)
                         {
                             <td class="text-end">
-                                @if (p.Status == "Unpaid")
+                                @if (isPayable)
                                 {
                                     <div class="d-flex flex-column gap-1 align-items-end">
                                         @if (canPay)
                                         {
                                             <form asp-action="Pay" asp-route-id="@p.Id" method="post" class="d-inline-flex gap-1 align-items-center">
                                                 @Html.AntiForgeryToken()
-                                                <input type="hidden" name="paidAmount" value="@p.Amount" />
+                                                <input type="hidden" name="paidAmount" value="@p.RemainingAmount" />
                                                 <select name="method" class="form-select form-select-sm" style="width: auto;">
-                                                    <option value="Cash">Cash</option>
-                                                    <option value="Transfer">Transfer</option>
+                                                    <option value="CASH">Cash</option>
+                                                    <option value="CARD">Card</option>
+                                                    <option value="TRANSFER">Transfer</option>
+                                                    <option value="ONLINE">Online</option>
                                                 </select>
                                                 <button type="submit" class="btn btn-success btn-sm text-nowrap">Pay</button>
                                             </form>
@@ -97,7 +108,7 @@
                                         {
                                             <form asp-action="Waive" asp-route-id="@p.Id" method="post" class="d-inline-flex gap-1 align-items-center">
                                                 @Html.AntiForgeryToken()
-                                                <input name="reason" maxlength="500" required class="form-control form-control-sm" style="width: 160px;" placeholder="Waive reason" />
+                                                <input name="reason" minlength="1" maxlength="255" required class="form-control form-control-sm" style="width: 160px;" placeholder="Waive reason" />
                                                 <button type="submit" class="btn btn-outline-info btn-sm text-nowrap">Waive</button>
                                             </form>
                                         }
@@ -111,3 +122,28 @@
         </tbody>
     </table>
 </div>
+
+@if (Model.Result.TotalPages > 1)
+{
+    var currentPage = Model.Page;
+    var totalPages = Model.Result.TotalPages;
+    var startPage = Math.Max(1, currentPage - 2);
+    var endPage = Math.Min(totalPages, currentPage + 2);
+    <nav class="mt-3 d-flex flex-wrap justify-content-between align-items-center gap-2" aria-label="Penalties pagination">
+        <span class="small text-muted">Page @currentPage of @totalPages (@Model.Result.TotalItems.ToString("N0") penalties)</span>
+        <ul class="pagination pagination-sm flex-wrap mb-0">
+            <li class="page-item @(currentPage <= 1 ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-status="@Model.StatusFilter" asp-route-page="@(currentPage - 1)" asp-route-pageSize="@Model.PageSize">&laquo; Prev</a>
+            </li>
+            @for (var i = startPage; i <= endPage; i++)
+            {
+                <li class="page-item @(i == currentPage ? "active" : "")">
+                    <a class="page-link" asp-action="Index" asp-route-status="@Model.StatusFilter" asp-route-page="@i" asp-route-pageSize="@Model.PageSize">@i</a>
+                </li>
+            }
+            <li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+                <a class="page-link" asp-action="Index" asp-route-status="@Model.StatusFilter" asp-route-page="@(currentPage + 1)" asp-route-pageSize="@Model.PageSize">Next &raquo;</a>
+            </li>
+        </ul>
+    </nav>
+}

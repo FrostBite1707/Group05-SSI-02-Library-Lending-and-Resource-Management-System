@@ -62,6 +62,27 @@ public class ReaderService : IReaderService
         var maxLoans = activeMembership?.MembershipType.MaxActiveLoans ?? 0;
         var borrowLimitRemaining = Math.Max(0, maxLoans - activeLoanCount);
 
+        var memberships = reader.Memberships
+            .OrderByDescending(m => m.StartDate)
+            .ThenByDescending(m => m.MembershipId)
+            .Select(m => new MembershipResponse
+            {
+                MembershipId = m.MembershipId,
+                MembershipType = m.MembershipType.Name,
+                StartDate = m.StartDate,
+                EndDate = m.EndDate,
+                Status = m.Status,
+                FeePaid = m.FeePaid,
+                MaxActiveLoans = m.MembershipType.MaxActiveLoans,
+                LoanDays = m.MembershipType.LoanDays,
+                MaxRenewals = m.MembershipType.MaxRenewals,
+                RenewalDays = m.MembershipType.RenewalDays,
+                MaxReservations = m.MembershipType.MaxReservations,
+                FinePerDay = m.MembershipType.FinePerDay,
+                MaxFinePerLoan = m.MembershipType.MaxFinePerLoan
+            })
+            .ToArray();
+
         return new ReaderResponse
         {
             ReaderId = reader.ReaderId,
@@ -73,22 +94,10 @@ public class ReaderService : IReaderService
             DateOfBirth = reader.DateOfBirth,
             Status = reader.Status,
             RegisteredAt = reader.RegisteredAt,
-            CurrentMembership = activeMembership is null ? null : new MembershipResponse
-            {
-                MembershipId = activeMembership.MembershipId,
-                MembershipType = activeMembership.MembershipType.Name,
-                StartDate = activeMembership.StartDate,
-                EndDate = activeMembership.EndDate,
-                Status = activeMembership.Status,
-                FeePaid = activeMembership.FeePaid,
-                MaxActiveLoans = activeMembership.MembershipType.MaxActiveLoans,
-                LoanDays = activeMembership.MembershipType.LoanDays,
-                MaxRenewals = activeMembership.MembershipType.MaxRenewals,
-                RenewalDays = activeMembership.MembershipType.RenewalDays,
-                MaxReservations = activeMembership.MembershipType.MaxReservations,
-                FinePerDay = activeMembership.MembershipType.FinePerDay,
-                MaxFinePerLoan = activeMembership.MembershipType.MaxFinePerLoan
-            },
+            CurrentMembership = activeMembership is null
+                ? null
+                : memberships.FirstOrDefault(m => m.MembershipId == activeMembership.MembershipId),
+            Memberships = memberships,
             ActiveLoanCount = activeLoanCount,
             BorrowLimitRemaining = borrowLimitRemaining,
             ActiveReservationCount = activeReservationCount,
@@ -108,9 +117,16 @@ public class ReaderService : IReaderService
             throw ApiException.Conflict("DUPLICATE_EMAIL", $"A reader with email '{request.Email}' already exists.");
         }
 
-        var membershipType = await _db.MembershipTypes
-            .FirstOrDefaultAsync(mt => mt.MembershipTypeId == request.MembershipTypeId, ct)
-            ?? throw ApiException.NotFound("MEMBERSHIP_TYPE_NOT_FOUND", $"Membership type {request.MembershipTypeId} was not found.");
+        var membershipType = await ResolveMembershipTypeAsync(request.MembershipTypeId, request.Tier, defaultToStandard: true, ct);
+
+        string? requestedCardNumber = string.IsNullOrWhiteSpace(request.ReaderCode)
+            ? null
+            : request.ReaderCode.Trim();
+        if (requestedCardNumber is not null &&
+            await _db.Readers.AnyAsync(r => r.CardNumber == requestedCardNumber, ct))
+        {
+            throw ApiException.Conflict("DUPLICATE_READER_CODE", $"A reader with code '{requestedCardNumber}' already exists.");
+        }
 
         Role? readerRole = null;
         if (request.CreateLoginAccount)
@@ -149,7 +165,7 @@ public class ReaderService : IReaderService
             await _db.SaveChangesAsync(ct);
         }
 
-        var cardNumber = await GenerateUniqueCardNumberAsync(ct);
+        var cardNumber = requestedCardNumber ?? await GenerateUniqueCardNumberAsync(ct);
         var startDate = request.StartDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
         var endDate = startDate.AddYears(1);
 
@@ -257,6 +273,25 @@ public class ReaderService : IReaderService
         }
 
         await _db.SaveChangesAsync(ct);
+
+        var hasActiveMembership = await _db.Memberships
+            .AnyAsync(m => m.ReaderId == reader.ReaderId && m.Status == MembershipStatus.ACTIVE, ct);
+        if (!hasActiveMembership)
+        {
+            var standardType = await ResolveMembershipTypeAsync(null, "Standard", defaultToStandard: true, ct);
+            var today = DateOnly.FromDateTime(now);
+            _db.Memberships.Add(new Membership
+            {
+                ReaderId = reader.ReaderId,
+                MembershipTypeId = standardType.MembershipTypeId,
+                StartDate = today,
+                EndDate = today.AddYears(1),
+                Status = MembershipStatus.ACTIVE,
+                FeePaid = 0m
+            });
+            await _db.SaveChangesAsync(ct);
+        }
+
         await transaction.CommitAsync(ct);
 
         user.Role = readerRole;
@@ -278,9 +313,7 @@ public class ReaderService : IReaderService
             throw ApiException.Conflict("READER_CLOSED", "Cannot renew membership for a closed reader account.");
         }
 
-        var membershipType = await _db.MembershipTypes
-            .FirstOrDefaultAsync(mt => mt.MembershipTypeId == request.MembershipTypeId, ct)
-            ?? throw ApiException.NotFound("MEMBERSHIP_TYPE_NOT_FOUND", $"Membership type {request.MembershipTypeId} was not found.");
+        var membershipType = await ResolveMembershipTypeAsync(request.MembershipTypeId, request.Tier, defaultToStandard: true, ct);
 
         var activeMemberships = reader.Memberships
             .Where(m => m.Status == MembershipStatus.ACTIVE)
@@ -292,12 +325,13 @@ public class ReaderService : IReaderService
         }
 
         var startDate = request.StartDate ?? DateOnly.FromDateTime(DateTime.UtcNow);
+        var durationMonths = request.DurationMonths ?? 12;
         var newMembership = new Membership
         {
             ReaderId = reader.ReaderId,
             MembershipTypeId = membershipType.MembershipTypeId,
             StartDate = startDate,
-            EndDate = startDate.AddYears(1),
+            EndDate = startDate.AddMonths(durationMonths),
             Status = MembershipStatus.ACTIVE,
             FeePaid = request.FeePaid ?? membershipType.AnnualFee
         };
@@ -311,6 +345,46 @@ public class ReaderService : IReaderService
         await _db.SaveChangesAsync(ct);
 
         return await GetReaderResponseAsync(reader.ReaderId, ct);
+    }
+
+    private async Task<MembershipType> ResolveMembershipTypeAsync(
+        short? membershipTypeId,
+        string? tier,
+        bool defaultToStandard,
+        CancellationToken ct)
+    {
+        if (membershipTypeId.HasValue)
+        {
+            return await _db.MembershipTypes
+                .FirstOrDefaultAsync(mt => mt.MembershipTypeId == membershipTypeId.Value, ct)
+                ?? throw ApiException.NotFound("MEMBERSHIP_TYPE_NOT_FOUND", $"Membership type {membershipTypeId.Value} was not found.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(tier))
+        {
+            var normalizedTier = tier.Trim();
+            var allTypes = await _db.MembershipTypes.ToListAsync(ct);
+            var matched = allTypes.FirstOrDefault(mt => string.Equals(mt.Name, normalizedTier, StringComparison.OrdinalIgnoreCase));
+            if (matched is not null)
+            {
+                return matched;
+            }
+
+            throw ApiException.NotFound("MEMBERSHIP_TYPE_NOT_FOUND", $"Membership tier '{normalizedTier}' was not found.");
+        }
+
+        if (defaultToStandard)
+        {
+            var allTypes = await _db.MembershipTypes.OrderBy(mt => mt.MembershipTypeId).ToListAsync(ct);
+            var standard = allTypes.FirstOrDefault(mt => string.Equals(mt.Name, "Standard", StringComparison.OrdinalIgnoreCase))
+                ?? allTypes.FirstOrDefault();
+            if (standard is not null)
+            {
+                return standard;
+            }
+        }
+
+        throw ApiException.Conflict("MEMBERSHIP_TYPE_NOT_CONFIGURED", "No membership types are configured in the database.");
     }
 
     private async Task<string> GenerateUniqueCardNumberAsync(CancellationToken ct)

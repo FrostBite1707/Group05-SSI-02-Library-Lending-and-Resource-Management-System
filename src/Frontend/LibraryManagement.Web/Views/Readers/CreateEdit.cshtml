@@ -17,8 +17,8 @@
 
             <div class="row g-3">
                 <div class="col-12 col-md-4">
-                    <label asp-for="ReaderCode" class="form-label">Reader Code</label>
-                    <input asp-for="ReaderCode" class="form-control" maxlength="30" />
+                    <label asp-for="ReaderCode" class="form-label">Reader Code (optional)</label>
+                    <input asp-for="ReaderCode" class="form-control" maxlength="30" placeholder="Auto-generated if blank" />
                     <span asp-validation-for="ReaderCode" class="text-danger small"></span>
                 </div>
                 <div class="col-12 col-md-8">
@@ -40,6 +40,7 @@
                     <label asp-for="Tier" class="form-label">Membership Tier</label>
                     <select asp-for="Tier" class="form-select">
                         <option value="Standard">Standard</option>
+                        <option value="Student">Student</option>
                         <option value="Premium">Premium</option>
                     </select>
                 </div>

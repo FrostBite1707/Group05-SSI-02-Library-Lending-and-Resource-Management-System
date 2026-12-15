@@ -213,5 +213,44 @@ Mỗi mục sử dụng AI đáng kể của các thành viên (**TV1**, **TV2**
 - **Human evaluation:** Giữ ranh giới sở hữu theo `AGENTS.md`: từ chối sửa đè model/controller cốt lõi của TV1; phát hiện và đổi tên `ToUserResponseWithReaderId` để tránh lỗi biên dịch `CS0121` ở `UsersController.cs`; lọc `ExportCatalogAsync` theo `Copies.Any() && BookAuthors.Any()` để 7.300 sách CSV chưa có bản sao không làm phình XML export; suy diễn `Overdue` từ `LoanStatus.ACTIVE && Return == null && DueDate < today`; ghi nhận trung thực các chênh lệch contract TV1 BE <-> TV3 FE ngoài phạm vi TV2 vào `docs/api-contract.md`.
 - **Decision:** `Rejected` & `Modified` — Tái sử dụng thiết kế đã kiểm chứng từ `origin/develop` nhưng điều chỉnh triệt để để khớp `origin/main` mà không xâm phạm mã nguồn TV1/TV3.
 - **Implementation:** Thực hiện trên nhánh `feat/tv2-main-integration` (working tree, chưa commit/push theo quy tắc `AGENTS.md`).
-- **Verification:** `In Progress` — Đã xác minh Backend `.NET 10` & Frontend `.NET 8` build/format xanh, XSD/XmlSchemaSet, `bash -n`, `docker compose config`, `JWT_SECRET=""` fail-fast, `yaml.safe_load`; **Pending (`@tv2-verifier`)** kết quả xUnit & Live Docker E2E tại `05-human-verification.md#AI-TV2-004`.
+- **Verification:** `Passed` — Xác minh đầy đủ Backend `.NET 10` & Frontend `.NET 8` build/format xanh, XSD/XmlSchemaSet, `bash -n`, `docker compose config`, `JWT_SECRET=""` fail-fast, `yaml.safe_load`, `34/34` xUnit, Live Docker E2E và GitHub Actions CI xanh trên `main` (`d69abd8`, PR #7). Chi tiết tại `05-human-verification.md#AI-TV2-004`.
 - **Reflection:** Tích hợp lên nền `main` sau khi TV1 và TV3 đã merge độc lập đòi hỏi phân biệt rạch ròi phần thuộc phạm vi tích hợp TV2 (`ApiRoutePrefixConvention`, DTO aliases, XML/Reports, DevOps) với các chênh lệch hợp đồng liên nhóm cần ghi nhận minh bạch để TV1/TV3 phối hợp xử lý.
+
+---
+
+## `AI-TV1-009` — Hoàn thiện Backend Contract, `LoanStatusHistory`, Concurrency Hardening & Admin User Endpoints (`2026-12-15`, `TV1`)
+
+- **Initial state:** Backend trên `main` (`d69abd8`) còn 6 chênh lệch contract với Frontend (`docs/api-contract.md §5.1`), thiếu bảng `loan_status_history`, kiểm tra quota/copy trong `CreateLoanAsync` chạy trước `BeginTransactionAsync`, thiếu `PUT /api/users/{id}/role` & `/status`, và còn file template `WeatherForecast*`.
+- **AI action:** Triển khai đồng bộ trên nhánh `feat/complete-ssi02`: bổ sung entity `LoanStatusHistory` + migration `20261215131832_AddLoanStatusHistory` + `GET /api/loans/{id}/history`; tự tạo `Standard` `Membership` khi `POST /api/auth/register`; hardening concurrency (`WITH (UPDLOCK, HOLDLOCK)` + atomic conditional `ExecuteUpdateAsync` + `SemaphoreSlim` fallback cho InMemory) cho `CreateLoan`, `ReturnLoan`, `CreatePayment`, `WaivePenalty`; thêm `PUT /api/users/{id}/role` & `/status` (chặn tự hạ quyền/tự khóa `409`); đồng bộ 1-based pagination, ISBN-13 có gạch nối, `POST /api/penalties/{id}/pay`, `Waive` `1..255` ký tự; xóa `WeatherForecast*`.
+- **AI output:** Mã nguồn cập nhật trong `src/Backend/LibraryManagement/` cùng EF Core migration thứ 2.
+- **Human evaluation:** Kiểm tra tránh breaking change với TV2 XML/Reports và giữ chặt quy tắc bảo mật (chặn self-demotion/self-deactivation `409`, kiểm tra `Reader` ownership trên `/api/loans/{id}/history`, giữ độ phức tạp mật khẩu >= 8 ký tự).
+- **Decision:** `Modified` — Áp dụng đầy đủ hardening concurrency và tương thích ngược cả alias TV1 và TV3.
+- **Implementation:** Cập nhật `Models/LoanStatusHistory.cs`, `Migrations/20261215131832_AddLoanStatusHistory.cs`, `Services/CirculationService.cs`, `Services/ReaderService.cs`, `Controllers/LoansController.cs`, `Controllers/UsersController.cs`, `Controllers/PenaltiesController.cs`, `DTOs/*.cs`, `Data/DbSeeder.cs`.
+- **Verification:** `Passed` — `dotnet build -c Release` (`0 Error(s)`), `45/45` xUnit tests PASSED, `27/27` Live API/RBAC/Concurrency/XML tests trên SQL Server thật PASSED. Chi tiết tại `05-human-verification.md#AI-TV1-009`.
+- **Reflection:** Kiểm thử đồng thời thật trên SQL Server (2 request song song -> `[201, 409]`) khẳng định việc đặt lock `UPDLOCK, HOLDLOCK` kết hợp atomic `ExecuteUpdateAsync` mới triệt tiêu được race condition thực sự.
+
+---
+
+## `AI-TV3-005` — Đồng bộ Frontend Contract, Sửa lỗi `401`, Admin `UsersController` & Mobile `390x844` (`2026-12-15`, `TV3`)
+
+- **Initial state:** Frontend MVC trên `main` gặp mismatch deserialization `PagedResponse<T>` trên 6 danh sách, `UnauthorizedApiException` kế thừa `ApiException` làm controller nuốt lỗi `401`, thiếu màn hình quản trị `Users`, và viewport `390x844` bị tràn ngang footer (`scrollWidth=455`).
+- **AI action:** Bổ sung `ApiClient.GetPagedAsync<T>` & `PatchAsync`, tách `UnauthorizedApiException` khỏi `ApiException`, đồng bộ models/controllers/views (`Books`, `CatalogMeta`, `Readers`, `Loans` + `StatusHistory`, `Reservations`, `Penalties`), thêm `[RequireRole("Administrator")] UsersController` + `Views/Users/Index.cshtml`, và sửa CSS responsive `site.css` / `_Layout.cshtml`.
+- **AI output:** Toàn bộ cập nhật trong `src/Frontend/LibraryManagement.Web/`.
+- **Human evaluation:** Xác minh trực tiếp lỗi `401` không bị nuốt khi token hết hạn, xác minh phân quyền UI 4 roles, và kiểm chứng lại bằng Playwright sau khi sửa lỗi tràn ngang footer `390x844`.
+- **Decision:** `Modified` — Chấp nhận và sửa bổ sung CSS sau khi Playwright phát hiện footer overflow `455px`.
+- **Implementation:** Cập nhật `Services/ApiClient.cs`, `Models/*`, `Controllers/*`, `Views/*`, `wwwroot/css/site.css`, `wwwroot/js/site.js`.
+- **Verification:** `Passed` — `dotnet build -c Release` (`0 Warning, 0 Error`), Playwright E2E Desktop (`1440x900`) & Mobile (`390x844`, `scrollWidth=390 == innerWidth=390`), 0 lỗi console/HTTP 5xx. Chi tiết tại `05-human-verification.md#AI-TV3-005`.
+- **Reflection:** Chạy trình duyệt thật ở kích thước mobile giúp phát hiện ngay lỗi CSS nhỏ (`footer` tràn ngang) mà kiểm tra build hay đọc code tĩnh không thấy được.
+
+---
+
+## `AI-TV4-001` — Hoàn thiện QA Test Suite, Bằng chứng Kiểm thử, Báo cáo Cuối kỳ & Slides (`2026-12-15`, `TV4`)
+
+- **Initial state:** Chưa có `tests/api-collection/`, `tests/evidence/`, bộ test concurrency/RBAC/boundary cho TV1, bảng đối chiếu SQL-vs-API, Final Report DOCX, Presentation Slides hay Demo Script.
+- **AI action:** Tạo `tests/api-collection/` (`.http` & Postman v2.1), `tests/evidence/` (`test-plan.md`, `unit-integration-test-results.md`, `report-reconciliation.md`, `e2e-verification-report.md`, `boundary-rule-revision.md`, 6 screenshots Playwright), bổ sung 11 xUnit tests (`CirculationAndBusinessRulesTests.cs`, `RbacBoundaryAndConcurrencyTests.cs`), và biên soạn `docs/report/` (`SSI02-Group05-Final-Report.docx`, `SSI02-Group05-Presentation.pptx`, `demo-script.md`).
+- **AI output:** Bộ sản phẩm QA, báo cáo DOCX, slides PPTX và kịch bản demo đầy đủ bằng chứng thật.
+- **Human evaluation:** Kiểm tra tuyệt đối không bịa số liệu, không bịa URL deploy public, đối chiếu 100% số liệu trong báo cáo với output thực thi (`45/45` xUnit, `27/27` Live API, `11/11` SQL-vs-API reconciliation), và giữ trạng thái chưa tick cho Public Cloud Deployment & Demo Video recording.
+- **Decision:** `Accepted` (sau kiểm chứng chéo số liệu và cấu trúc tài liệu).
+- **Implementation:** Tạo và cập nhật `tests/api-collection/*`, `tests/evidence/*`, `tests/LibraryManagement.Tests/*`, `docs/report/*`, `plans/*`, `AI-Usage/*`.
+- **Verification:** `Passed` — `dotnet test -c Release` `45/45 PASSED`, `27/27` Live API PASSED, `11/11` SQL-vs-API MATCH, Playwright Desktop+Mobile E2E PASSED. Chi tiết tại `05-human-verification.md#AI-TV4-001`.
+- **Reflection:** Việc tách rõ bằng chứng kiểm thử thật (`tests/evidence/`) và quy tắc trung thực cho các hạng mục chưa triển khai public giúp hồ sơ bàn giao minh bạch và có thể tự tin bảo vệ trước hội đồng.

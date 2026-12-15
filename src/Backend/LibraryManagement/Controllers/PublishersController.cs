@@ -38,8 +38,8 @@ public class PublishersController : ControllerBase
         var total = await query.LongCountAsync(ct);
         var items = await query
             .OrderBy(p => p.Name)
-            .Skip(paging.Page * paging.Size)
-            .Take(paging.Size)
+            .Skip(paging.SkipCount)
+            .Take(paging.EffectivePageSize)
             .Select(p => new PublisherResponse
             {
                 PublisherId = p.PublisherId,
@@ -49,7 +49,7 @@ public class PublishersController : ControllerBase
             })
             .ToListAsync(ct);
 
-        return Ok(MappingHelpers.ToPagedResponse(items, paging.Page, paging.Size, total));
+        return Ok(MappingHelpers.ToPagedResponse(items, paging.EffectivePage, paging.EffectivePageSize, total));
     }
 
     [HttpGet("{id:long}")]

@@ -176,7 +176,7 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
 
 *(Trước đây ghi `AI-004` TV3)*
 
-- **Trạng thái hiện tại:** `Pending` *(Đã hoàn tất kịch bản checklist; chờ Backend API chạy để thực thi và điền kết quả thực tế)*
+- **Trạng thái hiện tại:** `Passed` *(Đã thực thi đầy đủ 6 nhóm kiểm thử trên Docker Compose local bằng Playwright real browser — xem `AI-TV3-005` & `tests/evidence/e2e-verification-report.md`)*
 - **Lệnh / Thao tác dự kiến chạy:**
   - Khởi chạy `LibraryManagement.Web` với `ApiSettings__BaseUrl` trỏ tới Backend API và thực thi lần lượt 6 nhóm kiểm thử (`401`, RBAC 4 roles, CRUD & Workflow, XML Import/Export, Dashboard/Drill-down/Export, Responsive `390x844`).
 
@@ -202,3 +202,29 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
      - **Reports (cửa sổ `2026-06-15`..`2026-12-15`):** `activeLoans=5`, `overdueLoans=2`, `availableCopies=12`, `activeInventoryCopies=21`, `availabilityRatePercent=57.14`, `averageLoanDurationDays=17`; `monthlyLendingVolume` (`2026-08=1, 09=1, 10=2, 11=5, 12=2`); `groupedByCategory` (`407` categories, khớp `21` copies/`12` avail/`11` loans); `popular-titles` (`5` rows); `inactive-items` (`5000` cap); 6 `drill-down` (`active=5`, `overdue=2`, `returned=6`, `category=405->9`, `month=2026-11->5`, `book=7308->2`); `fromDate > toDate` -> `400 INVALID_DATE_RANGE` trên cả 5 endpoints; export `csv`/`json`/`xml` (`200`, no BOM).
      - **XML:** `catalog-invalid-schema.xml` (`400 XML_VALIDATION_FAILED`, `camelCase` `errors[]`, 0 thay đổi DB), `catalog-invalid-business.xml` (`409 DUPLICATE_COPY_CODE` rollback, 0 thay đổi DB), `catalog-valid.xml` (`200`, `publicationsProcessed=3`, `booksCreated=1`, `copiesCreated=6`), `GET /api/xml/catalog/export` (`200`, UTF-8 no BOM, `13` publications, `30` copies, `lxml` XSD valid: `True`).
      - **Frontend MVC `:3001`:** `POST /Account/Login` (`librarian`, `manager` -> `302 /`), `GET /XmlCatalog`, `GET /Dashboard` (`409` options category select, KPIs `5`/`2`), `/Dashboard/DrillDown` (cả 6 dimensions `200`), `/Dashboard/Export` (`csv`/`json`/`xml` `200`), `POST /XmlCatalog/Import` (invalid schema / `409` / valid variant) `200`; dọn sạch `docker compose down -v` và `.env` tạm.
+
+---
+
+## `AI-TV1-009`, `AI-TV3-005`, `AI-TV4-001` — Kiểm chứng Hoàn thiện Hệ thống, Concurrency, SQL Reconciliation & Playwright E2E (`2026-12-15`, `TV1`, `TV3`, `TV4`)
+
+- **Trạng thái hiện tại:** `Passed` *(xUnit `45/45`, Live Docker API/RBAC/Concurrency/XML `27/27`, SQL-vs-API Reconciliation `11/11`, Playwright Desktop `1440x900` + Mobile `390x844` E2E)*
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Build & Hermetic xUnit Suite (`mcr.microsoft.com/dotnet/sdk:10.0`):**
+     - `dotnet build src/Backend/LibraryManagement/LibraryManagement.csproj -c Release` -> `Build succeeded. 0 Error(s)`.
+     - `dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release` -> `Build succeeded. 0 Warning(s), 0 Error(s)`.
+     - `dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj -c Release --logger "console;verbosity=normal"` -> `Total tests: 45, Passed: 45, Failed: 0, Skipped: 0` (`6.42s`).
+  2. **Live Docker Compose Stack (SQL Server 2022 + Backend `.NET 10` + Frontend `.NET 8`):**
+     - Cả 3 containers đạt `(healthy)`; áp dụng thành công 2 EF Core migrations (`20261205015752_FirstMigration`, `20261215131832_AddLoanStatusHistory`).
+     - Kiểm tra `sqlcmd` seed counts: `books=7312`, `copies=24`, `users=7`, `readers=5`, `memberships=5`, `loans=11`, `loan_status_history=20`, `returns=6`, `penalties=5`, `reservations=7`.
+  3. **Live API, RBAC, Concurrency & XML (`27/27 PASS`):**
+     - `POST /api/auth/register` (`201`) tự tạo `ACTIVE` `Standard` membership -> mượn (`201`) & trả (`200`) được ngay.
+     - 4-role RBAC & ownership: `READER` bị chặn `403` khi truy cập loan/history/renew/penalty của độc giả khác; `LIBRARIAN`/`READER` bị chặn `403` trên Admin `PUT /api/users/{id}/role` & `/status`; Admin tự hạ quyền/tự khóa bị chặn `409`.
+     - `LoanStatusHistory`: `Create -> Renew -> Return` ghi `ACTIVE -> RENEWED -> RETURNED` tại `GET /api/loans/{id}/history`.
+     - Concurrency trên SQL Server thật: 2 `POST /api/loans` song song cùng bản sao -> `[201, 409]`; 2 `POST /api/penalties/{id}/pay` song song -> `[201, 409]`, `status=PAID`, `balance=0`.
+     - XML Catalog: export UTF-8 hợp lệ (`urn:ssi02:library-catalog:v1`), valid import `200`, invalid XSD `400` (`XML_VALIDATION_FAILED`, `0` bản ghi được chèn).
+  4. **SQL-vs-API Report Reconciliation (`11/11 MATCH`, `2026-01-01`..`2026-12-31`):**
+     - Khớp 100% giữa truy vấn `sqlcmd` và `/api/reports/*`: `activeLoans=5`, `overdueLoans=2`, `availableCopies=7`, `activeInventoryCopies=22`, `availabilityRatePercent=31.82`, `averageLoanDurationDays=6.38`, `periodLendingVolume=21`, `popularTitlesTop1=5`, `drill-down active=5 / overdue=2 / returned=16`.
+  5. **Real-Browser Playwright E2E (Desktop `1440x900` & Mobile `390x844`):**
+     - Phát hiện footer tràn ngang (`scrollWidth=455`) ở `390x844` -> sửa CSS -> build lại và xác minh `scrollWidth=390 == innerWidth=390` trên `/Dashboard`, `/Books`, `/Loans`, `/Penalties`, `/Users`.
+     - Xác minh đăng nhập & menu phân quyền Admin/Librarian/Reader, Books/CatalogMeta/Readers/Loans+StatusHistory/Reservations/Penalties/Users/XmlCatalog/Dashboard, `401` xóa session & redirect `/Account/Login?returnUrl=%2FLoans`; 0 console errors, 0 uncaught page errors, 0 HTTP 5xx.
+  6. **Hạng mục chưa chạy (trung thực ghi nhận):** Public Cloud Deployment (`TV2 P8–P9`, `TV3 P7`) chờ hosting target/credentials; Demo Video recording (`TV4 P7-T2`) chờ quay từ `docs/report/demo-script.md`.

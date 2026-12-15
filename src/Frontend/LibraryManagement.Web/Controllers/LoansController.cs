@@ -16,16 +16,47 @@ public class LoansController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? status)
+    public async Task<IActionResult> Index(
+        string? status,
+        DateOnly? fromDate,
+        DateOnly? toDate,
+        int page = 1,
+        int pageSize = 15)
     {
-        var vm = new LoanListViewModel { StatusFilter = status };
-        var path = string.IsNullOrWhiteSpace(status)
-            ? "loans"
-            : $"loans?status={Uri.EscapeDataString(status)}";
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var vm = new LoanListViewModel
+        {
+            StatusFilter = status,
+            FromDate = fromDate,
+            ToDate = toDate,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        var parts = new List<string>
+        {
+            $"page={page}",
+            $"pageSize={pageSize}"
+        };
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            parts.Add($"status={Uri.EscapeDataString(status.Trim())}");
+        }
+        if (fromDate.HasValue)
+        {
+            parts.Add($"fromDate={fromDate.Value:yyyy-MM-dd}");
+        }
+        if (toDate.HasValue)
+        {
+            parts.Add($"toDate={toDate.Value:yyyy-MM-dd}");
+        }
 
         try
         {
-            vm.Loans = await _apiClient.GetAsync<List<LoanDto>>(path) ?? new();
+            vm.Result = await _apiClient.GetPagedAsync<LoanDto>($"loans?{string.Join('&', parts)}");
+            vm.Loans = vm.Result.Items;
         }
         catch (ApiException ex)
         {
@@ -40,7 +71,7 @@ public class LoansController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Details(int id)
+    public async Task<IActionResult> Details(long id)
     {
         try
         {
@@ -48,6 +79,18 @@ public class LoansController : Controller
             if (loan is null)
             {
                 return NotFound();
+            }
+
+            if (loan.StatusHistory.Count == 0)
+            {
+                try
+                {
+                    loan.StatusHistory = await _apiClient.GetAsync<List<LoanStatusHistoryDto>>($"loans/{id}/history") ?? new();
+                }
+                catch (ApiException)
+                {
+                    // Keep empty if history endpoint is unavailable.
+                }
             }
 
             return View(loan);
@@ -67,11 +110,18 @@ public class LoansController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> Create(int readerId, int copyId, string? note)
+    public async Task<IActionResult> Create(long readerId, string? copyCode, long? copyId, string? note)
     {
-        if (readerId <= 0 || copyId <= 0)
+        var trimmedCode = copyCode?.Trim();
+        if (!copyId.HasValue && long.TryParse(trimmedCode, out var parsedId) && parsedId > 0)
         {
-            TempData["ErrorMessage"] = "Valid Reader ID and Copy ID are required.";
+            copyId = parsedId;
+            trimmedCode = null;
+        }
+
+        if (readerId <= 0 || (string.IsNullOrWhiteSpace(trimmedCode) && (!copyId.HasValue || copyId.Value <= 0)))
+        {
+            TempData["ErrorMessage"] = "Valid Reader ID and Copy Code (or Copy ID) are required.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -80,8 +130,9 @@ public class LoansController : Controller
             var created = await _apiClient.PostAsync<object, LoanDto>("loans", new
             {
                 readerId,
+                copyCode = string.IsNullOrWhiteSpace(trimmedCode) ? null : trimmedCode.ToUpperInvariant(),
                 copyId,
-                note = note?.Trim()
+                note = string.IsNullOrWhiteSpace(note) ? null : note.Trim()
             });
             TempData["SuccessMessage"] = "Loan created successfully.";
             return created is { Id: > 0 }
@@ -103,18 +154,29 @@ public class LoansController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> Return(int id, string? conditionNote)
+    public async Task<IActionResult> Return(long id, string conditionOnReturn = "GOOD", string? conditionNote = null)
     {
+        var condition = conditionOnReturn.Trim().ToUpperInvariant();
+        if (condition is not ("GOOD" or "DAMAGED" or "LOST"))
+        {
+            condition = "GOOD";
+        }
+
         try
         {
             var result = await _apiClient.PostAsync<object, ReturnLoanResponseDto>(
                 $"loans/{id}/return",
-                new { conditionNote = string.IsNullOrWhiteSpace(conditionNote) ? "Good" : conditionNote.Trim() });
+                new
+                {
+                    conditionOnReturn = condition,
+                    conditionNote = string.IsNullOrWhiteSpace(conditionNote) ? condition : conditionNote.Trim(),
+                    notes = string.IsNullOrWhiteSpace(conditionNote) ? null : conditionNote.Trim()
+                });
 
             var penaltyInfo = result is { PenaltyAmount: > 0 }
                 ? $" Penalty created: {result.PenaltyAmount:N0}."
                 : string.Empty;
-            TempData["SuccessMessage"] = $"Book returned.{penaltyInfo}";
+            TempData["SuccessMessage"] = $"Book returned ({condition}).{penaltyInfo}";
         }
         catch (ApiException ex)
         {
@@ -131,11 +193,11 @@ public class LoansController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian", "Reader")]
-    public async Task<IActionResult> Renew(int id)
+    public async Task<IActionResult> Renew(long id)
     {
         try
         {
-            await _apiClient.PostAsync<object, LoanDto>($"loans/{id}/renew", new { });
+            await _apiClient.PostAsync<object, object>($"loans/{id}/renew", new { });
             TempData["SuccessMessage"] = "Loan renewed successfully.";
         }
         catch (ApiException ex)
@@ -153,7 +215,12 @@ public class LoansController : Controller
 
 public class LoanListViewModel
 {
+    public PagedResult<LoanDto> Result { get; set; } = new();
     public List<LoanDto> Loans { get; set; } = new();
     public string? StatusFilter { get; set; }
+    public DateOnly? FromDate { get; set; }
+    public DateOnly? ToDate { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 15;
     public string? ErrorMessage { get; set; }
 }

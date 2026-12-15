@@ -21,9 +21,14 @@ public class CatalogMetaController : Controller
         var vm = new CatalogMetaViewModel();
         try
         {
-            vm.Authors = await _apiClient.GetAsync<List<AuthorDto>>("authors") ?? new();
-            vm.Categories = await _apiClient.GetAsync<List<CategoryDto>>("categories") ?? new();
-            vm.Publishers = await _apiClient.GetAsync<List<PublisherDto>>("publishers") ?? new();
+            var authorsTask = _apiClient.GetPagedAsync<AuthorDto>("authors?page=1&pageSize=100");
+            var categoriesTask = _apiClient.GetPagedAsync<CategoryDto>("categories?page=1&pageSize=100");
+            var publishersTask = _apiClient.GetPagedAsync<PublisherDto>("publishers?page=1&pageSize=100");
+            await Task.WhenAll(authorsTask, categoriesTask, publishersTask);
+
+            vm.Authors = authorsTask.Result.Items;
+            vm.Categories = categoriesTask.Result.Items;
+            vm.Publishers = publishersTask.Result.Items;
         }
         catch (ApiException ex)
         {
@@ -53,9 +58,14 @@ public class CatalogMetaController : Controller
             return BadRequest();
         }
 
+        var trimmed = name.Trim();
+        object payload = type == "Author"
+            ? new { fullName = trimmed }
+            : new { name = trimmed };
+
         try
         {
-            await _apiClient.PostAsync<object, object>(endpoint, new { name = name.Trim() });
+            await _apiClient.PostAsync<object, object>(endpoint, payload);
             TempData["SuccessMessage"] = $"{type} added successfully.";
         }
         catch (ApiException ex)
@@ -72,7 +82,7 @@ public class CatalogMetaController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> DeleteItem(string type, int id)
+    public async Task<IActionResult> DeleteItem(string type, long id)
     {
         var endpoint = ResolveEndpoint(type);
         if (endpoint is null)

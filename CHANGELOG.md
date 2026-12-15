@@ -4,6 +4,63 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
+## [2026-12-15] — Frontend `.NET 10` Upgrade & Regression Verification (`feat/complete-ssi02`)
+
+- **Member / Scope:** Frontend `.NET 10` Alignment (`TV3` / `TV2` / `TV4` verification)
+- **Changes:**
+  - Nâng cấp `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj` từ `net8.0` lên `net10.0` (không có NuGet `PackageReference` phụ thuộc phiên bản .NET 8 cần nâng cấp).
+  - Sửa cảnh báo deprecated `ASPDEPR005` trong `src/Frontend/LibraryManagement.Web/Program.cs`: chuyển `ForwardedHeadersOptions.KnownNetworks.Clear()` sang `KnownIPNetworks.Clear()`.
+  - Cập nhật `docker/frontend.Dockerfile` từ `mcr.microsoft.com/dotnet/sdk:8.0` & `aspnet:8.0` lên `mcr.microsoft.com/dotnet/sdk:10.0` & `aspnet:10.0` (giữ nguyên non-root `USER app`).
+  - Cập nhật `.github/workflows/ci.yml` (`backend-ci` & `frontend-ci` dùng `.NET 10.0.x`) và `.github/workflows/cd-frontend.yml.template` (`10.0.x`).
+  - Đồng bộ tài liệu sang `.NET 10` trong `README.md`, `docs/architecture.md`, `docs/deployment.md`, `src/Frontend/README.md`, `plans/TV3-FRONTEND.md`, `plans/MASTER-ROADMAP.md`, `tests/evidence/e2e-verification-report.md`, và `CHANGELOG.md`.
+- **Verification (Live Observed `2026-12-15` after `.NET 10` upgrade):**
+  - **Format & Release Build (`mcr.microsoft.com/dotnet/sdk:10.0`):** `dotnet format LibraryManagement.Web.csproj --verify-no-changes` & `dotnet build -c Release` -> `0 Warning(s), 0 Error(s)`.
+  - **xUnit Suite (`mcr.microsoft.com/dotnet/sdk:10.0`):** `Total: 45, Passed: 45, Failed: 0, Skipped: 0` (`6.59s`).
+  - **Isolated Docker Compose Stack (`ssi02-verify` ports `1435`/`8082`/`3002`):** 3/3 containers `Healthy`; `frontend` container xác nhận `Microsoft.AspNetCore.App 10.0.16` chạy dưới `uid=1654(app)`.
+  - **Live API & Concurrency (`http://localhost:8082`):** `31/31 PASSED` (4-role logins, RBAC, Register auto-membership, Borrow->Renew->Return + `LoanStatusHistory`, Concurrent borrow `[201, 409]`, Concurrent penalty pay `[201, 409]`, Admin self-lockout `409`, XML export & XSD `400` rollback, Dashboard + 5 drill-downs + CSV/JSON/XML export).
+  - **Playwright Real-Browser E2E (`http://localhost:3002`, Desktop `1440x900` & Mobile `390x844`):** `50/50 PASSED` (Admin/Librarian/Reader logins & role nav, Dashboard KPIs + 2 charts + CSV export, Books/CatalogMeta/Readers/Loans+History/Reservations/Penalties/Users, XmlCatalog export + invalid XSD UI table, unauthenticated & active-session `401` redirect to `/Account/Login`, Mobile `scrollWidth=390 <= innerWidth=390` trên cả 9 màn hình, `0` console errors, `0` page errors, `0` HTTP 5xx).
+  - **Teardown:** Đã dọn dẹp sạch `docker compose -p ssi02-verify down -v` và file tạm `/tmp`.
+
+---
+
+## [2026-12-15] — `feat/complete-ssi02` (TV1, TV2, TV3, TV4 Completion & E2E Verification)
+
+- **Members:** `TV1` (Backend), `TV2` (Integration/DevOps), `TV3` (Frontend), `TV4` (QA, AI-Usage & Final Report)
+- **Plan & Phase:**
+  - `plans/TV1-BACKEND.md` — Phases 1–7 (`DONE`)
+  - `plans/TV2-INTEGRATION-DEVOPS.md` — Phases 1–7 (`DONE`; GitHub Actions CI xanh trên `main` `d69abd8`), Phases 8–9 (`TODO` — `BLOCKED` chờ external cloud hosting target/credentials)
+  - `plans/TV3-FRONTEND.md` — Phases 1–6 (`DONE`), Phase 7 (`IN PROGRESS` — Production config & local E2E `DONE`, public deploy `BLOCKED` chờ TV2 P8)
+  - `plans/TV4-QA-DOCUMENTATION.md` — Phases 1–4 & 6 (`DONE`), Phase 5 (`IN PROGRESS` — Local Docker + Playwright E2E `DONE`, deployed URL E2E `BLOCKED`), Phase 7 (`IN PROGRESS` — Slides `DONE` & `demo-script.md` sẵn sàng, chưa ghi hình Demo Video MP4/link)
+- **Changes:**
+  - **Backend (`src/Backend/LibraryManagement/`):**
+    - Bổ sung entity `LoanStatusHistory` (`loan_status_history`), EF Core migration `20261215131832_AddLoanStatusHistory`, seed 20 bản ghi status history, trả `statusHistory[]` trong `LoanResponse` và thêm `GET /api/loans/{id}/history` (có ownership check cho `READER`).
+    - Tự động tạo `ACTIVE` `Standard` `Membership` (1 năm) trong cùng transaction khi gọi `POST /api/auth/register`.
+    - Hardening concurrency trong `CirculationService`: đưa kiểm tra vào trong transaction kèm SQL Server `WITH (UPDLOCK, HOLDLOCK)` trên `readers`/`penalties` và atomic conditional `ExecuteUpdateAsync` trên `copies`/`loans`/`penalties` (kèm `SemaphoreSlim` fallback cho InMemory tests).
+    - Bổ sung Admin-only `PUT /api/users/{id}/role` và `PUT /api/users/{id}/status`, chặn tự hạ quyền và tự vô hiệu hóa (`409 Conflict`); xóa template `WeatherForecast.cs` / `WeatherForecastController.cs`.
+    - Giải quyết toàn bộ 6 nhóm chênh lệch contract FE–BE (`docs/api-contract.md §5.1`): 1-based pagination (`page`/`pageSize`/`size`), ISBN-13 có/không gạch nối + checksum, `sortBy`/`sortDir`, `{ fullName }`/`{ name }` Author, `membershipTypeId`/`tier`, `copyCode`/`copyId`, `conditionOnReturn`/`conditionNote`, alias `POST /api/penalties/{id}/pay` + `Waive` reason `1..255`.
+  - **Frontend (`src/Frontend/LibraryManagement.Web/`):**
+    - Thêm `ApiClient.GetPagedAsync<T>` và `PatchAsync`, đồng bộ toàn bộ 7 danh sách (`Books`, `CatalogMeta`, `Readers`, `Loans` + `StatusHistory`, `Reservations`, `Penalties`, `Users`).
+    - Tách `UnauthorizedApiException` khỏi `ApiException` để `401` không bị nuốt mà luôn xóa session và chuyển hướng `/Account/Login`.
+    - Bổ sung `[RequireRole("Administrator")] UsersController` + `Views/Users/Index.cshtml` quản trị role/status tài khoản.
+    - Sửa lỗi tràn ngang footer trên mobile `390x844` (`site.css` / `_Layout.cshtml`) và thêm loading indicator trong `site.js`.
+  - **QA, Evidence, Docs & Report (`tests/`, `docs/`, `plans/`, `AI-Usage/`, `README.md`):**
+    - Tạo `tests/api-collection/` (`ssi02-library.http`, `ssi02-library.postman_collection.json`) và `tests/evidence/` (`test-plan.md`, `unit-integration-test-results.md`, `boundary-rule-revision.md`, `report-reconciliation.md`, `e2e-verification-report.md`, 6 screenshots Playwright).
+    - Mở rộng `tests/LibraryManagement.Tests/` thêm `CirculationAndBusinessRulesTests.cs` và `RbacBoundaryAndConcurrencyTests.cs` (`45` xUnit tests).
+    - Biên soạn `docs/report/SSI02-Group05-Final-Report.docx`, `docs/report/SSI02-Group05-Presentation.pptx`, `docs/report/demo-script.md`.
+    - Đồng bộ `docs/api-contract.md`, `plans/*.md`, `AI-Usage/02..07.md`, và `README.md` (cập nhật 4-role demo accounts, lệnh test, và ghi rõ blockers trung thực).
+- **Verification (Live Observed `2026-12-15`):**
+  - **Build:** Backend `.NET 10` (`0 Error(s)`) & Frontend `.NET 8` (`0 Warning(s), 0 Error(s)`).
+  - **xUnit Suite (`mcr.microsoft.com/dotnet/sdk:10.0`):** `Total: 45, Passed: 45, Failed: 0, Skipped: 0` (`6.42s`).
+  - **Live Docker Compose Stack (SQL Server 2022 + Backend + Frontend):** 3/3 containers `Healthy`; 2 migrations applied; seed `7312` books, `24` copies, `7` users, `5` readers, `11` loans, `20` `loan_status_history`, `6` returns, `5` penalties, `7` reservations.
+  - **Live API / RBAC / Concurrency / XML:** `27/27 PASS` (bao gồm concurrent borrow `[201, 409]`, concurrent double-pay `[201, 409]` `balance=0`, 4-role RBAC + Reader isolation `403`, Admin self-lockout `409`, XML export/import/rollback).
+  - **SQL-vs-API Report Reconciliation (`2026-01-01`..`2026-12-31`):** `11/11 MATCH`.
+  - **Playwright Real-Browser E2E:** Desktop `1440x900` & Mobile `390x844` (`scrollWidth=390 == innerWidth=390`), 401 redirect verified, `0` console errors, `0` uncaught page errors, `0` HTTP 5xx.
+- **Remaining Blockers (Explicitly Unchecked):**
+  - Public Cloud Deployment (`TV2 P8–P9`, `TV3 P7`, `TV4 P5` deployed URL E2E): chờ external cloud hosting target & credentials.
+  - Demo Video recording (`TV4 P7-T2`, Deliverable #13): chưa có file MP4/link; kịch bản đã sẵn sàng tại `docs/report/demo-script.md`.
+
+---
+
 ## [2026-12-15]
 
 - **Member:** `TV2` (Integration, Data & DevOps)

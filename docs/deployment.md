@@ -10,7 +10,7 @@
 Cài đặt các công cụ tối thiểu sau trên máy phát triển:
 - **Git** (`>= 2.40`)
 - **Docker** & **Docker Compose** (v2+)
-- **.NET SDK** (`.NET 10` SDK cho Backend Web API & xUnit tests; `.NET 8 LTS` SDK cho Web Frontend ASP.NET Core MVC; không yêu cầu Node.js)
+- **.NET SDK** (`.NET 10` SDK cho cả Backend Web API, xUnit tests & Web Frontend ASP.NET Core MVC; không yêu cầu Node.js)
 
 ---
 
@@ -19,7 +19,7 @@ Cài đặt các công cụ tối thiểu sau trên máy phát triển:
 File [docker-compose.yml](../docker-compose.yml) cấu hình sẵn cả 3 services chạy mặc định (không dùng `profiles:`):
 - **`sqlserver`**: `mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04` (`ssi02-sqlserver`), persistent volume `sqlserver_data:/var/opt/mssql`, port `${SQLSERVER_PORT:-1433}:1433`, healthcheck bằng `/opt/mssql-tools18/bin/sqlcmd`.
 - **`backend`**: Build từ `docker/backend.Dockerfile` (`.NET 10` SDK/Runtime, chạy dưới non-root `USER app`, cài `curl`, copy `Schemas/library-catalog.xsd` & `google_books_dataset.csv`), chờ `sqlserver` healthy, chạy ở port `${BACKEND_PORT:-8080}:8080`, healthcheck `/health` (cũng có `/api/health`).
-- **`frontend`**: Build từ `docker/frontend.Dockerfile` (`.NET 8` SDK/Runtime, chạy dưới non-root `USER app`, cài `curl`), chờ `backend` healthy, chạy ở port `${FRONTEND_PORT:-3000}:8080` và gọi Backend qua `ApiSettings__BaseUrl=${DOCKER_API_BASE_URL:-http://backend:8080/api}`.
+- **`frontend`**: Build từ `docker/frontend.Dockerfile` (`.NET 10` SDK/Runtime, chạy dưới non-root `USER app`, cài `curl`), chờ `backend` healthy, chạy ở port `${FRONTEND_PORT:-3000}:8080` và gọi Backend qua `ApiSettings__BaseUrl=${DOCKER_API_BASE_URL:-http://backend:8080/api}`.
 
 ### Khởi chạy toàn bộ hoặc riêng SQL Server
 1. Tạo `.env` từ `.env.example` (bắt buộc cung cấp `MSSQL_SA_PASSWORD` và `JWT_SECRET` >= 32 ký tự — `docker-compose.yml` dùng `${JWT_SECRET:?Set JWT_SECRET in .env}` để fail-fast nếu thiếu và truyền cho cả `Jwt__Secret` lẫn `Jwt__SecretKey`).
@@ -130,8 +130,8 @@ dotnet ef database update
 1. `code-quality`: Kiểm tra `.editorconfig` và `ruff.toml`, validate YAML (`docker-compose.yml`, `.github/workflows/*.yml`), và tự động chạy `ruff check .` + `ruff format --check .` khi repository có file `*.py`.
 2. `infrastructure-check`: Kiểm tra cấu trúc repository bắt buộc, đảm bảo `.env` không bị tracked trong Git, kiểm tra `docker compose config` với `JWT_SECRET` và xác nhận `JWT_SECRET=""` fail-fast, đối chiếu byte-identity giữa `schemas/library-catalog.xsd` và `src/Backend/LibraryManagement/Schemas/library-catalog.xsd`, và chạy `xmllint` kiểm tra `samples/xml/*.xml`.
 3. `sqlserver-smoke-test`: Khởi động container `sqlserver` (`docker compose up -d --wait sqlserver`), thực thi truy vấn `SELECT @@VERSION` và dọn dẹp container.
-4. `backend-ci`: Cài `.NET 8.0.x` + `.NET 10.0.x` SDK, nhận diện `src/Backend/LibraryManagement/LibraryManagement.slnx`, chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release`, **bắt buộc chạy `dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj -c Release`**, và build `docker/backend.Dockerfile`.
-5. `frontend-ci`: Cài `.NET 8.0.x` SDK, nhận diện `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`, chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release`, và build `docker/frontend.Dockerfile`.
+4. `backend-ci`: Cài `.NET 10.0.x` SDK, nhận diện `src/Backend/LibraryManagement/LibraryManagement.slnx`, chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release`, **bắt buộc chạy `dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj -c Release`**, và build `docker/backend.Dockerfile`.
+5. `frontend-ci`: Cài `.NET 10.0.x` SDK, nhận diện `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`, chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release`, và build `docker/frontend.Dockerfile`.
 
 ### CD Templates (chưa kích hoạt cho tới giai đoạn Deploy)
 - `.github/workflows/cd-backend.yml.template`: Mẫu deploy Backend ASP.NET Core (`.NET 10`, `src/Backend/LibraryManagement/`), kiểm tra `/health` và smoke test (TV2 Phase 8).

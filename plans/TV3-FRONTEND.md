@@ -3,7 +3,7 @@
 - **Owner:** TV3 (Frontend Lead)
 - **Objective:** Xây dựng Web Frontend (>= 5 business screens), giao diện đăng nhập & điều hướng theo vai trò (4 roles), client-side validation, tích hợp đầy đủ REST APIs của TV1 & TV2, màn hình XML Import/Export, Dashboard (KPIs, grouped table, 2 chart types, filters, drill-down, export) và deploy Frontend gọi được Deployed Backend.
 - **Dependencies:** `docs/api-contract.md`; Backend Auth/CRUD của TV1; XML & Reporting APIs + Deployed Backend URL từ TV2.
-- **Current status:** `IN PROGRESS`
+- **Current status:** `IN PROGRESS` *(Phases 1–6 `DONE`, đã đồng bộ lên `.NET 10` (`net10.0`) & verified E2E trên Docker Compose + Playwright Desktop `1440x900` & Mobile `390x844`; Phase 7 `IN PROGRESS` — cấu hình Production & local E2E `DONE`, triển khai public `BLOCKED` chờ TV2 Phase 8 Deployed Backend URL & hosting credentials)*
 - **Danh sách Phase:**
   - Phase 1: Frontend Setup
   - Phase 2: Authentication & Role-based UI
@@ -23,7 +23,7 @@
 ## Phase 1 – Frontend Setup
 
 1. **Mục tiêu:** Khởi tạo Web Frontend bằng **ASP.NET Core MVC (hoặc Razor Pages)**, cấu hình routing, typed `HttpClient` + `DelegatingHandler` (đọc `ApiSettings__BaseUrl`) và layout khung (`_Layout.cshtml`).
-2. **Điều kiện tiên quyết:** Đã cài .NET SDK (không dùng Node.js/npm/React); thống nhất dùng ASP.NET Core MVC/Razor Pages.
+2. **Điều kiện tiên quyết:** Đã cài `.NET 10` SDK (không dùng Node.js/npm/React); thống nhất dùng ASP.NET Core MVC/Razor Pages (`net10.0`).
 3. **Checklist nhiệm vụ:**
    - [x] TV3-P1-T1: Khởi tạo project tại `src/Frontend/LibraryManagement.Web/` bằng `dotnet new mvc` (hoặc `dotnet new webapp`).
    - [x] TV3-P1-T2: Cấu hình `appsettings.json` / `src/Frontend/.env.example` (`ApiSettings__BaseUrl`), tạo `ApiClient` / `AuthHeaderHandler` (`DelegatingHandler` gắn JWT Bearer token từ Session/Cookie), parse thống nhất error envelope `camelCase` (`{ status, title, detail, errors }`) và **xử lý tập trung `401 Unauthorized`** (handler xóa token/session và ném `UnauthorizedApiException`; MVC `IExceptionFilter` hoặc Middleware bắt exception này để sign out và redirect về `/Account/Login` kèm thông báo; mọi MVC Controller action bọc `try/catch` hiển thị lỗi rõ ràng qua `TempData["ErrorMessage"]`/View banner, không crash `500`).
@@ -34,10 +34,10 @@
 7. **Acceptance criteria:**
    - [x] `dotnet build` thành công.
    - [x] Đọc đúng biến cấu hình `ApiSettings:BaseUrl` (`ApiSettings__BaseUrl`).
-   - [ ] Ở viewport `390x844` không có thanh cuộn ngang ở cấp toàn trang (`scrollWidth <= innerWidth`).
-8. **Cách kiểm thử:** Chạy `dotnet run` và `dotnet build`.
+   - [x] Ở viewport `390x844` không có thanh cuộn ngang ở cấp toàn trang (`scrollWidth=390 <= innerWidth=390`, xác minh Playwright trên `/Dashboard`, `/Books`, `/Loans`, `/Penalties`, `/Users`).
+8. **Cách kiểm thử:** `dotnet build -c Release` (`0 Warning, 0 Error`) và Playwright E2E trên Docker Compose (`1440x900` & `390x844`).
 9. **Dependencies hoặc blockers:** Không phụ thuộc Node.js/npm.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet build` `DONE`; chờ kiểm tra browser `390x844` khi chạy runtime)*
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -53,12 +53,12 @@
 5. **Các bước thực hiện:** Thiết kế form login, xử lý `401`/`403` từ API, cấu hình role filter/guard.
 6. **Output:** Đăng nhập và phân quyền giao diện hoạt động cho cả 4 roles.
 7. **Acceptance criteria:**
-   - [ ] `Reader` không thấy menu quản lý hệ thống/XML import/Dashboard quản trị.
-   - [ ] Khi API trả `401 Unauthorized` (ví dụ token hết hạn/sai), app tự động xóa session và chuyển về `/Account/Login`, không giữ giao diện đã đăng nhập.
-   - [ ] Truy cập trái phép route chuyển về trang thông báo hoặc login.
-8. **Cách kiểm thử:** Đăng nhập lần lượt bằng 4 demo accounts và kiểm tra menu/route.
-9. **Dependencies hoặc blockers:** Phụ thuộc `POST /api/auth/login` của TV1.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet build` `DONE`; chờ test đăng nhập thực tế với 4 demo accounts khi Backend chạy local)*
+   - [x] `Reader` không thấy menu quản lý hệ thống/XML import/Dashboard quản trị (`Users` chỉ hiển thị cho `Administrator`).
+   - [x] Khi API trả `401 Unauthorized` (token hết hạn/sai), `UnauthorizedApiException` tách khỏi `ApiException` -> tự động xóa session và chuyển về `/Account/Login?returnUrl=...`.
+   - [x] Truy cập trái phép route chuyển về trang thông báo hoặc login.
+8. **Cách kiểm thử:** Đã xác minh qua Playwright E2E trên Docker Compose với các role Admin, Librarian, Reader và kịch bản `401` session expiry.
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -74,12 +74,12 @@
 5. **Các bước thực hiện:** Xây dựng bảng phân trang, bộ lọc, modal/form tạo sửa và trang chi tiết.
 6. **Output:** 2+ màn hình nghiệp vụ đầy đủ CRUD, search, filter, sort, pagination và detail view.
 7. **Acceptance criteria:**
-   - [ ] Client-side validation chặn input rỗng, sai năm xuất bản, sai định dạng ISBN hoặc vượt `maxLength` trước khi gọi API.
-   - [ ] Có loading indicator khi tải danh mục/gửi form và hiển thị alert/banner lỗi khi API trả lỗi `503`/`500` (Controller không crash trang lỗi `500`, JS không phát sinh `unhandledrejection` trên console).
-   - [ ] Hiển thị thông báo lỗi rõ ràng từ server khi trùng `ISBN` hoặc `CopyCode`.
-8. **Cách kiểm thử:** Thao tác CRUD, tìm kiếm, phân trang và xem chi tiết trên trình duyệt.
-9. **Dependencies hoặc blockers:** Phụ thuộc TV1 Phase 4.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet build --configuration Release` `DONE`; chờ test CRUD thực tế với Backend)*
+   - [x] Client-side validation chặn input rỗng, sai năm xuất bản, sai định dạng ISBN (hỗ trợ chuẩn hóa ISBN-13 có/không gạch nối) hoặc vượt `maxLength` trước khi gọi API.
+   - [x] Có loading indicator khi tải danh mục/gửi form (`site.js`) và hiển thị alert/banner lỗi rõ ràng, 0 lỗi `500` và 0 console/page error trên Playwright E2E.
+   - [x] Hiển thị thông báo lỗi rõ ràng từ server khi trùng `ISBN`/`CopyCode`, đồng bộ hoàn toàn `PagedResponse<T>` qua `ApiClient.GetPagedAsync<T>` + bổ sung màn hình quản trị `UsersController` (`Administrator`).
+8. **Cách kiểm thử:** Đã xác minh `Books`, `CatalogMeta`, `Readers`, `Users` trên Live Docker Compose + Playwright E2E.
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -95,11 +95,11 @@
 5. **Các bước thực hiện:** Nối API Lending/Return/Renew/Reservation/Penalty theo đúng payload trong `docs/api-contract.md`, khóa nút và hiển thị loading state khi đang gửi request, bọc `try/catch` mọi handler và parse thống nhất JSON error envelope `{ status, title, detail, errors }` khi vi phạm business rule.
 6. **Output:** Đầy đủ giao diện nghiệp vụ lưu thông & xử lý phạt.
 7. **Acceptance criteria:**
-   - [ ] Xem được lịch sử chuyển trạng thái (`LoanStatusHistory`) của từng phiếu mượn.
-   - [ ] Nút `Waive` chỉ hiển thị/thực thi được với `LibraryManager` hoặc `Administrator`.
-8. **Cách kiểm thử:** Chạy toàn bộ vòng đời mượn -> gia hạn -> quá hạn -> trả -> thanh toán/miễn phạt trên UI.
-9. **Dependencies hoặc blockers:** Phụ thuộc TV1 Phase 5–6.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet build --configuration Release` `DONE`; chờ test vòng đời mượn/trả/phạt thực tế với Backend)*
+   - [x] Xem được lịch sử chuyển trạng thái (`LoanStatusHistory`) của từng phiếu mượn (đọc từ `LoanDetailDto.StatusHistory` kèm fallback `GET /api/loans/{id}/history`).
+   - [x] Nút `Waive` chỉ hiển thị/thực thi được với `LibraryManager` hoặc `Administrator`; hỗ trợ `PARTIALLY_PAID` và `POST /api/penalties/{id}/pay`.
+8. **Cách kiểm thử:** Đã xác minh trên Live Docker Compose + Playwright E2E (`Loans`, `Loan Details + StatusHistory`, `Reservations`, `Penalties`).
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -115,12 +115,12 @@
 5. **Các bước thực hiện:** Tạo form upload `enctype="multipart/form-data"` (field `file`), parse lỗi `400`/`409` từ `{ status, title, detail, errors }` (`camelCase`), trả `File(...)` để download XML.
 6. **Output:** Giao diện XML Import/Export trực quan phục vụ demo E2E.
 7. **Acceptance criteria:**
-   - [ ] Upload `catalog-valid.xml` báo thành công và thấy sách mới ở `Views/Books/Index.cshtml` (`Books`).
-   - [ ] Upload `catalog-invalid-schema.xml` hiển thị bảng lỗi có giá trị thực ở cả 4 cột (`line`, `column`, `severity`, `message` — không bị hàng trắng/trống) và `catalog-invalid-business.xml` báo `409` không thay đổi dữ liệu.
-   - [ ] File XML tải từ nút Export là UTF-8 hợp lệ mở/parse được sạch sẽ.
-8. **Cách kiểm thử:** Upload cả 3 file XML mẫu của TV2 trực tiếp trên UI.
-9. **Dependencies hoặc blockers:** Phụ thuộc TV2 Phase 4–5.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet publish -c Release` `DONE`; chờ test upload 3 mẫu XML với TV2 Phase 5)*
+   - [x] Upload `catalog-valid.xml` báo thành công và thấy sách mới ở `Views/Books/Index.cshtml` (`Books`).
+   - [x] Upload `catalog-invalid-schema.xml` hiển thị bảng lỗi có giá trị thực ở cả 4 cột (`line`, `column`, `severity`, `message`) và `catalog-invalid-business.xml` báo `409` không thay đổi dữ liệu.
+   - [x] File XML tải từ nút Export là UTF-8 no-BOM hợp lệ (`urn:ssi02:library-catalog:v1`).
+8. **Cách kiểm thử:** Đã xác minh qua Live Docker Compose (`POST /XmlCatalog/Import`, `GET /XmlCatalog/Export`) và Playwright E2E.
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -137,12 +137,12 @@
 5. **Các bước thực hiện:** Gọi `/api/reports/dashboard`, `/popular-titles`, `/inactive-items`, `/drill-down`, `/export` bằng dữ liệu thật từ Backend (tuyệt đối không dùng fake/mock data ở bản hoàn chỉnh).
 6. **Output:** Dashboard thống kê hoàn chỉnh cho `LibraryManager`, `Librarian`, `Administrator`.
 7. **Acceptance criteria:**
-   - [ ] Đổi filter ngày/thể loại cập nhật lại các chỉ số theo kỳ, bảng và 2 biểu đồ đúng theo quy ước trong `docs/integration.md` (KPIs snapshot dùng `activeInventoryCopies`); chọn `fromDate > toDate` bị chặn và báo lỗi ngay trên UI.
-   - [ ] Click drill-down từng KPI/bảng/biểu đồ hiển thị đúng tập bản ghi gốc khớp số đếm; mọi nút filter/export có loading state và không phát sinh crash `500` hay `unhandledrejection` khi API lỗi.
-   - [ ] Export tải được file báo cáo về máy.
-8. **Cách kiểm thử:** Tạo 1 phiếu mượn mới ở `Views/Loans/Index.cshtml`, quay lại `Views/Dashboard/Index.cshtml` xác nhận KPI tăng; test filter và export.
-9. **Dependencies hoặc blockers:** Phụ thuộc TV2 Phase 6.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Code & `dotnet publish -c Release` `DONE`; chờ test số liệu thật & drill-down với TV2 Phase 6)*
+   - [x] Đổi filter ngày/thể loại cập nhật lại các chỉ số theo kỳ, bảng và 2 biểu đồ đúng theo quy ước trong `docs/integration.md`; chọn `fromDate > toDate` bị chặn và báo lỗi ngay trên UI.
+   - [x] Click drill-down từng KPI/bảng/biểu đồ hiển thị đúng tập bản ghi gốc khớp 11/11 đối chiếu SQL-vs-API; không phát sinh lỗi `500` hay console error.
+   - [x] Export tải được file báo cáo CSV/JSON/XML về máy.
+8. **Cách kiểm thử:** Đã xác minh trên Live Docker Compose + Playwright E2E (`/Dashboard`, `/Dashboard/DrillDown`, `/Dashboard/Export`).
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -162,18 +162,18 @@
    - [ ] Truy cập được bằng URL public (không phải localhost).
    - [ ] Không có lỗi CORS hay lỗi `500` / console error nghiêm trọng.
 8. **Cách kiểm thử:** Mở Deployed Frontend URL, kiểm tra toàn bộ luồng đăng nhập, CRUD, XML và Dashboard đều gọi tới Deployed Backend thành công.
-9. **Dependencies hoặc blockers:** Phụ thuộc TV2 Phase 8.
-10. **Trạng thái hoàn thành:** `TODO`
+9. **Dependencies hoặc blockers:** **BLOCKED (External):** Phụ thuộc TV2 Phase 8 (Deployed Public Backend URL & cloud hosting credentials). *(Ghi chú: Cấu hình `appsettings.Production.json`, `ForwardedHeadersOptions`, `docker/frontend.Dockerfile` và toàn bộ kiểm thử E2E trên Docker Compose local đã `DONE`.)*
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Production config + local Docker/Playwright E2E `DONE`; public cloud deployment `BLOCKED` chờ TV2 Phase 8)*
 
 ---
 
 ## Overall Completion Checklist (TV3)
 
-- [ ] Phase 1 – Frontend Setup
-- [ ] Phase 2 – Authentication & Role-based UI
-- [ ] Phase 3 – Catalogue, Copy & Reader Management
-- [ ] Phase 4 – Lending & Business Workflow Screens
-- [ ] Phase 5 – XML Import/Export UI
-- [ ] Phase 6 – Dashboard, Charts, Filters & Reports
-- [ ] Phase 7 – API Integration & Frontend Deployment
-- [ ] Deployed Frontend hoạt động đầy đủ >= 5 screens và kết nối Deployed Backend.
+- [x] Phase 1 – Frontend Setup (`DONE` — `.NET 10` (`net10.0`) Release build `0 Warning, 0 Error`, Mobile `390x844` zero overflow verified)
+- [x] Phase 2 – Authentication & Role-based UI (`DONE` — 4 roles + `401` session clear redirect verified)
+- [x] Phase 3 – Catalogue, Copy & Reader Management (`DONE` — + Admin `UsersController`, `GetPagedAsync<T>`)
+- [x] Phase 4 – Lending & Business Workflow Screens (`DONE` — `LoanStatusHistory`, Reservations, Penalties `/pay` + `PARTIALLY_PAID`)
+- [x] Phase 5 – XML Import/Export UI (`DONE` — verified E2E trên Docker Compose)
+- [x] Phase 6 – Dashboard, Charts, Filters & Reports (`DONE` — verified E2E + 11/11 SQL reconciliation)
+- [ ] Phase 7 – API Integration & Frontend Deployment (`IN PROGRESS` — Production config & local E2E `DONE`; public deploy **BLOCKED** chờ TV2 Phase 8)
+- [ ] Deployed Frontend hoạt động đầy đủ >= 5 screens và kết nối Deployed Backend *(BLOCKED chờ public hosting TV2 P8)*.

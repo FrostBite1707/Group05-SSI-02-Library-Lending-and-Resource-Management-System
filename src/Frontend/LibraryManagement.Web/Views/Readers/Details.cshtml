@@ -29,7 +29,7 @@
             <div class="col-6 col-md-3"><strong>Code:</strong> <code>@Model.ReaderCode</code></div>
             <div class="col-12 col-md-4"><strong>Email:</strong> @Model.Email</div>
             <div class="col-6 col-md-2"><strong>Phone:</strong> @Model.Phone</div>
-            <div class="col-6 col-md-3"><strong>Tier:</strong> @(Model.MembershipTier ?? "None")</div>
+            <div class="col-6 col-md-3"><strong>Tier:</strong> @(Model.EffectiveTier ?? "None")</div>
         </div>
     </div>
 </div>
@@ -72,6 +72,7 @@
                 <label class="form-label small mb-1" for="tier">Tier</label>
                 <select id="tier" name="tier" class="form-select form-select-sm">
                     <option value="Standard">Standard</option>
+                    <option value="Student">Student</option>
                     <option value="Premium">Premium</option>
                 </select>
             </div>

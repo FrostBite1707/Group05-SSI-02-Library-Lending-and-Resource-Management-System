@@ -51,8 +51,8 @@ public class ReadersController : ControllerBase
         var total = await query.LongCountAsync(ct);
         var readerIds = await query
             .OrderBy(r => r.ReaderId)
-            .Skip(paging.Page * paging.Size)
-            .Take(paging.Size)
+            .Skip(paging.SkipCount)
+            .Take(paging.EffectivePageSize)
             .Select(r => r.ReaderId)
             .ToListAsync(ct);
 
@@ -62,7 +62,7 @@ public class ReadersController : ControllerBase
             items.Add(await _readerService.GetReaderResponseAsync(id, ct));
         }
 
-        return Ok(MappingHelpers.ToPagedResponse(items, paging.Page, paging.Size, total));
+        return Ok(MappingHelpers.ToPagedResponse(items, paging.EffectivePage, paging.EffectivePageSize, total));
     }
 
     [HttpGet("me")]
@@ -160,13 +160,14 @@ public class ReadersController : ControllerBase
     [HttpPost("{id:long}/memberships")]
     [HttpPost("{id:long}/renew-membership")]
     [Authorize(Roles = "ADMINISTRATOR,LIBRARIAN")]
-    [ProducesResponseType(typeof(ReaderResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ReaderResponse), StatusCodes.Status201Created)]
     public async Task<ActionResult<ReaderResponse>> RenewMembership(
         long id,
         [FromBody] RenewMembershipRequest request,
         CancellationToken ct)
     {
-        return Ok(await _readerService.RenewMembershipAsync(id, request, ct));
+        var updated = await _readerService.RenewMembershipAsync(id, request, ct);
+        return CreatedAtAction(nameof(GetById), new { id = updated.ReaderId }, updated);
     }
 
     [HttpDelete("{id:long}")]
