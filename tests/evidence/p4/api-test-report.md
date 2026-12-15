@@ -1,7 +1,7 @@
-# Phase 4 — Đối chiếu Report (SQL vs API vs Export) — run `1215124434`
+# Phase 4 — Đối chiếu Report (SQL vs API vs Export) — run `1215155333`
 
-- Base URL: `http://localhost:5204` — kết thúc `2026-12-15T12:44:47.894077+00:00`
-- **Tổng: 13 Pass / 1 Fail / 1 Blocked**
+- Base URL: `http://localhost:5204` — kết thúc `2026-12-15T15:53:51.820167+00:00`
+- **Tổng: 14 Pass / 1 Fail / 1 Blocked**
 
 | Test ID | Nội dung | Expected | Actual | Kết quả | Ghi chú |
 |---|---|---|---|---|---|
@@ -20,3 +20,4 @@
 | TC-RPT-013 | Export csv/json/xml khớp dashboard | 200 x3, Content-Type đúng, activeLoans=5 ở cả 3 file | {"csv": [200, "text/csv; charset=utf-8"], "json": [200, "application/json; charset=utf-8"], "xml": [200, "application/xml; charset=utf-8"]}; json=5 csv=5 xml=5 | **Pass** |  |
 | TC-RPT-014 | Tạo 1 loan mới -> KPI cập nhật | activeLoans +1, availableCopies -1, monthly tháng hiện tại +1 | loan 201; active 5->6; available 13->12; month 2->3 | **Pass** |  |
 | TC-RPT-015 | Bộ dữ liệu mẫu integration.md §4 | Seed tái tạo đúng bộ mẫu §4 | Seed thật (DbSeeder) không tái tạo bộ mẫu §4; đã đối chiếu trực tiếp trên seed thật ở TC-RPT-001..014 | **Blocked** |  |
+| TC-RPT-016 | Export CSV với tiêu đề bắt đầu bằng = + - @ (CWE-1236) | Mọi ô chứa các tiêu đề này được thêm tiền tố ' (không thực thi công thức) | 200; {"=SUM(A1)": ["'=SUM(A1) 1215155333-5"], "+1+1": ["'+1+1 1215155333-7"], "-2+3": ["'-2+3 1215155333-9"], "@cmd": ["'@cmd 1215155333-11"]} | **Pass** |  |

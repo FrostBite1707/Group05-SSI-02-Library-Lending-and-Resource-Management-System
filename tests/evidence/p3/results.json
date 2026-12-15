@@ -1,12 +1,12 @@
 {
   "meta": {
-    "run": "1215124606",
+    "run": "1215155428",
     "phase": "3",
     "base": "http://localhost:5204",
-    "finishedUtc": "2026-12-15T12:46:37.741094+00:00",
-    "durationSec": 30.5,
+    "finishedUtc": "2026-12-15T15:55:00.063262+00:00",
+    "durationSec": 30.2,
     "summary": {
-      "Pass": 29,
+      "Pass": 30,
       "Fail": 6,
       "Blocked": 0
     }
@@ -169,6 +169,22 @@
       "evidence": null
     },
     {
+      "id": "TC-XML-012",
+      "title": "XML có DOCTYPE + external entity (XXE)",
+      "expected": "400, DTD bị cấm, không lộ nội dung file, DB không đổi",
+      "actual": "400 XML_VALIDATION_FAILED; lộ file=False; unchanged=True",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 400,
+        "body": {
+          "status": 400,
+          "code": "XML_VALIDATION_FAILED",
+          "message": "XML document failed XSD schema validation (no database changes were made)."
+        }
+      }
+    },
+    {
       "id": "TC-XML-009",
       "title": "LibraryManager import / Reader export",
       "expected": "403 / 403",
@@ -285,7 +301,7 @@
           "renewalNumber": 1,
           "previousDueDate": "2026-12-15",
           "newDueDate": "2026-12-22",
-          "renewedAt": "2026-12-15T12:46:23.6026249Z",
+          "renewedAt": "2026-12-15T15:54:46.7560397Z",
           "processedBy": {
             "userId": 2,
             "fullName": "Head Librarian"
@@ -355,7 +371,7 @@
         "body": {
           "status": 409,
           "code": "COPY_NOT_AVAILABLE",
-          "message": "Copy 'QA1215124606-5046' is currently on hold for another reader.",
+          "message": "Copy 'QA1215155428-5046' is currently on hold for another reader.",
           "fieldErrors": null
         }
       }
@@ -400,9 +416,9 @@
       "id": "TC-BND-017",
       "title": "ISBN qua API: 1234 / 12 số / 13 hợp lệ / sai checksum / có gạch / ISBN-10",
       "expected": "400 / 400 / 201 / 400 / chấp nhận như XML (chuẩn hóa) / chấp nhận như XML (chuẩn hóa)",
-      "actual": "{\"1234\": 400, \"12 digits\": 400, \"13 valid\": 201, \"13 bad checksum\": 400, \"978-hyphen\": 400, \"isbn10\": 400}",
+      "actual": "{\"1234\": 400, \"12 digits\": 400, \"13 valid\": 201, \"13 bad checksum\": 400, \"978-hyphen\": 201, \"isbn10\": 400}",
       "result": "Fail",
-      "note": "API chỉ nhận 13 chữ số, XML import lại chuẩn hóa ISBN-10/có gạch -> 2 quy tắc ISBN khác nhau",
+      "note": "API nhận ISBN-13 (kể cả có gạch) nhưng từ chối ISBN-10, trong khi XML import chuẩn hóa ISBN-10 -> 2 quy tắc ISBN khác nhau",
       "evidence": null
     },
     {
@@ -425,9 +441,9 @@
     },
     {
       "id": "TC-BND-018",
-      "title": "WaiveReason 4 / 5 / 255 / 256 ký tự",
-      "expected": "400 / 200 / 200 / 400",
-      "actual": "{\"4\": 400, \"256\": 400, \"255\": 200, \"5\": 200}",
+      "title": "WaiveReason rỗng / toàn khoảng trắng / 256 / 1 / 255 ký tự",
+      "expected": "400 / 400 / 400 / 200 / 200 (rule 1..255 sau revision)",
+      "actual": "{\"0\": 400, \"blank\": 400, \"256\": 400, \"1\": 200, \"255\": 200}",
       "result": "Pass",
       "note": "",
       "evidence": null

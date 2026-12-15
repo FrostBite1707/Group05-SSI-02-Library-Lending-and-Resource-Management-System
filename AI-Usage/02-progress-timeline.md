@@ -213,12 +213,67 @@ Mỗi mục sử dụng AI đáng kể của các thành viên (**TV1**, **TV2**
 - **Human evaluation:** Giữ ranh giới sở hữu theo `AGENTS.md`: từ chối sửa đè model/controller cốt lõi của TV1; phát hiện và đổi tên `ToUserResponseWithReaderId` để tránh lỗi biên dịch `CS0121` ở `UsersController.cs`; lọc `ExportCatalogAsync` theo `Copies.Any() && BookAuthors.Any()` để 7.300 sách CSV chưa có bản sao không làm phình XML export; suy diễn `Overdue` từ `LoanStatus.ACTIVE && Return == null && DueDate < today`; ghi nhận trung thực các chênh lệch contract TV1 BE <-> TV3 FE ngoài phạm vi TV2 vào `docs/api-contract.md`.
 - **Decision:** `Rejected` & `Modified` — Tái sử dụng thiết kế đã kiểm chứng từ `origin/develop` nhưng điều chỉnh triệt để để khớp `origin/main` mà không xâm phạm mã nguồn TV1/TV3.
 - **Implementation:** Thực hiện trên nhánh `feat/tv2-main-integration` (working tree, chưa commit/push theo quy tắc `AGENTS.md`).
-- **Verification:** `In Progress` — Đã xác minh Backend `.NET 10` & Frontend `.NET 8` build/format xanh, XSD/XmlSchemaSet, `bash -n`, `docker compose config`, `JWT_SECRET=""` fail-fast, `yaml.safe_load`; **Pending (`@tv2-verifier`)** kết quả xUnit & Live Docker E2E tại `05-human-verification.md#AI-TV2-004`.
+- **Verification:** `Passed` — Xác minh đầy đủ Backend `.NET 10` & Frontend `.NET 8` build/format xanh, XSD/XmlSchemaSet, `bash -n`, `docker compose config`, `JWT_SECRET=""` fail-fast, `yaml.safe_load`, `34/34` xUnit, Live Docker E2E và GitHub Actions CI xanh trên `main` (`d69abd8`, PR #7). Chi tiết tại `05-human-verification.md#AI-TV2-004`.
 - **Reflection:** Tích hợp lên nền `main` sau khi TV1 và TV3 đã merge độc lập đòi hỏi phân biệt rạch ròi phần thuộc phạm vi tích hợp TV2 (`ApiRoutePrefixConvention`, DTO aliases, XML/Reports, DevOps) với các chênh lệch hợp đồng liên nhóm cần ghi nhận minh bạch để TV1/TV3 phối hợp xử lý.
 
 ---
 
-## `AI-TV4-001` — Test Plan, API Collection & chạy thật Phase 2 (API, Business Rule, Concurrency) (`2026-12-14`..`15`, `TV4`)
+## `AI-TV1-009` — Hoàn thiện Backend Contract, `LoanStatusHistory`, Concurrency Hardening & Admin User Endpoints (`2026-12-15`, `TV1`)
+
+- **Initial state:** Backend trên `main` (`d69abd8`) còn 6 chênh lệch contract với Frontend (`docs/api-contract.md §5.1`), thiếu bảng `loan_status_history`, kiểm tra quota/copy trong `CreateLoanAsync` chạy trước `BeginTransactionAsync`, thiếu `PUT /api/users/{id}/role` & `/status`, và còn file template `WeatherForecast*`.
+- **AI action:** Triển khai đồng bộ trên nhánh `feat/complete-ssi02`: bổ sung entity `LoanStatusHistory` + migration `20261215131832_AddLoanStatusHistory` + `GET /api/loans/{id}/history`; tự tạo `Standard` `Membership` khi `POST /api/auth/register`; hardening concurrency (`WITH (UPDLOCK, HOLDLOCK)` + atomic conditional `ExecuteUpdateAsync` + `SemaphoreSlim` fallback cho InMemory) cho `CreateLoan`, `ReturnLoan`, `CreatePayment`, `WaivePenalty`; thêm `PUT /api/users/{id}/role` & `/status` (chặn tự hạ quyền/tự khóa `409`); đồng bộ 1-based pagination, ISBN-13 có gạch nối, `POST /api/penalties/{id}/pay`, `Waive` `1..255` ký tự; xóa `WeatherForecast*`.
+- **AI output:** Mã nguồn cập nhật trong `src/Backend/LibraryManagement/` cùng EF Core migration thứ 2.
+- **Human evaluation:** Kiểm tra tránh breaking change với TV2 XML/Reports và giữ chặt quy tắc bảo mật (chặn self-demotion/self-deactivation `409`, kiểm tra `Reader` ownership trên `/api/loans/{id}/history`, giữ độ phức tạp mật khẩu >= 8 ký tự).
+- **Decision:** `Modified` — Áp dụng đầy đủ hardening concurrency và tương thích ngược cả alias TV1 và TV3.
+- **Implementation:** Cập nhật `Models/LoanStatusHistory.cs`, `Migrations/20261215131832_AddLoanStatusHistory.cs`, `Services/CirculationService.cs`, `Services/ReaderService.cs`, `Controllers/LoansController.cs`, `Controllers/UsersController.cs`, `Controllers/PenaltiesController.cs`, `DTOs/*.cs`, `Data/DbSeeder.cs`.
+- **Verification:** `Passed` — `dotnet build -c Release` (`0 Error(s)`), `45/45` xUnit tests PASSED, `27/27` Live API/RBAC/Concurrency/XML tests trên SQL Server thật PASSED. Chi tiết tại `05-human-verification.md#AI-TV1-009`.
+- **Reflection:** Kiểm thử đồng thời thật trên SQL Server (2 request song song -> `[201, 409]`) khẳng định việc đặt lock `UPDLOCK, HOLDLOCK` kết hợp atomic `ExecuteUpdateAsync` mới triệt tiêu được race condition thực sự.
+
+---
+
+## `AI-TV3-005` — Đồng bộ Frontend Contract, Sửa lỗi `401`, Admin `UsersController` & Mobile `390x844` (`2026-12-15`, `TV3`)
+
+- **Initial state:** Frontend MVC trên `main` gặp mismatch deserialization `PagedResponse<T>` trên 6 danh sách, `UnauthorizedApiException` kế thừa `ApiException` làm controller nuốt lỗi `401`, thiếu màn hình quản trị `Users`, và viewport `390x844` bị tràn ngang footer (`scrollWidth=455`).
+- **AI action:** Bổ sung `ApiClient.GetPagedAsync<T>` & `PatchAsync`, tách `UnauthorizedApiException` khỏi `ApiException`, đồng bộ models/controllers/views (`Books`, `CatalogMeta`, `Readers`, `Loans` + `StatusHistory`, `Reservations`, `Penalties`), thêm `[RequireRole("Administrator")] UsersController` + `Views/Users/Index.cshtml`, và sửa CSS responsive `site.css` / `_Layout.cshtml`.
+- **AI output:** Toàn bộ cập nhật trong `src/Frontend/LibraryManagement.Web/`.
+- **Human evaluation:** Xác minh trực tiếp lỗi `401` không bị nuốt khi token hết hạn, xác minh phân quyền UI 4 roles, và kiểm chứng lại bằng Playwright sau khi sửa lỗi tràn ngang footer `390x844`.
+- **Decision:** `Modified` — Chấp nhận và sửa bổ sung CSS sau khi Playwright phát hiện footer overflow `455px`.
+- **Implementation:** Cập nhật `Services/ApiClient.cs`, `Models/*`, `Controllers/*`, `Views/*`, `wwwroot/css/site.css`, `wwwroot/js/site.js`.
+- **Verification:** `Passed` — `dotnet build -c Release` (`0 Warning, 0 Error`), Playwright E2E Desktop (`1440x900`) & Mobile (`390x844`, `scrollWidth=390 == innerWidth=390`), 0 lỗi console/HTTP 5xx. Chi tiết tại `05-human-verification.md#AI-TV3-005`.
+- **Reflection:** Chạy trình duyệt thật ở kích thước mobile giúp phát hiện ngay lỗi CSS nhỏ (`footer` tràn ngang) mà kiểm tra build hay đọc code tĩnh không thấy được.
+
+---
+
+## `AI-TV4-001` — Hoàn thiện QA Test Suite, Bằng chứng Kiểm thử, Báo cáo Cuối kỳ & Slides (`2026-12-15`, `TV4`)
+
+- **Initial state:** Chưa có `tests/api-collection/`, `tests/evidence/`, bộ test concurrency/RBAC/boundary cho TV1, bảng đối chiếu SQL-vs-API, Final Report DOCX, Presentation Slides hay Demo Script.
+- **AI action:** Tạo `tests/api-collection/` (`.http` & Postman v2.1), `tests/evidence/` (`test-plan.md`, `unit-integration-test-results.md`, `report-reconciliation.md`, `e2e-verification-report.md`, `boundary-rule-revision.md`, 6 screenshots Playwright), bổ sung 11 xUnit tests (`CirculationAndBusinessRulesTests.cs`, `RbacBoundaryAndConcurrencyTests.cs`), và biên soạn `docs/report/` (`SSI02-Group05-Final-Report.docx`, `SSI02-Group05-Presentation.pptx`, `demo-script.md`).
+- **AI output:** Bộ sản phẩm QA, báo cáo DOCX, slides PPTX và kịch bản demo đầy đủ bằng chứng thật.
+- **Human evaluation:** Kiểm tra tuyệt đối không bịa số liệu, không bịa URL deploy public, đối chiếu 100% số liệu trong báo cáo với output thực thi (`45/45` xUnit, `27/27` Live API, `11/11` SQL-vs-API reconciliation), và giữ trạng thái chưa tick cho Public Cloud Deployment & Demo Video recording.
+- **Decision:** `Accepted` (sau kiểm chứng chéo số liệu và cấu trúc tài liệu).
+- **Implementation:** Tạo và cập nhật `tests/api-collection/*`, `tests/evidence/*`, `tests/LibraryManagement.Tests/*`, `docs/report/*`, `plans/*`, `AI-Usage/*`.
+- **Verification:** `Passed` — `dotnet test -c Release` `45/45 PASSED`, `27/27` Live API PASSED, `11/11` SQL-vs-API MATCH, Playwright Desktop+Mobile E2E PASSED. Chi tiết tại `05-human-verification.md#AI-TV4-001`.
+- **Reflection:** Việc tách rõ bằng chứng kiểm thử thật (`tests/evidence/`) và quy tắc trung thực cho các hạng mục chưa triển khai public giúp hồ sơ bàn giao minh bạch và có thể tự tin bảo vệ trước hội đồng.
+
+---
+
+## `AI-TV2-005` & `AI-TV4-002` — Azure Live Deployment Verification & GitHub Actions CD Wiring (`2026-12-15`, `TV2`, `TV3`, `TV4`)
+
+- **Initial state:** Hệ thống đã được triển khai thực tế lên Azure (`https://ssi02-group05.eastasia.cloudapp.azure.com` qua Caddy HTTPS + Docker Compose), nhưng repository chưa có workflow CD Azure active và chưa có bộ kiểm chứng live + screenshots trên môi trường deployed.
+- **AI action:**
+  1. Tạo `.github/workflows/cd-azure.yml` (Zero Secrets) gồm Pre-deploy `.NET 10` build+test gate, bước SSH deploy (`AZURE_SSH_HOST`, `AZURE_SSH_USER`, `AZURE_SSH_KEY`) chạy `docker compose pull/up -d --build --wait`, và post-deploy health/Swagger/Frontend verification.
+  2. Chạy bộ kiểm chứng non-destructive trên Azure: TLS/HTTPS, `/health`, `/api/health`, `/swagger/index.html`, `/`, 4-role login & RBAC, cross-reader isolation `403`, `7,312` books, `LoanStatusHistory`, Reports KPIs/drill-down, XML export & invalid XSD import `400` rollback (`37/37` PASS), cùng Playwright real-browser E2E Desktop `1440x900` & Mobile `390x844` (`29/29` PASS, `0` console/page/5xx errors, `scrollWidth=390`).
+  3. Cập nhật đồng bộ `tests/evidence/deployed-e2e-report.md`, `tests/evidence/screenshots/deployed/*.png` (6 ảnh), `README.md`, `docs/deployment.md`, `plans/*.md`, `docs/report/*`, và `CHANGELOG.md`.
+- **AI output:** `.github/workflows/cd-azure.yml`, `tests/evidence/deployed-e2e-report.md`, 6 screenshots Azure và bộ tài liệu đồng bộ trạng thái `13/14` deliverables.
+- **Human evaluation:** Xác minh tuyệt đối không lưu IP, mật khẩu, hoặc private key vào `.github/workflows/cd-azure.yml` hay bất kỳ file tài liệu nào; ghi nhận observation thật về bảng `Inactive Items (5000)` trên `/Dashboard` (render toàn bộ 5,000 rows vào DOM nên ảnh full-page quá lớn, chuyển chụp viewport `1440x1100` để giữ bằng chứng rõ nét).
+- **Decision:** `Modified` — Chỉnh cách gate GitHub Secrets qua step output (`configured=true/false`) để tránh lỗi syntax GitHub Actions và an toàn trên fork/PR không có secrets.
+- **Implementation:** Tạo `.github/workflows/cd-azure.yml`, `tests/evidence/deployed-e2e-report.md`, `tests/evidence/screenshots/deployed/01..06*.png`, cập nhật docs/plans/report.
+- **Verification:** `Passed` — `37/37` Live Azure API/TLS checks + `29/29` Playwright real-browser checks + `yaml.safe_load` hợp lệ. Chi tiết tại `05-human-verification.md#AI-TV2-005`.
+- **Reflection:** Việc kiểm thử trực tiếp trên URL HTTPS thật sau reverse proxy Caddy xác nhận `ForwardedHeaders` và TLS Let's Encrypt hoạt động đồng bộ, không gặp lỗi Mixed Content hay tràn ngang trên mobile.
+
+---
+
+## `AI-TV4-003` — Test Plan, API Collection & chạy thật Phase 2 (API, Business Rule, Concurrency) (`2026-12-14`..`15`, `TV4`)
 
 - **Initial state:** `2026-12-14`: chỉ có `docs/` Baseline v1.0, chưa có code. `2026-12-15`: `main` (`d69abd8`) đã có Backend TV1 (`src/Backend/LibraryManagement`, .NET 10), Frontend MVC TV3, XML/Reports TV2; `tests/` chưa có Test Plan, API collection hay evidence của TV4.
 - **AI action:** (1) Soạn Test Plan từ `docs/` (ma trận Role × Endpoint, 5 giả thuyết boundary `BH-01..05`, SQL đối soát); (2) dựng collection `.http`; (3) sau khi đồng bộ `main`, đọc code Backend thật (controllers, DTO, `CirculationService`, `DbSeeder`, `LibraryDbContext`), lập bảng đối chiếu contract ↔ implementation, viết runner `run_api_tests.py` (stdlib, tự tạo dữ liệu, request song song có barrier, kiểm tra DB qua SqlClient) và `apply_results_to_plan.py`; (4) chạy Backend trên LocalDB riêng `LibraryManagementDb_TV4QA` và thực thi Phase 2.
@@ -231,7 +286,7 @@ Mỗi mục sử dụng AI đáng kể của các thành viên (**TV1**, **TV2**
 
 ---
 
-## `AI-TV4-002` — Boundary, XML/XSD & đối chiếu Report (Phase 3–4) (`2026-12-15`, `TV4`)
+## `AI-TV4-004` — Boundary, XML/XSD & đối chiếu Report (Phase 3–4) (`2026-12-15`, `TV4`)
 
 - **Initial state:** Phase 2 đã chạy (86/12). Có `schemas/library-catalog.xsd`, 3 file XML mẫu, `XmlCatalogService`, `ReportService` (TV2 P4–P6 `DONE`); test plan nhóm Boundary còn viết theo contract v1.0.
 - **AI action:** Đọc `XmlCatalogService`, `ReportService`, `ValidationAttributes`, `CirculationService` để lấy giới hạn thật; viết `run_phase34_tests.py` (SQL tính tay 7 chỉ số, drill-down, export; import XML + đếm 6 bảng trước/sau; `xmllint` validate độc lập; test biên ngày/hạn mức/độ dài/tiền/ngưỡng phạt/hết hạn giữ chỗ); chạy trên 2 DB QA mới; cập nhật test plan, `07-boundary.http`.
@@ -244,7 +299,7 @@ Mỗi mục sử dụng AI đáng kể của các thành viên (**TV1**, **TV2**
 
 ---
 
-## `AI-TV4-003` — Tập dượt E2E local qua Frontend MVC (`2026-12-15`, `TV4`)
+## `AI-TV4-005` — Tập dượt E2E local qua Frontend MVC (`2026-12-15`, `TV4`)
 
 - **Initial state:** P2–P4 đã chạy trên API. Chưa có bản deploy (TV2 P8, TV3 P7 `TODO`), nên Phase 5 chính thức chưa thể chạy.
 - **AI action:** Đọc Frontend MVC (`Program.cs`, controllers, `RequireRoleAttribute`, `UnauthorizedExceptionFilter`, views); viết `run_local_e2e.py` mô phỏng trình duyệt (cookie + antiforgery); chạy FE + BE local trên LocalDB mới.
@@ -254,3 +309,16 @@ Mỗi mục sử dụng AI đáng kể của các thành viên (**TV1**, **TV2**
 - **Implementation:** Như trên; plan TV4 P5, `MASTER-ROADMAP.md`, `CHANGELOG.md`.
 - **Verification:** Run `1215133721`: 9/4/1. Lần chạy đầu cho kết quả nhiễu (token antiforgery lấy từ trang 500, alert ẩn của Dashboard bị đếm) — AI tự phát hiện khi kiểm tra thủ công HTML, sửa runner, chạy lại trên DB mới.
 - **Reflection:** Kết quả "Fail" của test tự động phải được kiểm tra lại tận gốc (đọc HTML thật) trước khi báo bug: 2 trong 5 Fail của lần đầu là lỗi của chính runner.
+
+---
+
+## `AI-TV4-006` — Đối chiếu với PR #8, regression trên `main` `32412fc` & hợp nhất tài liệu (`2026-12-15`, `TV4`)
+
+- **Initial state:** PR #9 (`docs/tv4-test-plan`, dựa trên `d69abd8`) vừa mở thì PR #8 (`feat/complete-ssi02`) đã merge vào `main` (`32412fc`): sửa nhiều bug TV4 báo, thêm test plan và nhật ký `AI-TV4-001/002` khác. PR #9 xung đột 8 file tài liệu; hai bộ tài liệu có kết luận trái ngược (PR #8 ghi P1–P6 `DONE`, TV4 ghi 19 bug mở).
+- **AI action:** (1) Tạo worktree `main` mới, chạy Backend/Frontend thật trên LocalDB, mỗi phase một DB mới; (2) chạy lại `run_api_tests.py`, `run_phase34_tests.py --phase 3|4`, `run_local_e2e.py` và `dotnet test` bộ xUnit của nhóm; (3) so kết quả trước/sau từng case; (4) đọc diff code + contract mới để phân loại Fail còn lại là bug thật, rule đã đổi có chủ đích, hay runner lỗi thời; (5) thêm 4 case phủ phần PR #8 có mà runner chưa có (Admin role/status, register auto-membership, XXE, CSV injection); (6) merge `origin/main`, gộp `test-plan.md` (thêm §10 ánh xạ ID), `07-reflection.md`, plan, CHANGELOG; đánh số lại nhật ký TV4 cũ thành `AI-TV4-003..005`.
+- **AI output:** `tests/evidence/test-plan.md` v1.3, `bug-report-by-owner.md` (8 bug còn mở + OQ-07), evidence `p2|p3|p4|p5-local` chạy lại, runner cập nhật.
+- **Human evaluation:** `Pending` — TV4 xác nhận cách gộp (giữ test plan v1.3 làm bản chính, bản PR #8 tham chiếu qua git) và trạng thái phase trong plan.
+- **Decision:** `Pending`
+- **Implementation:** `tests/api-collection/run_api_tests.py`, `run_phase34_tests.py`, `run_local_e2e.py`; `tests/evidence/*`; `AI-Usage/01..07`; `plans/TV4-QA-DOCUMENTATION.md`, `plans/MASTER-ROADMAP.md`, `CHANGELOG.md`.
+- **Verification:** P2 run `1215155204` → 95/5, sau khi cập nhật expected theo contract mới run cuối 97/3; P3 run `1215155428` 30/6; P4 run `1215155333` 14/1/1; P5-local run `1215154544` 13/0/1; xUnit 45/45; `ruff check` + `ruff format --check` sạch.
+- **Reflection:** Một Fail sau khi code thay đổi có 3 nguồn khác nhau và phải tách bạch trước khi báo: bug thật (BUG-05), rule được đổi có chủ đích (waive reason `5→1`, Manager đọc `/users`, trả từng phần — cập nhật expected theo contract mới, ghi rõ lý do), và runner lỗi thời (marker màn hình phụ thuộc thứ tự sắp xếp). Ngược lại, bộ test xanh của nhóm chưa phủ `READY` nên không bắt được BUG-05.

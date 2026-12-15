@@ -204,7 +204,19 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt đã sử dụng v�
 
 ---
 
-## `AI-TV4-001`
+## `AI-TV1-009`, `AI-TV3-005`, `AI-TV4-001` — Hoàn thiện Contract FE–BE, Concurrency, QA Suite, E2E & Báo cáo (`2026-12-15`, `TV1`, `TV3`, `TV4`)
+
+- **Công cụ:** Antigravity Coding Agent & Multi-Agent Swarm
+- **Nhiệm vụ / Mục tiêu:** Giải quyết toàn bộ 6 chênh lệch contract FE–BE (`docs/api-contract.md §5.1`), bổ sung `LoanStatusHistory` + migration, hardening concurrency (`UPDLOCK, HOLDLOCK` + atomic `ExecuteUpdateAsync`), bổ sung Admin `/users/{id}/role` & `/status` và `UsersController` UI, sửa lỗi `401` & tràn ngang mobile `390x844`, mở rộng xUnit (`45/45`), chạy kiểm chứng Live Docker Compose + SQL-vs-API (`11/11`) + Playwright E2E, và hoàn thiện bộ tài liệu QA, Final Report DOCX, Slides PPTX, Demo Script & `AI-Usage/`.
+- **Tóm tắt Prompt điều phối:**
+  - *Backend (`TV1`):* Bổ sung `LoanStatusHistory` + EF Core migration, auto-`Standard` membership khi register, hardening concurrency cho `CreateLoan`/`ReturnLoan`/`CreatePayment`/`WaivePenalty`, thêm `PUT /api/users/{id}/role` & `/status` (chặn tự hạ quyền/tự khóa `409`), đồng bộ 1-based pagination, ISBN-13 có gạch nối, `/pay`, `Waive` `1..255`, xóa `WeatherForecast*`.
+  - *Frontend (`TV3`):* Đồng bộ `ApiClient.GetPagedAsync<T>`, tách `UnauthorizedApiException` khỏi `ApiException`, đồng bộ Books/CatalogMeta/Readers/Loans+StatusHistory/Reservations/Penalties, thêm Admin `UsersController` + View, sửa tràn ngang footer ở mobile `390x844`.
+  - *QA & Report (`TV4`):* Tạo `tests/api-collection/` (`.http` & Postman v2.1), `tests/evidence/` (`test-plan.md`, `unit-integration-test-results.md`, `report-reconciliation.md`, `e2e-verification-report.md`, `boundary-rule-revision.md`, 6 screenshots), mở rộng `LibraryManagement.Tests` lên `45/45` tests, kiểm chứng Live Docker + `27/27` API + `11/11` SQL reconciliation + Playwright E2E, biên soạn Final Report DOCX, Slides PPTX, Demo Script và đồng bộ `plans/` + `AI-Usage/` với nguyên tắc trung thực tuyệt đối (không tick các hạng mục Public Cloud Deployment & Demo Video chưa thực hiện).
+- **Tham chiếu kết quả:** `02-progress-timeline.md#AI-TV1-009`, `05-human-verification.md#AI-TV1-009`, `06-contribution-map.md`, `07-reflection.md`, `tests/evidence/boundary-rule-revision.md`
+
+---
+
+## `AI-TV4-003`
 - **Ngày & Thành viên:** `2026-12-14`..`2026-12-15` — `TV4`
 - **Phase:** `TV4 Phase 1–2` (Test Planning & AI-Usage Setup; API & Business Rule Testing)
 - **Công cụ:** Claude Code (`Claude Opus 5.5`), chạy trực tiếp trong repository
@@ -219,26 +231,47 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt đã sử dụng v�
 
   > co, khoi phuc va tiep tuc nhiem vu tv4
 - **Ngữ cảnh AI tự đọc:** `AGENTS.md`, `README.md`, `docs/*.md`, `plans/*.md`, `AI-Usage/*.md`, `CHANGELOG.md`, mã nguồn `src/Backend/LibraryManagement/**` (Controllers, DTOs, Services, Data, Models).
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-001`, `04-output-evaluation.md#AI-TV4-001`, `05-human-verification.md#AI-TV4-001`
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-003`, `04-output-evaluation.md#AI-TV4-003`, `05-human-verification.md#AI-TV4-003`
 
 ---
 
-## `AI-TV4-002`
+## `AI-TV4-004`
 - **Ngày & Thành viên:** `2026-12-15` — `TV4`
 - **Phase:** `TV4 Phase 3–4` (Boundary & XML/XSD Testing; Aggregation & Integration Testing)
 - **Công cụ:** Claude Code (`Claude Opus 5.5`)
 - **Complete Prompt (nguyên văn):**
   > tiep tuc phase 3 va phase 4
 - **Ngữ cảnh AI tự đọc:** `plans/TV4-QA-DOCUMENTATION.md`, `docs/integration.md`, `schemas/library-catalog.xsd`, `samples/xml/*`, `src/Backend/LibraryManagement/Services/{XmlCatalogService,ReportService,CirculationService}.cs`, `DTOs/ValidationAttributes.cs`, `DTOs/ReportDtos.cs`.
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-002`, `04-output-evaluation.md#AI-TV4-002`, `05-human-verification.md#AI-TV4-002`
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-004`, `04-output-evaluation.md#AI-TV4-004`, `05-human-verification.md#AI-TV4-004`
 
 ---
 
-## `AI-TV4-003`
+## `AI-TV4-005`
 - **Ngày & Thành viên:** `2026-12-15` — `TV4`
 - **Phase:** `TV4 Phase 5` (chuẩn bị — tập dượt E2E local)
 - **Công cụ:** Claude Code (`Claude Opus 5.5`)
 - **Complete Prompt (nguyên văn):**
   > tiep di
 - **Ngữ cảnh AI tự đọc:** `src/Frontend/LibraryManagement.Web/**` (Program.cs, Controllers, Filters, Views/Shared/_Layout.cshtml), `plans/TV4-QA-DOCUMENTATION.md` Phase 5.
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-003`, `04-output-evaluation.md#AI-TV4-003`, `05-human-verification.md#AI-TV4-003`
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-005`, `04-output-evaluation.md#AI-TV4-005`, `05-human-verification.md#AI-TV4-005`
+
+---
+
+## `AI-TV4-006`
+- **Ngày & Thành viên:** `2026-12-15` — `TV4`
+- **Phase:** `TV4 Phase 2–5` (regression sau PR #8, hợp nhất tài liệu, commit/PR)
+- **Công cụ:** Claude Code (`Claude Opus 5.5`)
+- **Complete Prompt (các lượt liên tiếp, nguyên văn):**
+  > 1 va 2
+
+  > commit va  tao pr cua
+
+  > cach 2
+
+  > xong
+
+  > trong folder tv04 co gi
+
+  > co, doi chieu va gop lai, neu on thi commit va tao pr
+- **Ngữ cảnh AI tự đọc:** `D:\SSI\tv04` (bản sao phần TV4 của `feat/complete-ssi02`), `git diff d69abd8..origin/main` (Backend/Frontend/docs), `docs/api-contract.md` (bản mới), `tests/evidence/boundary-rule-revision.md`, `tests/LibraryManagement.Tests/*`, các file xung đột merge.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-006`, `04-output-evaluation.md#AI-TV4-006`, `05-human-verification.md#AI-TV4-006`

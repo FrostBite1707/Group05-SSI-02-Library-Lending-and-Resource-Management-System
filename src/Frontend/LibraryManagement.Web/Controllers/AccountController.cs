@@ -47,6 +47,11 @@ public class AccountController : Controller
 
             return RedirectToAction("Index", "Home");
         }
+        catch (UnauthorizedApiException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Error.DisplayMessage);
+            return View(model);
+        }
         catch (ApiException ex)
         {
             AddApiErrorsToModelState(ex);
@@ -95,6 +100,11 @@ public class AccountController : Controller
 
             TempData["SuccessMessage"] = "Registration successful! Please sign in.";
             return RedirectToAction(nameof(Login));
+        }
+        catch (UnauthorizedApiException ex)
+        {
+            ModelState.AddModelError(string.Empty, ex.Error.DisplayMessage);
+            return View(model);
         }
         catch (ApiException ex)
         {

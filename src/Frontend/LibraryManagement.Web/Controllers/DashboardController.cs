@@ -67,7 +67,12 @@ public class DashboardController : Controller
 
             vm.Dashboard = dashboardTask.Result ?? new DashboardResponseDto();
             vm.PopularTitles = popularTask.Result ?? new List<PopularTitleDto>();
-            vm.InactiveItems = inactiveTask.Result ?? new List<InactiveItemDto>();
+
+            var allInactiveItems = inactiveTask.Result ?? new List<InactiveItemDto>();
+            vm.TotalInactiveItemsCount = allInactiveItems.Count;
+            vm.InactiveItems = allInactiveItems
+                .Take(DashboardViewModel.DefaultMaxDisplayedInactiveItems)
+                .ToList();
         }
         catch (ApiException ex)
         {

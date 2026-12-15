@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LibraryCatalog exportedAt="2026-12-15T12:46:17Z" xmlns="urn:ssi02:library-catalog:v1">
+<LibraryCatalog exportedAt="2026-12-15T15:54:39Z" xmlns="urn:ssi02:library-catalog:v1">
   <Publication>
     <ISBN>9780132350884</ISBN>
     <Title>Clean Code</Title>
@@ -160,16 +160,16 @@
     </Copies>
   </Publication>
   <Publication>
-    <ISBN>9791141113278</ISBN>
-    <Title>Lập trình Hướng đối tượng 1215124606</Title>
+    <ISBN>9793138428075</ISBN>
+    <Title>Lập trình Hướng đối tượng 1215155428</Title>
     <Authors>
-      <Author>QA Author P3 1215124606</Author>
+      <Author>QA Author P3 1215155428</Author>
     </Authors>
-    <Category>QA Category P3 1215124606</Category>
-    <Publisher>QA Publisher P3 1215124606</Publisher>
+    <Category>QA Category P3 1215155428</Category>
+    <Publisher>QA Publisher P3 1215155428</Publisher>
     <Year>2020</Year>
     <Copies>
-      <Copy code="QAVI1215124606" status="Available" />
+      <Copy code="QAVI1215155428" status="Available" />
     </Copies>
   </Publication>
   <Publication>

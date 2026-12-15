@@ -14,9 +14,9 @@
 - **Format:** `application/json; charset=utf-8` (trừ XML import dùng `multipart/form-data`, XML export dùng `application/xml; charset=utf-8` với XML declaration `encoding="utf-8"` khớp byte stream, và CSV export dùng `text/csv; charset=utf-8`).
 - **Naming:** JSON property sử dụng `camelCase` đồng nhất cho **cả Controllers lẫn `ExceptionHandlingMiddleware`** (kể cả mọi object lồng trong mảng `errors[]`).
 - **Date/Time:** ISO-8601 UTC (`yyyy-MM-ddTHH:mm:ssZ`).
-- **Pagination & Query Params chuẩn (đã triển khai trên TV2 Reports/XML vs TV1 Core):**
-  - Hợp đồng mục tiêu cho TV3 Frontend: `page` (mặc định `1`, >= 1), `pageSize` (mặc định `10`, tối đa `100`), `q`, `sortBy`, `sortDir`.
-  - *(Lưu ý thực tế trên `main`)*: Xem chi tiết các chênh lệch contract giữa TV1 Backend và TV3 Frontend (như 0-based `page=0`/`size=20` và `PagedResponse<T>`) tại [Mục 5.1](#51-ghi-nhận-chênh-lệch-contract-tv1-backend---tv3-frontend-trên-main-ngoài-phạm-vi-tv2).
+- **Pagination & Query Params chuẩn (đã thống nhất giữa TV1 Backend, TV2 Reports/XML và TV3 Frontend):**
+  - Hợp đồng thống nhất: `page` **1-based** (mặc định `1`, truyền `0` được chuẩn hóa về `1`), `pageSize` / `size` (mặc định `20`, tối đa `100`), `q`, `sortBy` / `sort`, `sortDir`.
+  - Response trả chuẩn `PagedResponse<T>` gồm `{ items, page, pageSize, size, totalItems, totalPages }` trên tất cả danh sách (`books`, `authors`, `publishers`, `categories`, `readers`, `loans`, `reservations`, `penalties`, `users`). Xem chi tiết đồng bộ tại [Mục 5.1](#51-đồng-bộ-contract-tv1-backend---tv3-frontend-resolved-trên-featcomplete-ssi02).
 
 ### Cấu trúc JSON phân trang chuẩn
 
@@ -41,10 +41,12 @@
 | Method | Endpoint | Roles | Owner | Mô tả |
 |---|---|---|---|---|
 | `POST` | `/api/auth/login` | Public | TV1 (+TV2 glue) | Đăng nhập, trả cả trường TV1 (`accessToken`, `user.userId`, `user.roleName`) lẫn alias tương thích TV3 (`token`, `user.id`, `user.role`, `user.readerId`) |
-| `POST` | `/api/auth/register` | Public | TV1 (+TV2 glue) | Tự đăng ký tài khoản độc giả (`READER`), trả `LoginResponse` kèm alias tương thích TV3 |
+| `POST` | `/api/auth/register` | Public | TV1 (+TV2 glue) | Tự đăng ký tài khoản độc giả (`READER`), tự động tạo `Reader` + `Membership` `Standard` (`ACTIVE`, 1 năm) trong cùng transaction, trả `201 Created` (`LoginResponse` kèm alias tương thích TV3). Mật khẩu >= 8 ký tự gồm hoa/thường/số/ký tự đặc biệt. |
 | `GET` | `/api/auth/me` | Authenticated | TV1 (+TV2 glue) | Lấy `UserResponse` hiện tại (bao gồm `readerId`) |
-| `GET` | `/api/users` | `ADMINISTRATOR` | TV1 | Danh sách tài khoản hệ thống |
-| `POST` | `/api/users` | `ADMINISTRATOR` | TV1 | Admin tạo tài khoản cho nhân sự |
+| `GET` | `/api/users` | `ADMINISTRATOR`, `LIBRARY_MANAGER` | TV1 | Danh sách tài khoản hệ thống (`PagedResponse<UserResponse>`) |
+| `POST` | `/api/users` | `ADMINISTRATOR` | TV1 | Admin tạo tài khoản cho nhân sự (`201 Created`) |
+| `PUT` | `/api/users/{id}/role` | `ADMINISTRATOR` | TV1 | Admin đổi vai trò tài khoản (nhận `roleName` hoặc `role`); chặn tự hạ quyền chính mình (`409 Conflict`) |
+| `PUT` | `/api/users/{id}/status` | `ADMINISTRATOR` | TV1 | Admin kích hoạt/vô hiệu hóa tài khoản (`{ isActive }`); chặn tự vô hiệu hóa chính mình (`409 Conflict`) |
 
 ---
 
@@ -79,10 +81,11 @@
 
 | Method | Endpoint | Roles | Mô tả |
 |---|---|---|---|
-| `GET` | `/api/loans` | `Administrator`, `Librarian`, `LibraryManager`, `Reader` (chỉ của mình) | Danh sách phiếu mượn (lọc theo `status`, `readerId`, `fromDate`, `toDate`) |
-| `GET` | `/api/loans/{id}` | `Administrator`, `Librarian`, `LibraryManager`, `Reader` (chỉ của mình) | Chi tiết phiếu mượn kèm `LoanStatusHistory`, `Renewals`, `Return`, `Penalties` |
-| `POST` | `/api/loans` | `Administrator`, `Librarian` | Tạo phiếu mượn (`201 Created` + `Location`; kiểm tra giới hạn mượn, thẻ còn hạn, hàng đợi đặt trước, bảo vệ đồng thời bằng lock + filtered unique index -> `409 Conflict`) |
-| `POST` | `/api/loans/{id}/return` | `Administrator`, `Librarian` | Trả sách, cập nhật trạng thái bản sao, giữ bản sao cho reservation đầu hàng đợi nếu có (`ReservedCopyId`), tạo penalty nếu quá hạn |
+| `GET` | `/api/loans` | `Administrator`, `Librarian`, `LibraryManager`, `Reader` (chỉ của mình) | Danh sách phiếu mượn (`PagedResponse<LoanResponse>`, lọc theo `status=ACTIVE\|RENEWED\|OVERDUE\|RETURNED\|LOST`, `readerId`, `fromDate`/`loanFrom`, `toDate`/`loanTo`) |
+| `GET` | `/api/loans/{id}` | `Administrator`, `Librarian`, `LibraryManager`, `Reader` (chỉ của mình) | Chi tiết phiếu mượn kèm `statusHistory[]` (`LoanStatusHistory`), `renewals`, `return`, `penalties` |
+| `GET` | `/api/loans/{id}/history` | `Administrator`, `Librarian`, `LibraryManager`, `Reader` (chỉ của mình) | Lịch sử chuyển trạng thái (`LoanStatusHistory[]`: `ACTIVE -> RENEWED -> OVERDUE -> RETURNED/LOST`) sắp xếp theo `changedAt`, có kiểm tra ownership cho `Reader` (`403`) |
+| `POST` | `/api/loans` | `Administrator`, `Librarian` | Tạo phiếu mượn (`201 Created` + `Location`, nhận `copyCode` hoặc `copyId`; bảo vệ đồng thời trong transaction bằng SQL Server `WITH (UPDLOCK, HOLDLOCK)` trên `readers` + atomic conditional `ExecuteUpdateAsync` trên `copies` + filtered unique index -> `409 Conflict`) |
+| `POST` | `/api/loans/{id}/return` | `Administrator`, `Librarian` | Trả sách (nhận tùy chọn `conditionOnReturn`/`conditionNote`/`notes`, mặc định `GOOD`), cập nhật atomic chống trả trùng (`409`), ghi `LoanStatusHistory` (`OVERDUE` nếu trễ rồi `RETURNED`/`LOST`), giữ bản sao cho reservation đầu hàng đợi nếu có, tạo penalty nếu quá hạn/hư hỏng/mất |
 | `POST` | `/api/loans/{id}/renew` | `Administrator`, `Librarian`, `Reader` (phiếu của mình) | Gia hạn phiếu mượn — gắn tường minh `[Authorize(Roles = "Administrator,Librarian,Reader")]` + ownership (`LibraryManager` nhận `403 Forbidden`); chặn nếu quá hạn hoặc có người đang đặt trước |
 | `GET` | `/api/reservations` | `Administrator`, `Librarian`, `Reader` (của mình) | Danh sách đặt trước |
 | `POST` | `/api/reservations` | `Administrator`, `Librarian`, `Reader` | Đặt trước ấn phẩm vào hàng đợi FIFO (`201 Created` + `Location`; `LibraryManager` nhận `403`) |
@@ -92,9 +95,9 @@
 
 | Method | Endpoint | Roles | Mô tả |
 |---|---|---|---|
-| `GET` | `/api/penalties` | `Administrator`, `Librarian`, `LibraryManager`, `Reader` (của mình) | Danh sách tiền phạt |
-| `POST` | `/api/penalties/{id}/pay` | `Administrator`, `Librarian` | Ghi nhận thanh toán (`Payment`) bằng cập nhật atomic `Unpaid -> Paid` (chống thu trùng khi đồng thời -> `409 Conflict`; đề xuất full-payment-only: `paidAmount != Amount` trả `400`) |
-| `POST` | `/api/penalties/{id}/waive` | `Administrator`, `LibraryManager` | Miễn phạt (`Waive`) có ghi lý do bằng cập nhật atomic `Unpaid -> Waived` |
+| `GET` | `/api/penalties` | `Administrator`, `Librarian`, `LibraryManager`, `Reader` (của mình) | Danh sách tiền phạt (`PagedResponse<PenaltyResponse>`, hỗ trợ lọc `UNPAID\|PARTIALLY_PAID\|PAID\|WAIVED`) |
+| `POST` | `/api/penalties/{id}/pay` *(và `/payments`)* | `Administrator`, `Librarian` | Ghi nhận thanh toán (`Payment`, nhận `amount`/`paidAmount` + `paymentMethod`/`method`) trong transaction với row lock (`UPDLOCK, HOLDLOCK`) / atomic conditional update (chống thu trùng khi đồng thời -> `409 Conflict`, hỗ trợ thanh toán từng phần `PARTIALLY_PAID` và tất toán `PAID`) |
+| `POST` | `/api/penalties/{id}/waive` | `Administrator`, `LibraryManager` | Miễn phạt (`Waive`) có ghi lý do (`reason` 1–255 ký tự) bằng cập nhật atomic (`Unpaid`/`PartiallyPaid` -> `Waived`) |
 
 ### 3.5. XML Import / Export (TV2)
 
@@ -255,17 +258,15 @@ Ví dụ lỗi `400 Bad Request` khi XML không hợp lệ (`XmlValidationErrorR
 
 ---
 
-### 5.1. Ghi nhận chênh lệch Contract TV1 Backend <-> TV3 Frontend trên `main` (Ngoài phạm vi TV2)
+### 5.1. Đồng bộ Contract TV1 Backend <-> TV3 Frontend (`RESOLVED` trên `feat/complete-ssi02`)
 
-Sau khi PR #5 (`backend`) và PR #6 (`feat/tv3-mvc-setup`) được merge vào `main`, phần tích hợp của TV2 đã đồng bộ hoàn toàn các điểm thuộc phạm vi TV2 (`/api/*` prefix qua `ApiRoutePrefixConvention`, `/health` & `/api/health`, `/api/xml/catalog/*`, `/api/reports/*` kèm `ReportDrillDownLoanDto` khớp `LoanDto`, alias `LoginResponse`/`UserResponse`/`CategoryResponse.Id`, và `DashboardController.LoadCategoriesAsync` hỗ trợ cả `PagedResult` và `List`).
+Toàn bộ 6 nhóm chênh lệch contract trước đây giữa TV1 Backend (`src/Backend/LibraryManagement/`) và TV3 Frontend (`src/Frontend/LibraryManagement.Web/`) đã được **giải quyết và kiểm chứng E2E** (45/45 xUnit tests, 27/27 Live API/RBAC/Concurrency/XML tests, và Playwright Desktop `1440x900` + Mobile `390x844` E2E):
 
-Tuy nhiên, theo quy tắc sở hữu `AGENTS.md` (TV2 không sửa đè code nghiệp vụ lõi của TV1 hoặc tính năng MVC của TV3), các chênh lệch contract liên nhóm dưới đây vẫn tồn tại trên `main` và cần TV1 + TV3 phối hợp thống nhất:
-
-| Hạng mục | TV1 Backend (`src/Backend/LibraryManagement/`) | TV3 Frontend (`src/Frontend/LibraryManagement.Web/`) | Tác động hiện tại |
-|---|---|---|---|
-| **Pagination & List Envelope** | Dùng `page` **0-based** (`0`), `size` (`20`), trả `PagedResponse<T>` (`{ items, page, size, totalItems, totalPages }`) trên `GET /api/categories`, `/api/publishers`, `/api/authors`, `/api/loans`, `/api/reservations`, `/api/penalties` | Dùng `page` **1-based** (`1`), `pageSize` (`10`), và deserialize **raw `List<T>`** trên 6 endpoint list đó | 6 màn hình danh sách trên MVC có thể lỗi JSON deserialization (trừ `DashboardController` đã được TV2 patch hỗ trợ cả 2 định dạng cho `/api/categories`) |
-| **Auth Register & Users** | `POST /api/auth/register` tạo `User` + `Reader` **không** tạo `Membership` và yêu cầu `PasswordComplexity` (>=8 ký tự + hoa/thường/số/ký tự đặc biệt); `UsersController` chưa có `PUT /api/users/{id}/role` & `/status` | Form đăng ký cho phép mật khẩu tối thiểu 6 ký tự; giả định có `Membership` sau khi đăng ký | Đăng ký mật khẩu 6–7 ký tự nhận `400`; user tự đăng ký chưa mượn được sách nếu chưa cấp membership |
-| **Books & Authors** | `BookListItemResponse`/`BookResponse` dùng `bookId`, nested `AuthorResponse[]`, `[Isbn13]` (13 số không gạch nối + checksum), `sort=title\|year\|popularity`; `AuthorResponse` dùng `fullName` (`CreateAuthorRequest.FullName`) | `BookSummaryDto`/`BookDetailDto` dùng `id`, `authors: List<string>`, cho phép ISBN-10/13 có gạch nối, gửi `sortBy`/`sortDir`; `AuthorDto` dùng `name` (`POST /api/authors` gửi `{ name }`) | Lỗi `id == 0` hoặc mismatch `Authors`/`Name` và `400` khi gửi ISBN có gạch nối hoặc `{ name }` |
-| **Readers & Memberships** | `ReaderResponse` dùng `readerId`, `cardNumber`, `currentMembership`; `POST /api/readers` & `POST /api/readers/{id}/memberships` yêu cầu `membershipTypeId` | `ReaderDto`/`ReaderDetailDto` dùng `id`, `readerCode`, `memberships`; gửi `tier`, `durationMonths`, `maxBorrowLimit` | `POST /api/readers` và `POST /api/readers/{id}/memberships` từ UI trả `400` do thiếu `membershipTypeId` |
-| **Loans & Returns** | `GET /api/loans` lọc `status=ACTIVE\|RETURNED\|LOST`, `loanFrom`/`loanTo`; `POST /api/loans` yêu cầu `copyCode`; `POST /api/loans/{id}/return` yêu cầu `conditionOnReturn` (`GOOD\|DAMAGED\|LOST`); `LoanResponse` chưa có `statusHistory` | Lọc `Active\|Renewed\|Overdue\|Returned`, gửi `fromDate`/`toDate`; `Create` gửi `copyId`; `Return` gửi `conditionNote`; `LoanDetailDto` đọc `statusHistory` | Lọc `Renewed`/`Overdue`, tạo phiếu hoặc trả sách từ UI Loans bị `400` |
-| **Penalties & Payments** | Endpoint thu tiền là `POST /api/penalties/{penaltyId}/payments` (`{ amount, paymentMethod }`); có trạng thái `PARTIALLY_PAID`; `Waive` `Reason` dài `5..255` ký tự | Gọi `POST /api/penalties/{id}/pay` (`{ paidAmount, method }`); lọc `Unpaid\|Paid\|Waived`; `Waive` `1..500` ký tự | `POST /api/penalties/{id}/pay` từ UI nhận `404 Not Found`; `Waive` `<5` ký tự nhận `400` |
+| Hạng mục | Trạng thái | Chi tiết đồng bộ Backend & Frontend |
+|---|---|---|
+| **1. Pagination & List Envelope** | `RESOLVED` | Backend chuyển sang `page` **1-based** (mặc định `1`, `0` -> `1`), hỗ trợ cả `pageSize` & `size`, trả `PagedResponse<T>` có đủ `pageSize` và `size`. Frontend `ApiClient.GetPagedAsync<T>` deserialize `PagedResponse<T>` (kèm fallback raw array) cho tất cả 7 màn hình danh sách (`Books`, `CatalogMeta`, `Readers`, `Loans`, `Reservations`, `Penalties`, `Users`). |
+| **2. Auth Register, 401 & Admin Users** | `RESOLVED` | `POST /api/auth/register` tự động tạo `Membership` `Standard` (`ACTIVE`, 1 năm) trong cùng transaction và thống nhất quy tắc mật khẩu phức tạp (>= 8 ký tự, hoa/thường/số/ký tự đặc biệt) trên cả BE & FE. Bổ sung `PUT /api/users/{id}/role` và `PUT /api/users/{id}/status` (chặn tự hạ quyền/tự khóa `409 Conflict`) kèm màn hình `UsersController` cho `Administrator`. Sửa `UnauthorizedApiException` trên FE để `401` luôn xóa session và chuyển hướng `/Account/Login`. |
+| **3. Books, Authors & Copies** | `RESOLVED` | Backend hỗ trợ ISBN-13 có hoặc không gạch nối (tự chuẩn hóa + kiểm tra checksum), hỗ trợ `sortBy`/`sortDir` + `sort`, chấp nhận `{ fullName }` hoặc `{ name }` khi tạo Author, trả `BookResponse.Copies` & flat aliases, hỗ trợ `PUT`/`PATCH /api/copies/{id}/status`. Frontend tách `BookDetailDto` khỏi `BookSummaryDto` để deserialize `AuthorDto[]` + nested `Category`/`Publisher` và gửi `{ fullName }` / ISBN chuẩn hóa. |
+| **4. Readers & Memberships** | `RESOLVED` | Backend chấp nhận `membershipTypeId` hoặc `tier` (`Standard`/`Student`/`Premium`), `readerCode`/`durationMonths` tùy chọn, `POST /api/readers/{id}/memberships` trả `201 Created`, trả đầy đủ `memberships[]`. Frontend đồng bộ `ReaderDto`/`ReaderDetailDto`/`MembershipDto` (`readerId`, `cardNumber`, `currentMembership`, `memberships`) và thêm hạng `Student`. |
+| **5. Loans, Returns & `LoanStatusHistory`** | `RESOLVED` | Backend bổ sung entity `LoanStatusHistory` + migration `20261215131832_AddLoanStatusHistory`, trả `statusHistory[]` trong `LoanResponse` và thêm `GET /api/loans/{id}/history`; `GET /api/loans` hỗ trợ `fromDate`/`toDate` & `status=ACTIVE\|RENEWED\|OVERDUE\|RETURNED\|LOST`; `POST /api/loans` nhận `copyCode` hoặc `copyId`; `POST /api/loans/{id}/return` nhận `conditionOnReturn`/`conditionNote`/`notes` (mặc định `GOOD`). Đồng thời hardening concurrency (`UPDLOCK, HOLDLOCK` + atomic `ExecuteUpdateAsync`). Frontend đồng bộ toàn bộ filter, form trả sách và timeline `StatusHistory`. |
+| **6. Penalties & Payments** | `RESOLVED` | Backend mở alias `POST /api/penalties/{id}/pay` song song với `/payments` (nhận `amount`/`paidAmount` & `paymentMethod`/`method`), bảo vệ chống thu trùng bằng row lock/atomic update (`409 Conflict`), mở rộng `Waive` `reason` `1..255` ký tự. Frontend đồng bộ `PARTIALLY_PAID` (hiển thị số dư còn lại) và validation `Waive` `1..255` ký tự. |

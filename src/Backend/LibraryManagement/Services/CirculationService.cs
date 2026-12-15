@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using LibraryManagement.Data;
 using LibraryManagement.DTOs;
 using LibraryManagement.Exceptions;
@@ -10,6 +11,7 @@ public interface ICirculationService
 {
     Task<PagedResponse<LoanResponse>> SearchLoansAsync(LoanSearchRequest request, long? scopedReaderId, CancellationToken ct = default);
     Task<LoanResponse> GetLoanAsync(long loanId, long? scopedReaderId, CancellationToken ct = default);
+    Task<IReadOnlyList<LoanStatusHistoryItem>> GetLoanStatusHistoryAsync(long loanId, long? scopedReaderId, CancellationToken ct = default);
     Task<LoanResponse> CreateLoanAsync(CreateLoanRequest request, long staffUserId, CancellationToken ct = default);
     Task<RenewalResponse> RenewLoanAsync(long loanId, long actorUserId, long? scopedReaderId, CancellationToken ct = default);
     Task<IReadOnlyList<RenewalHistoryItem>> GetRenewalHistoryAsync(long loanId, long? scopedReaderId, CancellationToken ct = default);
@@ -34,11 +36,53 @@ public interface ICirculationService
 public class CirculationService : ICirculationService
 {
     private const int HoldExpirationDays = 3;
+    private static readonly ConcurrentDictionary<string, SemaphoreSlim> InMemoryLocks = new();
     private readonly LibraryDbContext _db;
 
     public CirculationService(LibraryDbContext db)
     {
         _db = db;
+    }
+
+    private static async Task<IDisposable> AcquireInMemoryLocksAsync(CancellationToken ct, params string[] keys)
+    {
+        var ordered = keys
+            .Where(k => !string.IsNullOrWhiteSpace(k))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(k => k, StringComparer.Ordinal)
+            .ToArray();
+
+        var acquired = new List<SemaphoreSlim>(ordered.Length);
+        try
+        {
+            foreach (var key in ordered)
+            {
+                var sem = InMemoryLocks.GetOrAdd(key, _ => new SemaphoreSlim(1, 1));
+                await sem.WaitAsync(ct);
+                acquired.Add(sem);
+            }
+
+            return new MultiLockReleaser(acquired);
+        }
+        catch
+        {
+            for (var i = acquired.Count - 1; i >= 0; i--)
+            {
+                acquired[i].Release();
+            }
+            throw;
+        }
+    }
+
+    private sealed class MultiLockReleaser(List<SemaphoreSlim> locks) : IDisposable
+    {
+        public void Dispose()
+        {
+            for (var i = locks.Count - 1; i >= 0; i--)
+            {
+                locks[i].Release();
+            }
+        }
     }
 
     public async Task<PagedResponse<LoanResponse>> SearchLoansAsync(
@@ -68,9 +112,30 @@ public class CirculationService : ICirculationService
             query = query.Where(l => l.Copy.BookId == request.BookId.Value);
         }
 
-        if (request.Status.HasValue)
+        if (!string.IsNullOrWhiteSpace(request.Status))
         {
-            query = query.Where(l => l.Status == request.Status.Value);
+            switch (request.Status.Trim().ToUpperInvariant())
+            {
+                case "ACTIVE":
+                    query = query.Where(l => l.Status == LoanStatus.ACTIVE);
+                    break;
+                case "RETURNED":
+                    query = query.Where(l => l.Status == LoanStatus.RETURNED);
+                    break;
+                case "LOST":
+                    query = query.Where(l => l.Status == LoanStatus.LOST);
+                    break;
+                case "OVERDUE":
+                    query = query.Where(l => l.Status == LoanStatus.ACTIVE && l.DueDate < today);
+                    break;
+                case "RENEWED":
+                    query = query.Where(l => l.Status == LoanStatus.ACTIVE && l.RenewalCount > 0);
+                    break;
+                default:
+                    throw ApiException.BadRequest(
+                        "INVALID_STATUS_FILTER",
+                        $"Unsupported loan status filter '{request.Status}'. Allowed values: ACTIVE, RENEWED, OVERDUE, RETURNED, LOST.");
+            }
         }
 
         if (request.OverdueOnly == true)
@@ -88,27 +153,29 @@ public class CirculationService : ICirculationService
             query = query.Where(l => l.DueDate <= request.DueTo.Value);
         }
 
-        if (request.LoanFrom.HasValue)
+        var effectiveLoanFrom = request.LoanFrom ?? request.FromDate;
+        if (effectiveLoanFrom.HasValue)
         {
-            var fromDt = request.LoanFrom.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+            var fromDt = effectiveLoanFrom.Value.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
             query = query.Where(l => l.LoanDate >= fromDt);
         }
 
-        if (request.LoanTo.HasValue)
+        var effectiveLoanTo = request.LoanTo ?? request.ToDate;
+        if (effectiveLoanTo.HasValue)
         {
-            var toDt = request.LoanTo.Value.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
+            var toDt = effectiveLoanTo.Value.ToDateTime(TimeOnly.MaxValue, DateTimeKind.Utc);
             query = query.Where(l => l.LoanDate <= toDt);
         }
 
         var total = await query.LongCountAsync(ct);
         var loans = await query
             .OrderByDescending(l => l.LoanDate)
-            .Skip(request.Page * request.Size)
-            .Take(request.Size)
+            .Skip(request.SkipCount)
+            .Take(request.EffectivePageSize)
             .ToListAsync(ct);
 
         var items = await MapLoansAsync(loans, today, ct);
-        return MappingHelpers.ToPagedResponse(items, request.Page, request.Size, total);
+        return MappingHelpers.ToPagedResponse(items, request.EffectivePage, request.EffectivePageSize, total);
     }
 
     public async Task<LoanResponse> GetLoanAsync(long loanId, long? scopedReaderId, CancellationToken ct = default)
@@ -124,11 +191,52 @@ public class CirculationService : ICirculationService
         return mapped[0];
     }
 
+    public async Task<IReadOnlyList<LoanStatusHistoryItem>> GetLoanStatusHistoryAsync(
+        long loanId,
+        long? scopedReaderId,
+        CancellationToken ct = default)
+    {
+        var loan = await _db.Loans
+            .AsNoTracking()
+            .FirstOrDefaultAsync(l => l.LoanId == loanId, ct)
+            ?? throw ApiException.NotFound("LOAN_NOT_FOUND", $"Loan {loanId} was not found.");
+
+        EnsureOwnership(loan.ReaderId, scopedReaderId);
+
+        var history = await _db.LoanStatusHistories
+            .AsNoTracking()
+            .Include(h => h.ChangedByUser)
+            .Where(h => h.LoanId == loanId)
+            .OrderBy(h => h.ChangedAt)
+            .ThenBy(h => h.HistoryId)
+            .ToListAsync(ct);
+
+        return history.Select(MapStatusHistoryItem).ToArray();
+    }
+
     public async Task<LoanResponse> CreateLoanAsync(CreateLoanRequest request, long staffUserId, CancellationToken ct = default)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
 
-        var reader = await ResolveReaderAsync(request.ReaderId, request.CardNumber, ct);
+        var initialReader = await ResolveReaderAsync(request.ReaderId, request.CardNumber, ct);
+        var initialCopy = await ResolveCopyAsync(request.CopyId, request.CopyCode, ct);
+
+        using var inMemoryLock = _db.Database.IsSqlServer()
+            ? null
+            : await AcquireInMemoryLocksAsync(ct, $"reader:{initialReader.ReaderId}", $"copy:{initialCopy.CopyId}");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        if (_db.Database.IsSqlServer())
+        {
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT reader_id FROM readers WITH (UPDLOCK, HOLDLOCK) WHERE reader_id = {initialReader.ReaderId}",
+                ct);
+        }
+
+        var reader = await _db.Readers.FirstOrDefaultAsync(r => r.ReaderId == initialReader.ReaderId, ct)
+            ?? throw ApiException.NotFound("READER_NOT_FOUND", "Specified reader was not found.");
+
         if (reader.Status != ReaderStatus.ACTIVE)
         {
             throw ApiException.Conflict("READER_NOT_ACTIVE", $"Reader account is {reader.Status} and cannot borrow.");
@@ -146,6 +254,7 @@ public class CirculationService : ICirculationService
             {
                 membership.Status = MembershipStatus.EXPIRED;
                 await _db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
             }
 
             throw ApiException.Conflict("MEMBERSHIP_EXPIRED", "Reader does not have an active, valid membership.");
@@ -176,8 +285,8 @@ public class CirculationService : ICirculationService
 
         var copy = await _db.Copies
             .Include(c => c.Book)
-            .FirstOrDefaultAsync(c => c.CopyCode == request.CopyCode, ct)
-            ?? throw ApiException.NotFound("COPY_NOT_FOUND", $"Copy '{request.CopyCode}' was not found.");
+            .FirstOrDefaultAsync(c => c.CopyId == initialCopy.CopyId, ct)
+            ?? throw ApiException.NotFound("COPY_NOT_FOUND", "Specified copy was not found.");
 
         Reservation? fulfilledReservation = null;
         if (request.ReservationId.HasValue)
@@ -196,6 +305,7 @@ public class CirculationService : ICirculationService
             }
         }
 
+        CopyStatus expectedCopyStatus;
         if (copy.Status == CopyStatus.ON_HOLD)
         {
             fulfilledReservation ??= await _db.Reservations
@@ -209,15 +319,46 @@ public class CirculationService : ICirculationService
             {
                 throw ApiException.Conflict("COPY_NOT_AVAILABLE", $"Copy '{copy.CopyCode}' is currently on hold for another reader.");
             }
+
+            expectedCopyStatus = CopyStatus.ON_HOLD;
         }
-        else if (copy.Status != CopyStatus.AVAILABLE)
+        else if (copy.Status == CopyStatus.AVAILABLE)
+        {
+            expectedCopyStatus = CopyStatus.AVAILABLE;
+        }
+        else
         {
             throw ApiException.Conflict("COPY_NOT_AVAILABLE", $"Copy '{copy.CopyCode}' is currently {copy.Status} and cannot be borrowed.");
         }
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
-
         var now = DateTime.UtcNow;
+        if (_db.Database.IsSqlServer())
+        {
+            var affected = await _db.Copies
+                .Where(c => c.CopyId == copy.CopyId && c.Status == expectedCopyStatus)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(c => c.Status, CopyStatus.ON_LOAN)
+                    .SetProperty(c => c.UpdatedAt, now), ct);
+
+            if (affected != 1)
+            {
+                throw ApiException.Conflict("COPY_NOT_AVAILABLE", $"Copy '{copy.CopyCode}' is no longer available.");
+            }
+
+            _db.Entry(copy).State = EntityState.Detached;
+        }
+        else
+        {
+            var alreadyOpenLoan = await _db.Loans.AnyAsync(l => l.CopyId == copy.CopyId && l.Status == LoanStatus.ACTIVE, ct);
+            if (alreadyOpenLoan)
+            {
+                throw ApiException.Conflict("COPY_NOT_AVAILABLE", $"Copy '{copy.CopyCode}' already has an active loan.");
+            }
+
+            copy.Status = CopyStatus.ON_LOAN;
+            copy.UpdatedAt = now;
+        }
+
         var loan = new Loan
         {
             ReaderId = reader.ReaderId,
@@ -231,8 +372,20 @@ public class CirculationService : ICirculationService
             IssuedBy = staffUserId
         };
 
-        copy.Status = CopyStatus.ON_LOAN;
-        copy.UpdatedAt = now;
+        var creationNote = !string.IsNullOrWhiteSpace(request.Note)
+            ? request.Note.Trim()
+            : fulfilledReservation is not null
+                ? $"Loan created from reservation #{fulfilledReservation.ReservationId}"
+                : "Loan created";
+
+        loan.StatusHistory.Add(new LoanStatusHistory
+        {
+            FromStatus = null,
+            ToStatus = nameof(LoanStatus.ACTIVE),
+            ChangedAt = now,
+            ChangedBy = staffUserId,
+            Note = creationNote
+        });
 
         if (fulfilledReservation is not null)
         {
@@ -253,6 +406,12 @@ public class CirculationService : ICirculationService
         long? scopedReaderId,
         CancellationToken ct = default)
     {
+        using var inMemoryLock = _db.Database.IsSqlServer()
+            ? null
+            : await AcquireInMemoryLocksAsync(ct, $"loan:{loanId}");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
         var loan = await _db.Loans
             .Include(l => l.Reader)
             .Include(l => l.Copy)
@@ -306,6 +465,8 @@ public class CirculationService : ICirculationService
             throw ApiException.Conflict("MEMBERSHIP_EXPIRED", "Reader membership is expired or inactive.");
         }
 
+        var now = DateTime.UtcNow;
+        var previousStatus = loan.RenewalCount > 0 ? "RENEWED" : nameof(LoanStatus.ACTIVE);
         var previousDueDate = loan.DueDate;
         var newDueDate = previousDueDate.AddDays(membershipType.RenewalDays);
         loan.RenewalCount++;
@@ -314,7 +475,7 @@ public class CirculationService : ICirculationService
         var renewal = new Renewal
         {
             LoanId = loan.LoanId,
-            RenewedAt = DateTime.UtcNow,
+            RenewedAt = now,
             PreviousDueDate = previousDueDate,
             NewDueDate = newDueDate,
             RenewalNumber = loan.RenewalCount,
@@ -322,7 +483,18 @@ public class CirculationService : ICirculationService
         };
 
         _db.Renewals.Add(renewal);
+        _db.LoanStatusHistories.Add(new LoanStatusHistory
+        {
+            LoanId = loan.LoanId,
+            FromStatus = previousStatus,
+            ToStatus = "RENEWED",
+            ChangedAt = now,
+            ChangedBy = actorUserId,
+            Note = $"Renewal #{loan.RenewalCount}: due date extended from {previousDueDate:yyyy-MM-dd} to {newDueDate:yyyy-MM-dd}"
+        });
+
         await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         var actor = await _db.Users.AsNoTracking().FirstAsync(u => u.UserId == actorUserId, ct);
 
@@ -380,8 +552,8 @@ public class CirculationService : ICirculationService
         var total = await query.LongCountAsync(ct);
         var returns = await query
             .OrderByDescending(r => r.ReturnDate)
-            .Skip(request.Page * request.Size)
-            .Take(request.Size)
+            .Skip(request.SkipCount)
+            .Take(request.EffectivePageSize)
             .ToListAsync(ct);
 
         var loanIds = returns.Select(r => r.LoanId).ToList();
@@ -404,7 +576,7 @@ public class CirculationService : ICirculationService
             return MapReturnResponse(ret, penalty, null);
         }).ToArray();
 
-        return MappingHelpers.ToPagedResponse(items, request.Page, request.Size, total);
+        return MappingHelpers.ToPagedResponse(items, request.EffectivePage, request.EffectivePageSize, total);
     }
 
     public async Task<ReturnResponse> GetReturnAsync(long returnId, CancellationToken ct = default)
@@ -441,6 +613,19 @@ public class CirculationService : ICirculationService
             throw ApiException.BadRequest("INVALID_RETURN_TARGET", "Either loanId or copyCode must be provided.");
         }
 
+        var condition = request.ResolveCondition();
+        var notes = request.ResolveNotes();
+
+        var lockKey = effectiveLoanId.HasValue
+            ? $"loan:{effectiveLoanId.Value}"
+            : $"copycode:{request.CopyCode!.Trim().ToUpperInvariant()}";
+
+        using var inMemoryLock = _db.Database.IsSqlServer()
+            ? null
+            : await AcquireInMemoryLocksAsync(ct, lockKey);
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
         var loanQuery = _db.Loans
             .Include(l => l.Reader)
             .Include(l => l.Copy)
@@ -475,25 +660,41 @@ public class CirculationService : ICirculationService
         var now = DateTime.UtcNow;
         var today = DateOnly.FromDateTime(now);
         var daysOverdue = Math.Max(0, today.DayNumber - loan.DueDate.DayNumber);
-        var durationDays = Math.Max(0, today.DayNumber - DateOnly.FromDateTime(loan.LoanDate).DayNumber);
+        var previousStatus = loan.RenewalCount > 0 ? "RENEWED" : nameof(LoanStatus.ACTIVE);
+        var targetLoanStatus = condition == ReturnCondition.LOST
+            ? LoanStatus.LOST
+            : LoanStatus.RETURNED;
 
-        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+        if (_db.Database.IsSqlServer())
+        {
+            var affected = await _db.Loans
+                .Where(l => l.LoanId == loan.LoanId && l.Status == LoanStatus.ACTIVE)
+                .ExecuteUpdateAsync(s => s.SetProperty(l => l.Status, targetLoanStatus), ct);
+
+            if (affected != 1)
+            {
+                throw ApiException.Conflict("LOAN_ALREADY_CLOSED", $"Loan {loan.LoanId} is already closed.");
+            }
+
+            loan.Status = targetLoanStatus;
+            _db.Entry(loan).Property(l => l.Status).IsModified = false;
+        }
+        else
+        {
+            loan.Status = targetLoanStatus;
+        }
 
         var returnRecord = new Return
         {
             LoanId = loan.LoanId,
             ReturnDate = now,
-            ConditionOnReturn = request.ConditionOnReturn,
+            ConditionOnReturn = condition,
             DaysOverdue = daysOverdue,
             ReceivedBy = staffUserId,
-            Notes = request.Notes?.Trim()
+            Notes = notes
         };
 
-        loan.Status = request.ConditionOnReturn == ReturnCondition.LOST
-            ? LoanStatus.LOST
-            : LoanStatus.RETURNED;
-
-        loan.Copy.Status = request.ConditionOnReturn switch
+        loan.Copy.Status = condition switch
         {
             ReturnCondition.GOOD => CopyStatus.AVAILABLE,
             ReturnCondition.DAMAGED => CopyStatus.DAMAGED,
@@ -504,19 +705,42 @@ public class CirculationService : ICirculationService
 
         _db.Returns.Add(returnRecord);
 
+        if (daysOverdue > 0)
+        {
+            _db.LoanStatusHistories.Add(new LoanStatusHistory
+            {
+                LoanId = loan.LoanId,
+                FromStatus = previousStatus,
+                ToStatus = "OVERDUE",
+                ChangedAt = now.AddMilliseconds(-1),
+                ChangedBy = staffUserId,
+                Note = $"Loan was {daysOverdue} day(s) overdue at return"
+            });
+        }
+
+        _db.LoanStatusHistories.Add(new LoanStatusHistory
+        {
+            LoanId = loan.LoanId,
+            FromStatus = daysOverdue > 0 ? "OVERDUE" : previousStatus,
+            ToStatus = targetLoanStatus.ToString(),
+            ChangedAt = now,
+            ChangedBy = staffUserId,
+            Note = notes ?? $"Returned in {condition} condition"
+        });
+
         Penalty? primaryPenalty = null;
         if (daysOverdue > 0)
         {
             primaryPenalty = await CreateOrUpdateOverduePenaltyAsync(loan, daysOverdue, now, ct);
         }
 
-        if (request.ConditionOnReturn is ReturnCondition.DAMAGED or ReturnCondition.LOST)
+        if (condition is ReturnCondition.DAMAGED or ReturnCondition.LOST)
         {
             var conditionPenalty = new Penalty
             {
                 LoanId = loan.LoanId,
                 ReaderId = loan.ReaderId,
-                PenaltyType = request.ConditionOnReturn == ReturnCondition.LOST
+                PenaltyType = condition == ReturnCondition.LOST
                     ? PenaltyType.LOST
                     : PenaltyType.DAMAGED,
                 Amount = loan.Copy.Price ?? 0m,
@@ -529,7 +753,7 @@ public class CirculationService : ICirculationService
         }
 
         TriggeredReservationSummary? triggeredReservation = null;
-        if (request.ConditionOnReturn == ReturnCondition.GOOD)
+        if (condition == ReturnCondition.GOOD)
         {
             triggeredReservation = await AssignCopyToNextPendingReservationAsync(loan.Copy, now, ct);
         }
@@ -581,12 +805,12 @@ public class CirculationService : ICirculationService
         var total = await query.LongCountAsync(ct);
         var reservations = await query
             .OrderByDescending(r => r.ReservedAt)
-            .Skip(request.Page * request.Size)
-            .Take(request.Size)
+            .Skip(request.SkipCount)
+            .Take(request.EffectivePageSize)
             .ToListAsync(ct);
 
         var items = await MapReservationsAsync(reservations, ct);
-        return MappingHelpers.ToPagedResponse(items, request.Page, request.Size, total);
+        return MappingHelpers.ToPagedResponse(items, request.EffectivePage, request.EffectivePageSize, total);
     }
 
     public async Task<ReservationResponse> GetReservationAsync(
@@ -800,12 +1024,12 @@ public class CirculationService : ICirculationService
         var total = await query.LongCountAsync(ct);
         var penalties = await query
             .OrderByDescending(p => p.CalculatedAt)
-            .Skip(request.Page * request.Size)
-            .Take(request.Size)
+            .Skip(request.SkipCount)
+            .Take(request.EffectivePageSize)
             .ToListAsync(ct);
 
         var items = penalties.Select(p => MappingHelpers.ToPenaltyResponse(p, false)).ToArray();
-        return MappingHelpers.ToPagedResponse(items, request.Page, request.Size, total);
+        return MappingHelpers.ToPagedResponse(items, request.EffectivePage, request.EffectivePageSize, total);
     }
 
     public async Task<PenaltyResponse> GetPenaltyAsync(
@@ -912,6 +1136,12 @@ public class CirculationService : ICirculationService
         long staffUserId,
         CancellationToken ct = default)
     {
+        using var inMemoryLock = _db.Database.IsSqlServer()
+            ? null
+            : await AcquireInMemoryLocksAsync(ct, $"penalty:{penaltyId}");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
         var penalty = await _db.Penalties
             .FirstOrDefaultAsync(p => p.PenaltyId == penaltyId, ct)
             ?? throw ApiException.NotFound("PENALTY_NOT_FOUND", $"Penalty {penaltyId} was not found.");
@@ -921,12 +1151,34 @@ public class CirculationService : ICirculationService
             throw ApiException.Conflict("PENALTY_ALREADY_SETTLED", $"Penalty {penaltyId} is already {penalty.Status}.");
         }
 
-        penalty.Status = PenaltyStatus.WAIVED;
-        penalty.WaivedBy = staffUserId;
-        penalty.WaivedAt = DateTime.UtcNow;
-        penalty.WaiveReason = request.Reason.Trim();
+        var now = DateTime.UtcNow;
+        var reason = request.Reason.Trim();
 
-        await _db.SaveChangesAsync(ct);
+        if (_db.Database.IsSqlServer())
+        {
+            var affected = await _db.Penalties
+                .Where(p => p.PenaltyId == penaltyId && p.Status != PenaltyStatus.PAID && p.Status != PenaltyStatus.WAIVED)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(p => p.Status, PenaltyStatus.WAIVED)
+                    .SetProperty(p => p.WaivedBy, staffUserId)
+                    .SetProperty(p => p.WaivedAt, now)
+                    .SetProperty(p => p.WaiveReason, reason), ct);
+
+            if (affected != 1)
+            {
+                throw ApiException.Conflict("PENALTY_ALREADY_SETTLED", $"Penalty {penaltyId} is already settled.");
+            }
+        }
+        else
+        {
+            penalty.Status = PenaltyStatus.WAIVED;
+            penalty.WaivedBy = staffUserId;
+            penalty.WaivedAt = now;
+            penalty.WaiveReason = reason;
+            await _db.SaveChangesAsync(ct);
+        }
+
+        await transaction.CommitAsync(ct);
 
         return await GetPenaltyAsync(penaltyId, null, ct);
     }
@@ -937,6 +1189,23 @@ public class CirculationService : ICirculationService
         long staffUserId,
         CancellationToken ct = default)
     {
+        var amount = request.ResolveAmount();
+        var paymentMethod = request.ResolvePaymentMethod()
+            ?? throw ApiException.BadRequest("INVALID_PAYMENT_METHOD", "A valid payment method is required.");
+
+        using var inMemoryLock = _db.Database.IsSqlServer()
+            ? null
+            : await AcquireInMemoryLocksAsync(ct, $"penalty:{penaltyId}");
+
+        await using var transaction = await _db.Database.BeginTransactionAsync(ct);
+
+        if (_db.Database.IsSqlServer())
+        {
+            await _db.Database.ExecuteSqlInterpolatedAsync(
+                $"SELECT penalty_id FROM penalties WITH (UPDLOCK, HOLDLOCK) WHERE penalty_id = {penaltyId}",
+                ct);
+        }
+
         var penalty = await _db.Penalties
             .FirstOrDefaultAsync(p => p.PenaltyId == penaltyId, ct)
             ?? throw ApiException.NotFound("PENALTY_NOT_FOUND", $"Penalty {penaltyId} was not found.");
@@ -947,11 +1216,11 @@ public class CirculationService : ICirculationService
         }
 
         var outstanding = penalty.Amount - penalty.AmountPaid;
-        if (request.Amount > outstanding)
+        if (amount > outstanding)
         {
             throw ApiException.BadRequest(
                 "PAYMENT_EXCEEDS_BALANCE",
-                $"Payment amount ({request.Amount:F2}) exceeds remaining balance ({outstanding:F2}).");
+                $"Payment amount ({amount:F2}) exceeds remaining balance ({outstanding:F2}).");
         }
 
         if (!string.IsNullOrWhiteSpace(request.ReferenceNo))
@@ -967,20 +1236,21 @@ public class CirculationService : ICirculationService
         var payment = new Payment
         {
             PenaltyId = penalty.PenaltyId,
-            Amount = request.Amount,
-            PaymentMethod = request.PaymentMethod,
+            Amount = amount,
+            PaymentMethod = paymentMethod,
             PaymentDate = now,
             ReferenceNo = request.ReferenceNo?.Trim(),
             ReceivedBy = staffUserId
         };
 
-        penalty.AmountPaid += request.Amount;
+        penalty.AmountPaid += amount;
         penalty.Status = penalty.AmountPaid >= penalty.Amount
             ? PenaltyStatus.PAID
             : PenaltyStatus.PARTIALLY_PAID;
 
         _db.Payments.Add(payment);
         await _db.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
 
         var staff = await _db.Users.AsNoTracking().FirstAsync(u => u.UserId == staffUserId, ct);
 
@@ -1031,7 +1301,9 @@ public class CirculationService : ICirculationService
             .Include(l => l.Membership)
                 .ThenInclude(m => m.MembershipType)
             .Include(l => l.IssuedByUser)
-            .Include(l => l.Return);
+            .Include(l => l.Return)
+            .Include(l => l.StatusHistory)
+                .ThenInclude(h => h.ChangedByUser);
 
     private IQueryable<Return> BuildReturnQuery() =>
         _db.Returns
@@ -1133,10 +1405,27 @@ public class CirculationService : ICirculationService
                 CanRenew = canRenew,
                 RenewBlockReason = blockReason,
                 IssuedBy = MappingHelpers.ToUserSummary(loan.IssuedByUser),
-                ReturnedAt = loan.Return?.ReturnDate
+                ReturnedAt = loan.Return?.ReturnDate,
+                StatusHistory = loan.StatusHistory
+                    .OrderBy(h => h.ChangedAt)
+                    .ThenBy(h => h.HistoryId)
+                    .Select(MapStatusHistoryItem)
+                    .ToArray()
             };
         }).ToList();
     }
+
+    private static LoanStatusHistoryItem MapStatusHistoryItem(LoanStatusHistory h) => new()
+    {
+        HistoryId = h.HistoryId,
+        LoanId = h.LoanId,
+        FromStatus = h.FromStatus,
+        ToStatus = h.ToStatus,
+        ChangedAt = h.ChangedAt,
+        ChangedByUserId = h.ChangedBy,
+        ChangedBy = h.ChangedByUser?.FullName,
+        Note = h.Note
+    };
 
     private async Task<List<ReservationResponse>> MapReservationsAsync(List<Reservation> reservations, CancellationToken ct)
     {
@@ -1287,6 +1576,22 @@ public class CirculationService : ICirculationService
         {
             pending[i].QueuePosition = i + 1;
         }
+    }
+
+    private async Task<Copy> ResolveCopyAsync(long? copyId, string? copyCode, CancellationToken ct)
+    {
+        Copy? copy = null;
+        if (copyId.HasValue)
+        {
+            copy = await _db.Copies.AsNoTracking().FirstOrDefaultAsync(c => c.CopyId == copyId.Value, ct);
+        }
+        else if (!string.IsNullOrWhiteSpace(copyCode))
+        {
+            var normalized = copyCode.Trim().ToUpperInvariant();
+            copy = await _db.Copies.AsNoTracking().FirstOrDefaultAsync(c => c.CopyCode == normalized, ct);
+        }
+
+        return copy ?? throw ApiException.NotFound("COPY_NOT_FOUND", "Specified copy was not found.");
     }
 
     private async Task<Reader> ResolveReaderAsync(long? readerId, string? cardNumber, CancellationToken ct)

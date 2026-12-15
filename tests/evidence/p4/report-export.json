@@ -2,7 +2,7 @@
   "fromDate": "2026-06-15",
   "toDate": "2026-12-15",
   "categoryId": null,
-  "generatedAt": "2026-12-15T12:44:45.5300224Z",
+  "generatedAt": "2026-12-15T15:53:47.6160148Z",
   "kpis": {
     "activeLoans": 5,
     "overdueLoans": 2,
@@ -2948,7 +2948,7 @@
     },
     {
       "categoryId": 408,
-      "categoryName": "QA Category P4 1215124434",
+      "categoryName": "QA Category P4 1215155333",
       "totalCopies": 0,
       "availableCopies": 0,
       "loanCount": 0,

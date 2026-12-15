@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LibraryReport fromDate="2026-06-15" toDate="2026-12-15" generatedAt="2026-12-15T12:44:45Z">
+<LibraryReport fromDate="2026-06-15" toDate="2026-12-15" generatedAt="2026-12-15T15:53:48Z">
   <Kpis>
     <ActiveLoans>5</ActiveLoans>
     <OverdueLoans>2</OverdueLoans>
@@ -2565,7 +2565,7 @@
       <OverdueCount>0</OverdueCount>
     </Category>
     <Category categoryId="408">
-      <CategoryName>QA Category P4 1215124434</CategoryName>
+      <CategoryName>QA Category P4 1215155333</CategoryName>
       <TotalCopies>0</TotalCopies>
       <AvailableCopies>0</AvailableCopies>
       <LoanCount>0</LoanCount>

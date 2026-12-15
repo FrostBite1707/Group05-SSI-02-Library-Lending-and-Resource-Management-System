@@ -18,12 +18,32 @@ public class ReservationsController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index()
+    public async Task<IActionResult> Index(string? status, int page = 1, int pageSize = 15)
     {
-        var vm = new ReservationListViewModel();
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var vm = new ReservationListViewModel
+        {
+            StatusFilter = status,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        var parts = new List<string>
+        {
+            $"page={page}",
+            $"pageSize={pageSize}"
+        };
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            parts.Add($"status={Uri.EscapeDataString(status.Trim())}");
+        }
+
         try
         {
-            vm.Reservations = await _apiClient.GetAsync<List<ReservationDto>>("reservations") ?? new();
+            vm.Result = await _apiClient.GetPagedAsync<ReservationDto>($"reservations?{string.Join('&', parts)}");
+            vm.Reservations = vm.Result.Items;
         }
         catch (ApiException ex)
         {
@@ -39,7 +59,7 @@ public class ReservationsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(int? readerId, int bookId)
+    public async Task<IActionResult> Create(long? readerId, long bookId)
     {
         if (bookId <= 0)
         {
@@ -48,7 +68,7 @@ public class ReservationsController : Controller
         }
 
         var currentUser = _authService.GetCurrentUser();
-        var effectiveReaderId = currentUser.Role == "Reader"
+        long? effectiveReaderId = currentUser.Role == "Reader"
             ? currentUser.ReaderId
             : readerId;
 
@@ -81,7 +101,7 @@ public class ReservationsController : Controller
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    public async Task<IActionResult> Cancel(int id)
+    public async Task<IActionResult> Cancel(long id)
     {
         try
         {
@@ -103,6 +123,10 @@ public class ReservationsController : Controller
 
 public class ReservationListViewModel
 {
+    public PagedResult<ReservationDto> Result { get; set; } = new();
     public List<ReservationDto> Reservations { get; set; } = new();
+    public string? StatusFilter { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 15;
     public string? ErrorMessage { get; set; }
 }

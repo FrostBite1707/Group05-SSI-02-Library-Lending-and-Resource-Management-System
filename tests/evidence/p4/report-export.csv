@@ -2,7 +2,7 @@ Section,KeyOrId,NameOrTitle,Metric1,Metric2,Metric3,Metric4
 Metadata,FromDate,2026-06-15,,,,
 Metadata,ToDate,2026-12-15,,,,
 Metadata,CategoryId,All,,,,
-Metadata,GeneratedAt,2026-12-15T12:44:45Z,,,,
+Metadata,GeneratedAt,2026-12-15T15:53:47Z,,,,
 KPI,ActiveLoans,Active Loans,5,,,
 KPI,OverdueLoans,Overdue Loans,2,,,
 KPI,AvailableCopies,Available Copies,12,,,
@@ -378,7 +378,7 @@ CategorySummary,336,Prisons,0,0,0,0
 CategorySummary,209,Psychologie,0,0,0,0
 CategorySummary,76,Psychology,0,0,0,0
 CategorySummary,381,"Psychology, Applied",0,0,0,0
-CategorySummary,408,QA Category P4 1215124434,0,0,0,0
+CategorySummary,408,QA Category P4 1215155333,0,0,0,0
 CategorySummary,166,Readers,0,0,0,0
 CategorySummary,275,Reducing diets,0,0,0,0
 CategorySummary,19,Reference,0,0,0,0

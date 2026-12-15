@@ -1254,7 +1254,59 @@ public static partial class DbSeeder
             IssuedBy = librarian.UserId
         };
 
-        db.Loans.AddRange(loan1, loan2, loan3, loan4, loan5, loan6, loan7, loan8, loan9, loan10, loan11);
+        var seededLoans = new[] { loan1, loan2, loan3, loan4, loan5, loan6, loan7, loan8, loan9, loan10, loan11 };
+        foreach (var seededLoan in seededLoans)
+        {
+            seededLoan.StatusHistory.Add(new LoanStatusHistory
+            {
+                FromStatus = null,
+                ToStatus = nameof(LoanStatus.ACTIVE),
+                ChangedAt = seededLoan.LoanDate,
+                ChangedBy = seededLoan.IssuedBy,
+                Note = "Seeded loan created"
+            });
+
+            var lastStatus = nameof(LoanStatus.ACTIVE);
+            foreach (var renewal in seededLoan.Renewals.OrderBy(r => r.RenewalNumber))
+            {
+                seededLoan.StatusHistory.Add(new LoanStatusHistory
+                {
+                    FromStatus = lastStatus,
+                    ToStatus = "RENEWED",
+                    ChangedAt = renewal.RenewedAt,
+                    ChangedBy = renewal.ProcessedBy,
+                    Note = $"Renewal #{renewal.RenewalNumber}: extended to {renewal.NewDueDate:yyyy-MM-dd}"
+                });
+                lastStatus = "RENEWED";
+            }
+
+            if (seededLoan.Return is not null)
+            {
+                if (seededLoan.Return.DaysOverdue > 0)
+                {
+                    seededLoan.StatusHistory.Add(new LoanStatusHistory
+                    {
+                        FromStatus = lastStatus,
+                        ToStatus = "OVERDUE",
+                        ChangedAt = seededLoan.Return.ReturnDate.AddMilliseconds(-1),
+                        ChangedBy = seededLoan.Return.ReceivedBy,
+                        Note = $"Loan was {seededLoan.Return.DaysOverdue} day(s) overdue at return"
+                    });
+                    lastStatus = "OVERDUE";
+                }
+
+                seededLoan.StatusHistory.Add(new LoanStatusHistory
+                {
+                    FromStatus = lastStatus,
+                    ToStatus = seededLoan.Status.ToString(),
+                    ChangedAt = seededLoan.Return.ReturnDate,
+                    ChangedBy = seededLoan.Return.ReceivedBy,
+                    Note = seededLoan.Return.Notes ?? $"Returned in {seededLoan.Return.ConditionOnReturn} condition"
+                });
+            }
+        }
+
+        db.Loans.AddRange(seededLoans);
         await db.SaveChangesAsync();
 
         // 3. Penalties & Payments

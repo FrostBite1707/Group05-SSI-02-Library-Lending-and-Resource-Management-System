@@ -160,6 +160,7 @@ def run(c: Ctx, fe: str, env: dict) -> None:
             "Penalties",
             "XmlCatalog",
             "Dashboard",
+            "Users",  # màn hình quản lý người dùng (Admin) thêm ở main 32412fc
         },
         "librarian": {
             "Books",
@@ -209,13 +210,14 @@ def run(c: Ctx, fe: str, env: dict) -> None:
         anon[0] == 302 and "/Account/Login" in (anon[1].get("Location") or ""),
     )
     # màn hình nghiệp vụ render được dữ liệu, không báo lỗi
+    # Marker phải ổn định khi thứ tự sắp xếp/phân trang đổi: dùng tìm kiếm hoặc dữ liệu ở trang 1
     screens = {
-        ("librarian", "/Books"): "Clean Code",
+        ("librarian", "/Books?q=Clean%20Code"): "Clean Code",
         ("librarian", "/Readers"): "Demo Reader",
         ("librarian", "/Loans"): "LIB-",
         ("librarian", "/Reservations"): "Designing Data-Intensive",
-        ("librarian", "/Penalties"): "Design Patterns",
-        ("librarian", "/CatalogMeta"): "Robert C. Martin",
+        ("librarian", "/Penalties"): "Demo Reader",
+        ("librarian", "/CatalogMeta"): "Authors (",
         ("manager", "/Dashboard"): "Active",
         ("librarian", "/XmlCatalog"): "Import",
         ("reader", "/Loans"): "Clean Code",

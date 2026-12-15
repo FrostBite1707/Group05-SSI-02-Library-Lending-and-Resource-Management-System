@@ -16,16 +16,32 @@ public class PenaltiesController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Index(string? status)
+    public async Task<IActionResult> Index(string? status, int page = 1, int pageSize = 15)
     {
-        var vm = new PenaltyListViewModel { StatusFilter = status };
-        var path = string.IsNullOrWhiteSpace(status)
-            ? "penalties"
-            : $"penalties?status={Uri.EscapeDataString(status)}";
+        page = Math.Max(1, page);
+        pageSize = Math.Clamp(pageSize, 1, 100);
+
+        var vm = new PenaltyListViewModel
+        {
+            StatusFilter = status,
+            Page = page,
+            PageSize = pageSize
+        };
+
+        var parts = new List<string>
+        {
+            $"page={page}",
+            $"pageSize={pageSize}"
+        };
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            parts.Add($"status={Uri.EscapeDataString(status.Trim())}");
+        }
 
         try
         {
-            vm.Penalties = await _apiClient.GetAsync<List<PenaltyDto>>(path) ?? new();
+            vm.Result = await _apiClient.GetPagedAsync<PenaltyDto>($"penalties?{string.Join('&', parts)}");
+            vm.Penalties = vm.Result.Items;
         }
         catch (ApiException ex)
         {
@@ -42,7 +58,7 @@ public class PenaltiesController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> Pay(int id, decimal paidAmount, string method = "Cash")
+    public async Task<IActionResult> Pay(long id, decimal paidAmount, string method = "CASH")
     {
         if (paidAmount <= 0)
         {
@@ -50,14 +66,22 @@ public class PenaltiesController : Controller
             return RedirectToAction(nameof(Index));
         }
 
+        var paymentMethod = method.Trim().ToUpperInvariant();
+        if (paymentMethod is not ("CASH" or "CARD" or "TRANSFER" or "ONLINE"))
+        {
+            paymentMethod = "CASH";
+        }
+
         try
         {
             await _apiClient.PostAsync<object, object>($"penalties/{id}/pay", new
             {
+                amount = paidAmount,
                 paidAmount,
-                method
+                paymentMethod,
+                method = paymentMethod
             });
-            TempData["SuccessMessage"] = $"Penalty #{id} paid successfully.";
+            TempData["SuccessMessage"] = $"Penalty #{id} payment recorded successfully.";
         }
         catch (ApiException ex)
         {
@@ -74,11 +98,12 @@ public class PenaltiesController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "LibraryManager")]
-    public async Task<IActionResult> Waive(int id, string reason)
+    public async Task<IActionResult> Waive(long id, string reason)
     {
-        if (string.IsNullOrWhiteSpace(reason))
+        var trimmed = reason?.Trim() ?? string.Empty;
+        if (trimmed.Length < 1 || trimmed.Length > 255)
         {
-            TempData["ErrorMessage"] = "A waive reason is required.";
+            TempData["ErrorMessage"] = "Waive reason must be between 1 and 255 characters.";
             return RedirectToAction(nameof(Index));
         }
 
@@ -86,7 +111,7 @@ public class PenaltiesController : Controller
         {
             await _apiClient.PostAsync<object, object>($"penalties/{id}/waive", new
             {
-                reason = reason.Trim()
+                reason = trimmed
             });
             TempData["SuccessMessage"] = $"Penalty #{id} waived.";
         }
@@ -105,7 +130,10 @@ public class PenaltiesController : Controller
 
 public class PenaltyListViewModel
 {
+    public PagedResult<PenaltyDto> Result { get; set; } = new();
     public List<PenaltyDto> Penalties { get; set; } = new();
     public string? StatusFilter { get; set; }
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 15;
     public string? ErrorMessage { get; set; }
 }

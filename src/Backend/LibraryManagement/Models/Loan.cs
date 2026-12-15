@@ -60,5 +60,6 @@ public class Loan
     public Return? Return { get; set; }
     public ICollection<Renewal> Renewals { get; set; } = new List<Renewal>();
     public ICollection<Penalty> Penalties { get; set; } = new List<Penalty>();
+    public ICollection<LoanStatusHistory> StatusHistory { get; set; } = new List<LoanStatusHistory>();
 }
 

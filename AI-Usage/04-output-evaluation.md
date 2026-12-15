@@ -221,7 +221,7 @@ Ghi nhận quá trình các thành viên (**TV1**, **TV2**, **TV3**) đánh giá
 
 ---
 
-## `AI-TV4-001` — Đánh giá Test Plan, Runner & kết quả Phase 2 (`2026-12-15`, `TV4`)
+## `AI-TV4-003` — Đánh giá Test Plan, Runner & kết quả Phase 2 (`2026-12-15`, `TV4`)
 
 - **Điểm đạt yêu cầu (AI tự kiểm, chờ TV4 xác nhận):** Bao phủ 5/5 business rules, 4 roles + Anonymous, concurrency (a)–(c) theo `TV4-P2-T5` và thêm pay-vs-waive, double-return; mọi kết quả lấy từ output thật; không commit mật khẩu (dùng `.env` bị ignore); runner không đụng DB của thành viên khác (DB QA riêng).
 - **Điểm AI đã tự sửa trong quá trình làm (cần TV4 biết khi bảo vệ):**
@@ -234,7 +234,7 @@ Ghi nhận quá trình các thành viên (**TV1**, **TV2**, **TV3**) đánh giá
 
 ---
 
-## `AI-TV4-002` — Đánh giá runner & kết quả Phase 3–4 (`2026-12-15`, `TV4`)
+## `AI-TV4-004` — Đánh giá runner & kết quả Phase 3–4 (`2026-12-15`, `TV4`)
 
 - **Điểm đạt yêu cầu (AI tự kiểm, chờ TV4 xác nhận):** SQL tính tay viết độc lập với LINQ của `ReportService` (đối chiếu thật, không chép công thức); validate XSD bằng công cụ độc lập (`xmllint`, không dùng `XmlSchemaSet` của Backend); Phase 4 chạy trên Seed Data gốc chưa có dữ liệu test.
 - **Điểm AI đã tự sửa:** (1) runner sinh email trùng giữa Phase 3 và 4 → lần chạy P3 đầu bị ngắt, kết quả bị loại; (2) case `TC-XML-002` trong lần chạy lại thứ nhất fail do DB đã có file mẫu từ lần bị ngắt → chạy lại trên DB mới; (3) Expected nhóm Boundary đổi từ contract v1.0 sang giới hạn thật (ví dụ `fullName` 120 chứ không phải 150).
@@ -244,10 +244,20 @@ Ghi nhận quá trình các thành viên (**TV1**, **TV2**, **TV3**) đánh giá
 
 ---
 
-## `AI-TV4-003` — Đánh giá tập dượt E2E local (`2026-12-15`, `TV4`)
+## `AI-TV4-005` — Đánh giá tập dượt E2E local (`2026-12-15`, `TV4`)
 
 - **Điểm đạt (AI tự kiểm):** Đi qua đúng tầng Frontend (không gọi thẳng API) để kiểm luồng người dùng; xác minh kết quả bằng DB/API độc lập; ghi rõ đây là tập dượt, không đánh dấu `TC-E2E-*` là đã chạy.
 - **Điểm AI đã tự sửa:** (1) lấy antiforgery token từ trang lỗi 500 → POST bị `400` giả; (2) đếm alert nằm trong `<script>`/`d-none` của Dashboard → báo lỗi giả; (3) test `401` ban đầu dùng trang đang lỗi 500 làm mốc "trước khi khóa".
 - **Điểm cần TV4 soát:** Chạy FE bằng `DOTNET_ROLL_FORWARD=Major` (runtime 10 thay vì 8) — nên chạy lại trên máy có .NET 8 hoặc Docker `frontend` để chắc không có khác biệt runtime; 390px/loading chưa kiểm (cần trình duyệt).
+- **Hành động chỉnh sửa hoặc từ chối:** `Pending`.
+- **Kết luận đánh giá:** `Pending`
+
+---
+
+## `AI-TV4-006` — Đánh giá regression & hợp nhất sau PR #8 (`2026-12-15`, `TV4`)
+
+- **Điểm đạt (AI tự kiểm):** Không chép số liệu của PR #8 mà chạy lại độc lập; mỗi phase một DB mới; so trước/sau theo từng Test ID; tự chạy `dotnet test` để xác nhận 45/45 thay vì trích dẫn.
+- **Điểm AI đã tự sửa:** (1) `TC-BND-018` chuyển Fail do rule đổi `5..255 → 1..255` có chủ đích — viết lại case theo rule mới (thêm biên rỗng/khoảng trắng), giữ kết quả cũ làm bằng chứng "trước"; (2) `TC-LOC-002/005` Fail giả do Admin có thêm menu `Users` và marker phụ thuộc thứ tự sắp xếp — kiểm HTML thật rồi mới sửa runner; (3) `TC-RET-004` trước chỉ kiểm có key "history" — siết thành kiểm chuỗi `ACTIVE → … → RETURNED`; (4) `TC-SEC-018`, `TC-PEN-002` đổi expected theo contract mới (có ghi lý do, đóng BUG-06/07 theo contract chứ không theo code).
+- **Điểm cần TV4 soát:** Cách gộp `test-plan.md` (giữ v1.3, PR #8 qua §10 + git); trạng thái phase trong plan (P2/P4 để `IN PROGRESS` vì BUG-05, BUG-15 chạm tiêu chí nghiệm thu); `TC-SEC-019` có thao tác tự hạ quyền Admin (runner tự khôi phục qua SQL nếu guard hỏng — chỉ chạy trên DB QA); OQ-07.
 - **Hành động chỉnh sửa hoặc từ chối:** `Pending`.
 - **Kết luận đánh giá:** `Pending`

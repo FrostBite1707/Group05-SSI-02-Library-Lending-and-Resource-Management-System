@@ -1,12 +1,12 @@
 {
   "meta": {
-    "run": "1215124434",
+    "run": "1215155333",
     "phase": "4",
     "base": "http://localhost:5204",
-    "finishedUtc": "2026-12-15T12:44:47.894077+00:00",
-    "durationSec": 12.8,
+    "finishedUtc": "2026-12-15T15:53:51.820167+00:00",
+    "durationSec": 16.9,
     "summary": {
-      "Pass": 13,
+      "Pass": 14,
       "Fail": 1,
       "Blocked": 1
     }
@@ -191,6 +191,15 @@
       "title": "Tạo 1 loan mới -> KPI cập nhật",
       "expected": "activeLoans +1, availableCopies -1, monthly tháng hiện tại +1",
       "actual": "loan 201; active 5->6; available 13->12; month 2->3",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-016",
+      "title": "Export CSV với tiêu đề bắt đầu bằng = + - @ (CWE-1236)",
+      "expected": "Mọi ô chứa các tiêu đề này được thêm tiền tố ' (không thực thi công thức)",
+      "actual": "200; {\"=SUM(A1)\": [\"'=SUM(A1) 1215155333-5\"], \"+1+1\": [\"'+1+1 1215155333-7\"], \"-2+3\": [\"'-2+3 1215155333-9\"], \"@cmd\": [\"'@cmd 1215155333-11\"]}",
       "result": "Pass",
       "note": "",
       "evidence": null

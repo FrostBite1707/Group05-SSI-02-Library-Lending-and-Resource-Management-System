@@ -535,6 +535,82 @@ def t_auth(c: Ctx):
     )
     r2 = api.call("POST", "/auth/register", body=dict(body, email=f"{uname}x@qa.local"))
     R.add("TC-AUTH-006", "Register trùng username", "409", st(r2), r2.status == 409, short(r2))
+    # Revision 1 (main 32412fc): register tự tạo membership Standard -> mượn được ngay
+    rid = r.j("user", "readerId")
+    if rid:
+        _, codes = c.make_book(1, "QA RegBorrow")
+        ln = c.loan(rid, codes[0])
+        R.add(
+            "TC-AUTH-007",
+            "Độc giả vừa tự đăng ký mượn sách ngay",
+            "201 (có membership ACTIVE Standard tự tạo)",
+            st(ln),
+            ln.status == 201,
+            short(ln),
+        )
+
+
+def t_admin_users(c: Ctx):
+    """Admin PUT /users/{id}/role|status + chặn tự hạ quyền / tự khóa (main 32412fc)."""
+    api, R, t = c.api, c.res, c.tok
+    adm = t["admin"]
+    uname = f"qastaff{RUN}"
+    pwd = "Qa@Staff2026x"
+    cu = api.call(
+        "POST",
+        "/users",
+        adm,
+        {
+            "roleName": "LIBRARIAN",
+            "username": uname,
+            "password": pwd,
+            "fullName": "QA Staff",
+            "email": f"{uname}@qa.local",
+        },
+    )
+    uid = cu.j("userId")
+    old_tok = api.call("POST", "/auth/login", body={"username": uname, "password": pwd}).j(
+        "accessToken"
+    )
+    role = api.call("PUT", f"/users/{uid}/role", adm, {"role": "LIBRARY_MANAGER"})
+    off = api.call("PUT", f"/users/{uid}/status", adm, {"isActive": False})
+    stale = api.call("GET", "/auth/me", old_tok)
+    by_lib = api.call("PUT", f"/users/{uid}/role", t["librarian"], {"role": "ADMINISTRATOR"})
+    me_id = c.me["admin"].get("userId")
+    self_role = api.call("PUT", f"/users/{me_id}/role", adm, {"role": "LIBRARIAN"})
+    self_off = api.call("PUT", f"/users/{me_id}/status", adm, {"isActive": False})
+    if (self_role.status == 200 or self_off.status == 200) and c.sql.enabled:
+        c.sql.q(
+            "UPDATE users SET is_active = 1, role_id = (SELECT role_id FROM roles WHERE "
+            f"role_name = 'ADMINISTRATOR') WHERE user_id = {int(me_id)}"
+        )
+    still = api.call("GET", "/auth/me", adm)
+    res = {
+        "create": cu.status,
+        "role->MANAGER": f"{role.status} {role.j('roleName')}",
+        "status->inactive": off.status,
+        "token cũ sau khóa": stale.status,
+        "librarian đổi role": by_lib.status,
+        "tự hạ quyền": st(self_role),
+        "tự khóa": st(self_off),
+        "admin sau đó /me": f"{still.status} {still.j('roleName')}",
+    }
+    R.add(
+        "TC-SEC-019",
+        "Admin đổi role/status user khác; chặn tự hạ quyền & tự khóa",
+        "201; 200 LIBRARY_MANAGER; 200; 401; 403; 409; 409; admin vẫn 200 ADMINISTRATOR",
+        json.dumps(res, ensure_ascii=False),
+        cu.status == 201
+        and role.status == 200
+        and role.j("roleName") == "LIBRARY_MANAGER"
+        and off.status == 200
+        and stale.status == 401
+        and by_lib.status == 403
+        and self_role.status == 409
+        and self_off.status == 409
+        and still.status == 200
+        and still.j("roleName") == "ADMINISTRATOR",
+    )
 
 
 def t_security(c: Ctx, fx: dict):
@@ -556,16 +632,14 @@ def t_security(c: Ctx, fx: dict):
     r = api.call("GET", "/users", t["librarian"])
     R.add("TC-SEC-005", "Librarian GET /users", "403", st(r), r.status == 403, short(r))
     r = api.call("GET", "/users", t["manager"])
+    w = api.call("PUT", "/users/1/status", t["manager"], {"isActive": True})
     R.add(
         "TC-SEC-018",
-        "LibraryManager GET /users (contract: chỉ Administrator)",
-        "403",
-        st(r),
-        r.status == 403,
-        short(r),
-        note=""
-        if r.status == 403
-        else "Lệch contract §2: UsersController cho phép LIBRARY_MANAGER đọc danh sách users",
+        "LibraryManager GET /users (contract main 32412fc: được đọc) / PUT status",
+        "200 / 403",
+        f"{st(r)} / {st(w)}",
+        r.status == 200 and w.status == 403,
+        short(w),
     )
     # SEC-006 lock / unlock
     victim = c.make_reader(login=True)
@@ -1055,12 +1129,14 @@ def t_lending(c: Ctx):
     R.add("TC-RET-002", "Trả lần 2", "409", st(r), r.status == 409, short(r))
     # status history
     g = api.call("GET", f"/loans/{lid}", lib)
-    has_hist = isinstance(g.body, dict) and any("histor" in k.lower() for k in g.body)
+    hist = g.j("statusHistory") if isinstance(g.body, dict) else None
+    chain = [h.get("toStatus") for h in hist] if isinstance(hist, list) else None
+    has_hist = bool(chain) and chain[0] == "ACTIVE" and chain[-1] == "RETURNED"
     R.add(
         "TC-RET-004",
         "GET /loans/{id} có statusHistory (REQ-HIST)",
-        "có statusHistory (Active->Renewed->Returned)",
-        f"keys={sorted(g.body.keys()) if isinstance(g.body, dict) else g.status}",
+        "statusHistory theo thứ tự ACTIVE -> (RENEWED) -> RETURNED",
+        f"chain={chain}" if chain is not None else f"không có statusHistory ({g.status})",
         has_hist,
         note=""
         if has_hist
@@ -1305,14 +1381,10 @@ def t_penalties(c: Ctx):
     R.add(
         "TC-PEN-002",
         "Trả thiếu (5/12) và trả thừa (20/12)",
-        "contract full-payment-only: 400 / 400",
+        "contract (main 32412fc) cho trả từng phần: 201 PARTIALLY_PAID / thừa 400",
         f"thiếu {st(part)} ({part.j('penaltyStatus')}) / thừa {st(over)}",
-        part.status == 400 and over.status == 400,
+        part.status == 201 and part.j("penaltyStatus") == "PARTIALLY_PAID" and over.status == 400,
         short(part),
-        note=""
-        if part.status == 400
-        else "Backend cho phép trả từng phần (PARTIALLY_PAID) — lệch quyết định đề xuất OQ thanh "
-        "toán toàn phần; cần nhóm chốt",
     )
     rem = part.j("remainingBalance") if part.status in (200, 201) else 12
     full = api.call(
@@ -1666,6 +1738,7 @@ def main() -> int:
         ("smoke", lambda: t_smoke(c)),
         ("auth", lambda: t_auth(c)),
         ("security", lambda: t_security(c, fx)),
+        ("admin-users", lambda: t_admin_users(c)),
         ("catalogue", lambda: t_catalogue(c)),
         ("readers", lambda: t_readers(c)),
         ("lending", lambda: t_lending(c)),

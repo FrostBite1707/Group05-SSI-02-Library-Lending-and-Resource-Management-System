@@ -38,8 +38,8 @@ public class AuthorsController : ControllerBase
         var total = await query.LongCountAsync(ct);
         var items = await query
             .OrderBy(a => a.FullName)
-            .Skip(paging.Page * paging.Size)
-            .Take(paging.Size)
+            .Skip(paging.SkipCount)
+            .Take(paging.EffectivePageSize)
             .Select(a => new AuthorResponse
             {
                 AuthorId = a.AuthorId,
@@ -49,7 +49,7 @@ public class AuthorsController : ControllerBase
             })
             .ToListAsync(ct);
 
-        return Ok(MappingHelpers.ToPagedResponse(items, paging.Page, paging.Size, total));
+        return Ok(MappingHelpers.ToPagedResponse(items, paging.EffectivePage, paging.EffectivePageSize, total));
     }
 
     [HttpGet("{id:long}")]
@@ -69,7 +69,7 @@ public class AuthorsController : ControllerBase
     {
         var author = new Author
         {
-            FullName = request.FullName.Trim(),
+            FullName = request.ResolveFullName(),
             Biography = request.Biography?.Trim(),
             BirthYear = request.BirthYear
         };
@@ -89,9 +89,10 @@ public class AuthorsController : ControllerBase
         var author = await _db.Authors.FirstOrDefaultAsync(a => a.AuthorId == id, ct)
             ?? throw ApiException.NotFound("AUTHOR_NOT_FOUND", $"Author {id} was not found.");
 
-        if (!string.IsNullOrWhiteSpace(request.FullName))
+        var resolvedName = request.ResolveFullName();
+        if (!string.IsNullOrWhiteSpace(resolvedName))
         {
-            author.FullName = request.FullName.Trim();
+            author.FullName = resolvedName;
         }
 
         if (request.Biography is not null)

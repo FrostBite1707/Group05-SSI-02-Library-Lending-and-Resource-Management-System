@@ -345,6 +345,54 @@ namespace LibraryManagement.Migrations
                         });
                 });
 
+            modelBuilder.Entity("LibraryManagement.Models.LoanStatusHistory", b =>
+                {
+                    b.Property<long>("HistoryId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("history_id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("HistoryId"));
+
+                    b.Property<DateTime>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasColumnName("changed_at")
+                        .HasDefaultValueSql("GETUTCDATE()");
+
+                    b.Property<long?>("ChangedBy")
+                        .HasColumnType("bigint")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("FromStatus")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("from_status");
+
+                    b.Property<long>("LoanId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("loan_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("ToStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasColumnName("to_status");
+
+                    b.HasKey("HistoryId");
+
+                    b.HasIndex("ChangedBy");
+
+                    b.HasIndex("LoanId", "ChangedAt");
+
+                    b.ToTable("loan_status_history");
+                });
+
             modelBuilder.Entity("LibraryManagement.Models.Membership", b =>
                 {
                     b.Property<long>("MembershipId")
@@ -1109,6 +1157,24 @@ namespace LibraryManagement.Migrations
                     b.Navigation("Reservation");
                 });
 
+            modelBuilder.Entity("LibraryManagement.Models.LoanStatusHistory", b =>
+                {
+                    b.HasOne("LibraryManagement.Models.User", "ChangedByUser")
+                        .WithMany()
+                        .HasForeignKey("ChangedBy")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("LibraryManagement.Models.Loan", "Loan")
+                        .WithMany("StatusHistory")
+                        .HasForeignKey("LoanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ChangedByUser");
+
+                    b.Navigation("Loan");
+                });
+
             modelBuilder.Entity("LibraryManagement.Models.Membership", b =>
                 {
                     b.HasOne("LibraryManagement.Models.MembershipType", "MembershipType")
@@ -1300,6 +1366,8 @@ namespace LibraryManagement.Migrations
                     b.Navigation("Renewals");
 
                     b.Navigation("Return");
+
+                    b.Navigation("StatusHistory");
                 });
 
             modelBuilder.Entity("LibraryManagement.Models.Membership", b =>

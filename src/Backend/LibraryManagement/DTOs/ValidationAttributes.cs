@@ -14,6 +14,11 @@ public sealed partial class Isbn13Attribute : ValidationAttribute
     {
     }
 
+    public static string NormalizeIsbn(string isbn) =>
+        isbn.Replace("-", string.Empty, StringComparison.Ordinal)
+            .Replace(" ", string.Empty, StringComparison.Ordinal)
+            .Trim();
+
     protected override ValidationResult? IsValid(object? value, ValidationContext validationContext)
     {
         if (value is null)
@@ -21,7 +26,13 @@ public sealed partial class Isbn13Attribute : ValidationAttribute
             return ValidationResult.Success;
         }
 
-        if (value is not string isbn || !Isbn13Pattern().IsMatch(isbn))
+        if (value is not string rawIsbn)
+        {
+            return new ValidationResult(ErrorMessage, [validationContext.MemberName ?? "Isbn"]);
+        }
+
+        var isbn = NormalizeIsbn(rawIsbn);
+        if (!Isbn13Pattern().IsMatch(isbn))
         {
             return new ValidationResult(ErrorMessage, [validationContext.MemberName ?? "Isbn"]);
         }

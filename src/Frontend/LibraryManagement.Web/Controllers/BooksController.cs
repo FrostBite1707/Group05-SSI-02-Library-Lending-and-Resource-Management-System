@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using LibraryManagement.Web.Filters;
 using LibraryManagement.Web.Models;
 using LibraryManagement.Web.Services;
@@ -18,8 +19,8 @@ public class BooksController : Controller
     [HttpGet]
     public async Task<IActionResult> Index(
         string? q,
-        int? categoryId,
-        int? publisherId,
+        long? categoryId,
+        long? publisherId,
         bool availableOnly = false,
         string sortBy = "title",
         string sortDir = "asc",
@@ -28,6 +29,8 @@ public class BooksController : Controller
     {
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 100);
+        sortBy = sortBy is "title" or "publicationYear" or "year" or "popularity" ? sortBy : "title";
+        sortDir = string.Equals(sortDir, "desc", StringComparison.OrdinalIgnoreCase) ? "desc" : "asc";
 
         var vm = new BookListViewModel
         {
@@ -51,7 +54,16 @@ public class BooksController : Controller
 
         if (!string.IsNullOrWhiteSpace(q))
         {
-            queryParts.Add($"q={Uri.EscapeDataString(q.Trim())}");
+            var trimmedQ = q.Trim();
+            var normalizedIsbnQuery = Regex.Replace(trimmedQ, @"[\s\-]", "");
+            if (Regex.IsMatch(normalizedIsbnQuery, @"^97[89][0-9]{10}$"))
+            {
+                queryParts.Add($"isbn={Uri.EscapeDataString(normalizedIsbnQuery)}");
+            }
+            else
+            {
+                queryParts.Add($"q={Uri.EscapeDataString(trimmedQ)}");
+            }
         }
 
         if (categoryId.HasValue)
@@ -71,10 +83,15 @@ public class BooksController : Controller
 
         try
         {
-            vm.Categories = await _apiClient.GetAsync<List<CategoryDto>>("categories") ?? new();
-            vm.Publishers = await _apiClient.GetAsync<List<PublisherDto>>("publishers") ?? new();
-            vm.Result = await _apiClient.GetAsync<PagedResult<BookSummaryDto>>($"books?{string.Join('&', queryParts)}")
-                ?? new PagedResult<BookSummaryDto>();
+            var categoriesTask = _apiClient.GetPagedAsync<CategoryDto>("categories?page=1&pageSize=100");
+            var publishersTask = _apiClient.GetPagedAsync<PublisherDto>("publishers?page=1&pageSize=100");
+            var booksTask = _apiClient.GetPagedAsync<BookSummaryDto>($"books?{string.Join('&', queryParts)}");
+
+            await Task.WhenAll(categoriesTask, publishersTask, booksTask);
+
+            vm.Categories = categoriesTask.Result.Items;
+            vm.Publishers = publishersTask.Result.Items;
+            vm.Result = booksTask.Result;
         }
         catch (ApiException ex)
         {
@@ -89,7 +106,7 @@ public class BooksController : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Details(int id)
+    public async Task<IActionResult> Details(long id)
     {
         try
         {
@@ -99,10 +116,9 @@ public class BooksController : Controller
                 return NotFound();
             }
 
-            // Ensure copies are loaded even if the detail endpoint omits them.
             if (book.Copies.Count == 0)
             {
-                book.Copies = await _apiClient.GetAsync<List<CopyDto>>($"books/{id}/copies") ?? new();
+                book.Copies = (await _apiClient.GetPagedAsync<CopyDto>($"books/{id}/copies")).Items;
             }
 
             return View(book);
@@ -137,11 +153,13 @@ public class BooksController : Controller
             return View("CreateEdit", await BuildFormViewModelAsync(form));
         }
 
+        var normalizedIsbn = Regex.Replace(form.Isbn.Trim(), @"[\s\-]", "");
+
         try
         {
             var created = await _apiClient.PostAsync<object, BookDetailDto>("books", new
             {
-                isbn = form.Isbn.Trim(),
+                isbn = normalizedIsbn,
                 title = form.Title.Trim(),
                 publicationYear = form.PublicationYear,
                 categoryId = form.CategoryId,
@@ -168,7 +186,7 @@ public class BooksController : Controller
 
     [HttpGet]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> Edit(int id)
+    public async Task<IActionResult> Edit(long id)
     {
         try
         {
@@ -186,7 +204,7 @@ public class BooksController : Controller
                 PublicationYear = book.PublicationYear,
                 CategoryId = book.CategoryId,
                 PublisherId = book.PublisherId,
-                AuthorIds = book.AuthorDetails.Select(a => a.Id).ToList()
+                AuthorIds = book.Authors.Select(a => a.Id).ToList()
             };
 
             return View("CreateEdit", await BuildFormViewModelAsync(form));
@@ -206,7 +224,7 @@ public class BooksController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> Edit(int id, BookUpsertModel form)
+    public async Task<IActionResult> Edit(long id, BookUpsertModel form)
     {
         form.Id = id;
         if (!ModelState.IsValid)
@@ -218,7 +236,6 @@ public class BooksController : Controller
         {
             await _apiClient.PutAsync<object, BookDetailDto>($"books/{id}", new
             {
-                isbn = form.Isbn.Trim(),
                 title = form.Title.Trim(),
                 publicationYear = form.PublicationYear,
                 categoryId = form.CategoryId,
@@ -244,7 +261,7 @@ public class BooksController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(long id)
     {
         try
         {
@@ -267,22 +284,24 @@ public class BooksController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> AddCopy(int bookId, CreateCopyModel model)
+    public async Task<IActionResult> AddCopy(long bookId, CreateCopyModel model)
     {
         if (!ModelState.IsValid)
         {
-            TempData["ErrorMessage"] = "Copy code must be between 3 and 50 characters.";
+            TempData["ErrorMessage"] = "Copy code must be 4-30 alphanumeric/hyphen characters.";
             return RedirectToAction(nameof(Details), new { id = bookId });
         }
 
         try
         {
+            var status = model.Status.Trim().ToUpperInvariant();
             await _apiClient.PostAsync<object, CopyDto>($"books/{bookId}/copies", new
             {
-                copyCode = model.CopyCode.Trim(),
-                status = model.Status
+                copyCode = model.CopyCode.Trim().ToUpperInvariant(),
+                status,
+                shelfLocation = string.IsNullOrWhiteSpace(model.ShelfLocation) ? null : model.ShelfLocation.Trim()
             });
-            TempData["SuccessMessage"] = $"Copy '{model.CopyCode}' added.";
+            TempData["SuccessMessage"] = $"Copy '{model.CopyCode.Trim().ToUpperInvariant()}' added.";
         }
         catch (ApiException ex)
         {
@@ -299,11 +318,21 @@ public class BooksController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> UpdateCopyStatus(int bookId, int copyId, string status)
+    public async Task<IActionResult> UpdateCopyStatus(long bookId, long copyId, string status, string? reason)
     {
+        var normalizedStatus = status.Trim().ToUpperInvariant();
+        if (normalizedStatus is "DAMAGED" or "LOST" or "WITHDRAWN" && string.IsNullOrWhiteSpace(reason))
+        {
+            reason = $"Marked {normalizedStatus} via web UI";
+        }
+
         try
         {
-            await _apiClient.PutAsync<object, CopyDto>($"copies/{copyId}/status", new { status });
+            await _apiClient.PatchAsync<object, CopyDto>($"copies/{copyId}/status", new
+            {
+                status = normalizedStatus,
+                reason = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim()
+            });
             TempData["SuccessMessage"] = "Copy status updated.";
         }
         catch (ApiException ex)
@@ -323,9 +352,14 @@ public class BooksController : Controller
         var vm = new BookFormViewModel { Form = form };
         try
         {
-            vm.Categories = await _apiClient.GetAsync<List<CategoryDto>>("categories") ?? new();
-            vm.Publishers = await _apiClient.GetAsync<List<PublisherDto>>("publishers") ?? new();
-            vm.Authors = await _apiClient.GetAsync<List<AuthorDto>>("authors") ?? new();
+            var categoriesTask = _apiClient.GetPagedAsync<CategoryDto>("categories?page=1&pageSize=100");
+            var publishersTask = _apiClient.GetPagedAsync<PublisherDto>("publishers?page=1&pageSize=100");
+            var authorsTask = _apiClient.GetPagedAsync<AuthorDto>("authors?page=1&pageSize=100");
+            await Task.WhenAll(categoriesTask, publishersTask, authorsTask);
+
+            vm.Categories = categoriesTask.Result.Items;
+            vm.Publishers = publishersTask.Result.Items;
+            vm.Authors = authorsTask.Result.Items;
         }
         catch (ApiException ex)
         {

@@ -2,7 +2,7 @@
 
 > **Owner:** TV4 — `plans/TV4-QA-DOCUMENTATION.md` Phase 1 (`TV4-P1-T2`) & Phase 2  
 > **Đối tượng kiểm thử:** Backend thật trên `main` (`src/Backend/LibraryManagement`). Mỗi request/case gắn `Test ID` trong [test-plan.md](../evidence/test-plan.md).  
-> **Lưu ý:** API thật khác `docs/api-contract.md` ở nhiều điểm (tên role viết hoa, `accessToken`, phân trang `page` từ 0 + `size`, `copyCode`, `/payments`, `PATCH` status…) — bảng đối chiếu tại [test-plan.md §1.0](../evidence/test-plan.md#10-đối-chiếu-contract--implementation-thực-tế-main-d69abd8-2026-12-15).
+> **Lưu ý:** Runner được viết theo hành vi thật của Backend. Từ `main` `32412fc` (PR #8) API đã thêm alias cho contract (phân trang `page` từ 1 + `pageSize`, `copyId`, `/pay`, `PUT` status…); runner vẫn dùng dạng cũ (`size`, `copyCode`, `/payments`, `PATCH`) và cả hai đều được Backend chấp nhận. Bảng đối chiếu tại [test-plan.md §1.0](../evidence/test-plan.md).
 
 ## 1. Thành phần
 
@@ -12,6 +12,7 @@
 | `run_phase34_tests.py` | **Runner Phase 3 + 4**: Boundary (`TC-BND-*`), XML/XSD (`TC-XML-*`, dùng `xmllint` để validate độc lập), đối chiếu 7 chỉ số Report với SQL tính tay (`TC-RPT-*`). Evidence: `tests/evidence/p3/`, `tests/evidence/p4/` |
 | `run_local_e2e.py` | **Tập dượt Phase 5 local**: đi qua Frontend MVC (cookie session + antiforgery) → Backend → DB, kiểm tra menu/quyền, 9 màn hình, tạo loan/trả/thu phạt/miễn phạt, upload XML, drill-down, xử lý `401`. Evidence: `tests/evidence/p5-local/`. Không thay thế E2E trên bản deploy |
 | `apply_results_to_plan.py` | Điền `Actual Result` / `Pass/Fail` / `Evidence` vào `test-plan.md` từ `results.json` (dùng lại cho regression) |
+| `ssi02-library.http`, `ssi02-library.postman_collection.json` | Collection tổng hợp của PR #8 (REST Client / Postman v2.1), một file cho 10 nhóm API |
 | `00-smoke.http` … `09-xml.http` | Collection thủ công cho VS Code [REST Client](https://marketplace.visualstudio.com/items?itemName=humao.rest-client) để demo/kiểm tra từng request |
 | `.env.example` | Mẫu biến môi trường (copy thành `.env`, đã bị `.gitignore` loại trừ) |
 

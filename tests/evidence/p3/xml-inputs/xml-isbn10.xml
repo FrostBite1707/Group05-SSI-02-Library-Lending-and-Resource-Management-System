@@ -2,11 +2,11 @@
 <LibraryCatalog xmlns="urn:ssi02:library-catalog:v1">
   <Publication>
     <ISBN>0306406152</ISBN>
-    <Title>QA ISBN10 1215124606</Title>
+    <Title>QA ISBN10 1215155428</Title>
     <Authors><Author>QA Author</Author></Authors>
     <Category>QA XML</Category>
     <Publisher>QA XML Pub</Publisher>
     <Year>2020</Year>
-    <Copies><Copy code="QAI101215124606" status="Available" /></Copies>
+    <Copies><Copy code="QAI101215155428" status="Available" /></Copies>
   </Publication>
 </LibraryCatalog>

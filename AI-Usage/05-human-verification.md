@@ -176,7 +176,7 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
 
 *(Trước đây ghi `AI-004` TV3)*
 
-- **Trạng thái hiện tại:** `Pending` *(Đã hoàn tất kịch bản checklist; chờ Backend API chạy để thực thi và điền kết quả thực tế)*
+- **Trạng thái hiện tại:** `Passed` *(Đã thực thi đầy đủ 6 nhóm kiểm thử trên Docker Compose local bằng Playwright real browser — xem `AI-TV3-005` & `tests/evidence/e2e-verification-report.md`)*
 - **Lệnh / Thao tác dự kiến chạy:**
   - Khởi chạy `LibraryManagement.Web` với `ApiSettings__BaseUrl` trỏ tới Backend API và thực thi lần lượt 6 nhóm kiểm thử (`401`, RBAC 4 roles, CRUD & Workflow, XML Import/Export, Dashboard/Drill-down/Export, Responsive `390x844`).
 
@@ -205,7 +205,54 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
 
 ---
 
-## `AI-TV4-001` — Thực thi Phase 2 trên Backend thật (`2026-12-15`, `TV4`)
+## `AI-TV1-009`, `AI-TV3-005`, `AI-TV4-001` — Kiểm chứng Hoàn thiện Hệ thống, Concurrency, SQL Reconciliation & Playwright E2E (`2026-12-15`, `TV1`, `TV3`, `TV4`)
+
+- **Trạng thái hiện tại:** `Passed` *(xUnit `45/45`, Live Docker API/RBAC/Concurrency/XML `27/27`, SQL-vs-API Reconciliation `11/11`, Playwright Desktop `1440x900` + Mobile `390x844` E2E)*
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Build & Hermetic xUnit Suite (`mcr.microsoft.com/dotnet/sdk:10.0`):**
+     - `dotnet build src/Backend/LibraryManagement/LibraryManagement.csproj -c Release` -> `Build succeeded. 0 Error(s)`.
+     - `dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release` -> `Build succeeded. 0 Warning(s), 0 Error(s)`.
+     - `dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj -c Release --logger "console;verbosity=normal"` -> `Total tests: 45, Passed: 45, Failed: 0, Skipped: 0` (`6.42s`).
+  2. **Live Docker Compose Stack (SQL Server 2022 + Backend `.NET 10` + Frontend `.NET 8`):**
+     - Cả 3 containers đạt `(healthy)`; áp dụng thành công 2 EF Core migrations (`20261205015752_FirstMigration`, `20261215131832_AddLoanStatusHistory`).
+     - Kiểm tra `sqlcmd` seed counts: `books=7312`, `copies=24`, `users=7`, `readers=5`, `memberships=5`, `loans=11`, `loan_status_history=20`, `returns=6`, `penalties=5`, `reservations=7`.
+  3. **Live API, RBAC, Concurrency & XML (`27/27 PASS`):**
+     - `POST /api/auth/register` (`201`) tự tạo `ACTIVE` `Standard` membership -> mượn (`201`) & trả (`200`) được ngay.
+     - 4-role RBAC & ownership: `READER` bị chặn `403` khi truy cập loan/history/renew/penalty của độc giả khác; `LIBRARIAN`/`READER` bị chặn `403` trên Admin `PUT /api/users/{id}/role` & `/status`; Admin tự hạ quyền/tự khóa bị chặn `409`.
+     - `LoanStatusHistory`: `Create -> Renew -> Return` ghi `ACTIVE -> RENEWED -> RETURNED` tại `GET /api/loans/{id}/history`.
+     - Concurrency trên SQL Server thật: 2 `POST /api/loans` song song cùng bản sao -> `[201, 409]`; 2 `POST /api/penalties/{id}/pay` song song -> `[201, 409]`, `status=PAID`, `balance=0`.
+     - XML Catalog: export UTF-8 hợp lệ (`urn:ssi02:library-catalog:v1`), valid import `200`, invalid XSD `400` (`XML_VALIDATION_FAILED`, `0` bản ghi được chèn).
+  4. **SQL-vs-API Report Reconciliation (`11/11 MATCH`, `2026-01-01`..`2026-12-31`):**
+     - Khớp 100% giữa truy vấn `sqlcmd` và `/api/reports/*`: `activeLoans=5`, `overdueLoans=2`, `availableCopies=7`, `activeInventoryCopies=22`, `availabilityRatePercent=31.82`, `averageLoanDurationDays=6.38`, `periodLendingVolume=21`, `popularTitlesTop1=5`, `drill-down active=5 / overdue=2 / returned=16`.
+  5. **Real-Browser Playwright E2E (Desktop `1440x900` & Mobile `390x844`):**
+     - Phát hiện footer tràn ngang (`scrollWidth=455`) ở `390x844` -> sửa CSS -> build lại và xác minh `scrollWidth=390 == innerWidth=390` trên `/Dashboard`, `/Books`, `/Loans`, `/Penalties`, `/Users`.
+     - Xác minh đăng nhập & menu phân quyền Admin/Librarian/Reader, Books/CatalogMeta/Readers/Loans+StatusHistory/Reservations/Penalties/Users/XmlCatalog/Dashboard, `401` xóa session & redirect `/Account/Login?returnUrl=%2FLoans`; 0 console errors, 0 uncaught page errors, 0 HTTP 5xx.
+  6. **Hạng mục chưa chạy (trung thực ghi nhận):** Demo Video recording (`TV4 P7-T2`) chờ quay từ `docs/report/demo-script.md`.
+
+---
+
+## `AI-TV2-005` & `AI-TV4-002` — Kiểm chứng Triển khai Live Azure & Workflow CD (`2026-12-15`, `TV2`, `TV3`, `TV4`)
+
+- **Trạng thái hiện tại:** `Passed` (`37/37` Live Azure API/TLS + `29/29` Playwright E2E trên `https://ssi02-group05.eastasia.cloudapp.azure.com`)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **TLS, Health & Swagger (`curl` + `openssl s_client`):**
+     - Chứng chỉ Let's Encrypt `CN=ssi02-group05.eastasia.cloudapp.azure.com` hợp lệ (`TLS=0`, HTTP/2 via Caddy -> Kestrel `.NET 10`).
+     - `GET /` (`200`, `464.5 ms`), `GET /health` (`200`, `264.7 ms`, `{"status":"Healthy","database":"Connected"}`), `GET /api/health` (`200`, `349.3 ms`), `GET /swagger/index.html` (`200`, `304.4 ms`).
+  2. **Live Azure API, RBAC, Ownership & XML Rollback (`37/37 PASS`, non-destructive):**
+     - Login & `/api/auth/me` cho cả 4 roles (`admin`, `librarian`, `manager`, `reader`) -> `200 OK`.
+     - RBAC: `/api/users` (`admin`/`manager` `200`, `librarian`/`reader` `403`); `/api/reports/dashboard` (`admin`/`manager`/`librarian` `200`, `reader` `403`); cross-reader isolation `403` trên `/api/loans/11`, `/api/loans/11/history`, `/api/penalties/5`.
+     - Dữ liệu & Báo cáo: `GET /api/books` (`totalCount=7312`), `GET /api/loans` (`11`), `GET /api/loans/7/history` (`1`), `GET /api/penalties` (`5`), `GET /api/reservations` (`7`), `/api/reports/dashboard` (`activeLoans=5`, `overdueLoans=2`, `availableCopies=12`, `activeInventoryCopies=21`, `availabilityRatePercent=57.14`, `averageLoanDurationDays=17`), `popular-titles` (`5`), `inactive-items` (`5000`), `drill-down?dimension=active` (`5`).
+     - XML: `GET /api/xml/catalog/export` (`200`, `5062` bytes valid XML), `POST /api/xml/catalog/import` với `samples/xml/catalog-invalid-schema.xml` (`400 XML_VALIDATION_FAILED`, `booksBefore=7312`, `booksAfter=7312`).
+  3. **Playwright Real-Browser E2E (`https://ssi02-group05.eastasia.cloudapp.azure.com`, `29/29 PASS`):**
+     - Unauthenticated `/Loans` -> redirect `/Account/Login?returnUrl=%2FLoans`.
+     - Desktop `1440x900`: Admin (9 nav links), Librarian (8 links), Reader (5 links); kiểm tra `/Dashboard` (`2` Chart.js canvases), `/Books` (search `?q=Harry`, pagination `?page=2`, `/Books/Details/2400`), `/CatalogMeta`, `/Readers`, `/Loans`, `/Loans/Details/7` (`Status History (1)`), `/Reservations`, `/Penalties`, `/Users`, `/XmlCatalog`.
+     - Mobile `390x844`: `scrollWidth=390 == innerWidth=390` (`0px` overflow) trên `/Dashboard`, `/Books`, `/Loans`, `/Penalties`, `/XmlCatalog`; `0` console errors, `0` uncaught page errors, `0` HTTP `5xx`.
+     - Thu thập 6 screenshots Azure tại `tests/evidence/screenshots/deployed/` và báo cáo chi tiết tại `tests/evidence/deployed-e2e-report.md`.
+  4. **CD Workflow Validation:** `.github/workflows/cd-azure.yml` vượt qua `python3 -c "import yaml; yaml.safe_load(...)"` và không chứa bất kỳ secret/IP/password nào.
+
+---
+
+## `AI-TV4-003` — Thực thi Phase 2 trên Backend thật (`2026-12-15`, `TV4`)
 
 - **Trạng thái:** `Passed (executed)` cho việc chạy test; kết quả hệ thống: `86 Pass / 12 Fail` → chờ TV1 sửa rồi regression.
 - **Môi trường:** `main` `d69abd8`; Backend `dotnet run --no-launch-profile` (`http://localhost:5204`, Development) với SQL Server LocalDB `MSSQLLocalDB`, DB riêng `LibraryManagementDb_TV4QA` (migration + seed tự chạy), `Jwt__Secret` sinh ngẫu nhiên cho phiên test (không lưu).
@@ -221,7 +268,7 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
 
 ---
 
-## `AI-TV4-002` — Thực thi Phase 3 & 4 (`2026-12-15`, `TV4`)
+## `AI-TV4-004` — Thực thi Phase 3 & 4 (`2026-12-15`, `TV4`)
 
 - **Trạng thái:** `Passed (executed)`; hệ thống: P3 `29 Pass / 6 Fail`, P4 `13 Pass / 1 Fail / 1 Blocked`.
 - **Môi trường:** `main` `d69abd8`, Backend `dotnet run` `http://localhost:5204`; DB LocalDB mới: `LibraryManagementDb_TV4QA_P34` (Phase 4, Seed gốc) và `LibraryManagementDb_TV4QA_P3` (Phase 3); `xmllint` (libxml2, conda).
@@ -232,7 +279,7 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
 
 ---
 
-## `AI-TV4-003` — Tập dượt E2E local (`2026-12-15`, `TV4`)
+## `AI-TV4-005` — Tập dượt E2E local (`2026-12-15`, `TV4`)
 
 - **Trạng thái:** `Passed (executed)`; hệ thống: **9 Pass / 4 Fail / 1 Blocked** (run `1215133721`).
 - **Môi trường:** BE `http://localhost:5204` (LocalDB mới `LibraryManagementDb_TV4QA_P5L2`); FE `http://localhost:5113`, `ApiSettings__BaseUrl=http://localhost:5204/api`, `DOTNET_ROLL_FORWARD=Major` (máy chỉ có ASP.NET Core runtime 10.0.14 x64).
@@ -240,3 +287,16 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
   - Đạt: 4 role đăng nhập qua form; menu đúng role; URL trái quyền → `/Account/AccessDenied`; chưa đăng nhập → Login kèm `returnUrl`; trả sách trễ qua FE ghi `returns`; Manager miễn phạt qua FE → `WAIVED`; upload XML: invalid-schema hiện bảng lỗi có dòng 4/6/17, DB không đổi, valid +6 bản sao; drill-down Active 5 dòng = KPI; form độc giả sai trả lại lỗi validation.
   - Lỗi: `/Books`, `/Loans`, `/Reservations`, `/Penalties`, `/CatalogMeta` trả `500` (`JsonException: could not be converted to List<...>`), `/Readers` "No readers found"; tạo loan trên FE không tạo bản ghi (`activeLoans` 5→5); thu phạt trên FE → penalty vẫn `UNPAID`; sau khi khóa tài khoản, request đầu vẫn `200` (trang Books), request thứ 2 mới về Login.
 - **Evidence:** `tests/evidence/p5-local/results.json`, `tests/evidence/p5-local/api-test-report.md`.
+
+---
+
+## `AI-TV4-006` — Regression trên `main` `32412fc` (`2026-12-15`, `TV4`)
+
+- **Trạng thái:** `Passed (executed)`; hệ thống: P2 **97 Pass / 3 Fail**, P3 **30 Pass / 6 Fail**, P4 **14 Pass / 1 Fail / 1 Blocked**, P5-local **13 Pass / 0 Fail / 1 Blocked**; xUnit nhóm **45/45**.
+- **Môi trường:** git worktree `origin/main` `32412fc`; Backend `dotnet run --no-launch-profile` `http://localhost:5204` (Development, `Jwt__Secret` ngẫu nhiên qua biến môi trường); Frontend `net10.0` `http://localhost:5113`; LocalDB, DB mới cho từng lượt (`LibraryManagementDb_TV4QA_R2_*`, `R3_*`, `R4_P2`).
+- **Lệnh đã chạy:** `run_api_tests.py --rounds 5` (3 lượt: 93/5 → thêm case 95/5 → cập nhật expected theo contract 97/3); `run_phase34_tests.py --phase 4` (13/1/1 → thêm case 14/1/1); `--phase 3` (28/7 → viết lại BND-018 29/6 → thêm XXE 30/6); `run_local_e2e.py` (11/2/1 → sửa marker 13/0/1); `dotnet test tests/LibraryManagement.Tests` → `Passed: 45, Failed: 0`.
+- **Kết quả quan sát thực tế:**
+  - Đã sửa (11): BUG-01 (bảng `loan_status_history`, chain `ACTIVE→RENEWED→RENEWED→RETURNED`), BUG-02/03/04 (5/5 lượt `[201, 409]`, 1 payment), BUG-08 (`201` + `Location`), BUG-16..19 (9/9 màn hình, tạo loan/thu phạt qua FE, `401` về Login ngay); BUG-06/07 đóng theo contract mới.
+  - Còn mở: BUG-05 (renew `200` khi có reservation `READY`), BUG-09 (`404` thay vì `400`), BUG-10, BUG-11, BUG-12, BUG-13 (ISBN-10), BUG-14, BUG-15.
+  - Case mới: Admin đổi role/status, tự hạ quyền/tự khóa `409` (Pass); register mượn ngay `201` (Pass); XXE `400 XML_VALIDATION_FAILED`, không lộ file, DB không đổi (Pass); CSV export thêm `'` trước `=`/`+`/`-`/`@` (Pass).
+- **Evidence:** `tests/evidence/p2|p3|p4|p5-local/results.json` + `api-test-report.md`; kết quả trước regression trong commit `f51026a`.

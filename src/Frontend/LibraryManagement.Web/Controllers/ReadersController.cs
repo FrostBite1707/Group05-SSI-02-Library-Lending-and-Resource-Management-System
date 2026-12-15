@@ -49,8 +49,7 @@ public class ReadersController : Controller
 
         try
         {
-            vm.Result = await _apiClient.GetAsync<PagedResult<ReaderDto>>($"readers?{string.Join('&', parts)}")
-                ?? new PagedResult<ReaderDto>();
+            vm.Result = await _apiClient.GetPagedAsync<ReaderDto>($"readers?{string.Join('&', parts)}");
         }
         catch (ApiException ex)
         {
@@ -66,7 +65,7 @@ public class ReadersController : Controller
 
     [HttpGet]
     [RequireRole("Administrator", "Librarian", "LibraryManager", "Reader")]
-    public async Task<IActionResult> Details(int id)
+    public async Task<IActionResult> Details(long id)
     {
         try
         {
@@ -74,6 +73,35 @@ public class ReadersController : Controller
             if (reader is null)
             {
                 return NotFound();
+            }
+
+            if (reader.Memberships.Count == 0 && reader.CurrentMembership is not null)
+            {
+                reader.Memberships.Add(reader.CurrentMembership);
+            }
+
+            if (reader.Loans.Count == 0)
+            {
+                try
+                {
+                    reader.Loans = (await _apiClient.GetPagedAsync<LoanDto>($"loans?readerId={id}&page=1&pageSize=25")).Items;
+                }
+                catch (ApiException)
+                {
+                    // Non-fatal if caller cannot query loans list.
+                }
+            }
+
+            if (reader.Penalties.Count == 0)
+            {
+                try
+                {
+                    reader.Penalties = (await _apiClient.GetPagedAsync<PenaltyDto>($"penalties?readerId={id}&page=1&pageSize=25")).Items;
+                }
+                catch (ApiException)
+                {
+                    // Non-fatal if caller cannot query penalties list.
+                }
             }
 
             return View(reader);
@@ -111,10 +139,11 @@ public class ReadersController : Controller
         {
             var created = await _apiClient.PostAsync<object, ReaderDto>("readers", new
             {
-                readerCode = model.ReaderCode.Trim(),
+                readerCode = string.IsNullOrWhiteSpace(model.ReaderCode) ? null : model.ReaderCode.Trim(),
                 fullName = model.FullName.Trim(),
                 email = model.Email.Trim(),
                 phone = model.Phone.Trim(),
+                address = string.IsNullOrWhiteSpace(model.Address) ? null : model.Address.Trim(),
                 tier = model.Tier
             });
 
@@ -137,7 +166,7 @@ public class ReadersController : Controller
 
     [HttpGet]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> Edit(int id)
+    public async Task<IActionResult> Edit(long id)
     {
         try
         {
@@ -154,7 +183,8 @@ public class ReadersController : Controller
                 FullName = reader.FullName,
                 Email = reader.Email,
                 Phone = reader.Phone,
-                Tier = reader.MembershipTier ?? "Standard"
+                Address = reader.Address,
+                Tier = reader.EffectiveTier ?? "Standard"
             });
         }
         catch (ApiException ex)
@@ -172,7 +202,7 @@ public class ReadersController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> Edit(int id, ReaderUpsertModel model)
+    public async Task<IActionResult> Edit(long id, ReaderUpsertModel model)
     {
         model.Id = id;
         if (!ModelState.IsValid)
@@ -184,11 +214,10 @@ public class ReadersController : Controller
         {
             await _apiClient.PutAsync<object, ReaderDto>($"readers/{id}", new
             {
-                readerCode = model.ReaderCode.Trim(),
                 fullName = model.FullName.Trim(),
                 email = model.Email.Trim(),
                 phone = model.Phone.Trim(),
-                tier = model.Tier
+                address = string.IsNullOrWhiteSpace(model.Address) ? null : model.Address.Trim()
             });
 
             TempData["SuccessMessage"] = "Reader updated successfully.";
@@ -209,7 +238,7 @@ public class ReadersController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> Delete(int id)
+    public async Task<IActionResult> Delete(long id)
     {
         try
         {
@@ -232,7 +261,7 @@ public class ReadersController : Controller
     [HttpPost]
     [ValidateAntiForgeryToken]
     [RequireRole("Administrator", "Librarian")]
-    public async Task<IActionResult> AddMembership(int id, AddMembershipModel model)
+    public async Task<IActionResult> AddMembership(long id, AddMembershipModel model)
     {
         if (!ModelState.IsValid)
         {
@@ -242,7 +271,7 @@ public class ReadersController : Controller
 
         try
         {
-            await _apiClient.PostAsync<object, MembershipDto>($"readers/{id}/memberships", new
+            await _apiClient.PostAsync<object, object>($"readers/{id}/memberships", new
             {
                 tier = model.Tier,
                 durationMonths = model.DurationMonths,

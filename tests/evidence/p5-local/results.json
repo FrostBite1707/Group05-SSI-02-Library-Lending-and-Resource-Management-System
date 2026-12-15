@@ -1,13 +1,13 @@
 {
   "meta": {
-    "run": "1215133721",
+    "run": "1215154544",
     "fe": "http://localhost:5113",
     "be": "http://localhost:5204",
-    "durationSec": 22.1,
-    "finishedUtc": "2026-12-15T13:37:44.422555+00:00",
+    "durationSec": 21.5,
+    "finishedUtc": "2026-12-15T15:46:06.720829+00:00",
     "summary": {
-      "Pass": 9,
-      "Fail": 4,
+      "Pass": 13,
+      "Fail": 0,
       "Blocked": 1
     },
     "note": "Tập dượt local — KHÔNG thay thế E2E trên bản deployed (TC-E2E-*)"
@@ -25,8 +25,8 @@
     {
       "id": "TC-LOC-002",
       "title": "Menu theo vai trò (≈TC-UI-001)",
-      "expected": "{\"admin\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"XmlCatalog\"], \"librarian\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"XmlCatalog\"], \"manager\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"XmlCatalog\"], \"reader\": [\"Books\", \"Loans\", \"Penalties\", \"Reservations\"]}",
-      "actual": "{\"admin\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"XmlCatalog\"], \"librarian\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"XmlCatalog\"], \"manager\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"XmlCatalog\"], \"reader\": [\"Books\", \"Loans\", \"Penalties\", \"Reservations\"]}",
+      "expected": "{\"admin\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"Users\", \"XmlCatalog\"], \"librarian\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"XmlCatalog\"], \"manager\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"XmlCatalog\"], \"reader\": [\"Books\", \"Loans\", \"Penalties\", \"Reservations\"]}",
+      "actual": "{\"admin\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"Users\", \"XmlCatalog\"], \"librarian\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"XmlCatalog\"], \"manager\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"XmlCatalog\"], \"reader\": [\"Books\", \"Loans\", \"Penalties\", \"Reservations\"]}",
       "result": "Pass",
       "note": "",
       "evidence": null
@@ -53,44 +53,44 @@
       "id": "TC-LOC-005",
       "title": "9 màn hình nghiệp vụ hiển thị dữ liệu seed, không báo lỗi",
       "expected": "200, có dữ liệu seed, 0 alert lỗi",
-      "actual": "2/9 đạt; lỗi: {\"librarian /Books\": \"HTTP 500\", \"librarian /Readers\": \"no data\", \"librarian /Loans\": \"HTTP 500\", \"librarian /Reservations\": \"HTTP 500\", \"librarian /Penalties\": \"HTTP 500\", \"librarian /CatalogMeta\": \"HTTP 500\", \"reader /Loans\": \"HTTP 500\"}",
-      "result": "Fail",
+      "actual": "9/9 đạt; lỗi: {}",
+      "result": "Pass",
       "note": "",
       "evidence": {
-        "librarian /Books": {
-          "status": 500,
-          "final": "/Books",
-          "hasData": false,
+        "librarian /Books?q=Clean%20Code": {
+          "status": 200,
+          "final": "/Books?q=Clean%20Code",
+          "hasData": true,
           "errors": []
         },
         "librarian /Readers": {
           "status": 200,
           "final": "/Readers",
-          "hasData": false,
+          "hasData": true,
           "errors": []
         },
         "librarian /Loans": {
-          "status": 500,
+          "status": 200,
           "final": "/Loans",
-          "hasData": false,
+          "hasData": true,
           "errors": []
         },
         "librarian /Reservations": {
-          "status": 500,
+          "status": 200,
           "final": "/Reservations",
-          "hasData": false,
+          "hasData": true,
           "errors": []
         },
         "librarian /Penalties": {
-          "status": 500,
+          "status": 200,
           "final": "/Penalties",
-          "hasData": false,
+          "hasData": true,
           "errors": []
         },
         "librarian /CatalogMeta": {
-          "status": 500,
+          "status": 200,
           "final": "/CatalogMeta",
-          "hasData": false,
+          "hasData": true,
           "errors": []
         },
         "manager /Dashboard": {
@@ -106,9 +106,9 @@
           "errors": []
         },
         "reader /Loans": {
-          "status": 500,
+          "status": 200,
           "final": "/Loans",
-          "hasData": false,
+          "hasData": true,
           "errors": []
         }
       }
@@ -117,9 +117,9 @@
       "id": "TC-LOC-006",
       "title": "Thủ thư tạo phiếu mượn trên Frontend -> API -> DB -> Dashboard (≈TC-E2E-002/003)",
       "expected": "Loan được tạo trong DB, activeLoans +1",
-      "actual": "POST 302->/Loans; loan trong DB=0; activeLoans 5->5; thông báo=[]",
-      "result": "Fail",
-      "note": "Frontend gửi {readerId, copyId} nhưng Backend yêu cầu copyCode",
+      "actual": "POST 302->/Loans/Details/12; loan trong DB=1; activeLoans 5->6; thông báo=[]",
+      "result": "Pass",
+      "note": "",
       "evidence": null
     },
     {
@@ -135,9 +135,9 @@
       "id": "TC-LOC-008",
       "title": "Thu tiền phạt trên Frontend (≈TC-E2E-004)",
       "expected": "Penalty -> PAID",
-      "actual": "POST 302->/Penalties; status=UNPAID; thông báo=[]",
-      "result": "Fail",
-      "note": "Frontend gọi POST /penalties/{id}/pay; Backend dùng /penalties/{id}/payments",
+      "actual": "POST 302->/Penalties; status=PAID; thông báo=[]",
+      "result": "Pass",
+      "note": "",
       "evidence": null
     },
     {
@@ -199,8 +199,8 @@
       "id": "TC-LOC-012",
       "title": "Backend trả 401 (tài khoản bị khóa) -> Frontend xóa session, về /Account/Login (≈TC-UI-002)",
       "expected": "trước khóa: session còn hiệu lực (không về Login); request đầu tiên sau khóa: 302 -> /Account/Login",
-      "actual": "trước 500->None; sau 200->None (title 'Books Catalogue - SSI-02 Library'); tiếp 302->/Account/Login?returnUrl=%2FBooks",
-      "result": "Fail",
+      "actual": "trước 200->None; sau 302->/Account/Login (title ''); tiếp 302->/Account/Login?returnUrl=%2FBooks",
+      "result": "Pass",
       "note": "",
       "evidence": null
     },

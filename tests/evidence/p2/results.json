@@ -1,15 +1,15 @@
 {
   "meta": {
-    "run": "1215123551",
+    "run": "1215155635",
     "base": "http://localhost:5204",
     "sql": true,
     "rounds": 5,
-    "finishedUtc": "2026-12-15T12:36:32.691467+00:00",
-    "durationSec": 40.4,
-    "httpRequests": 443,
+    "finishedUtc": "2026-12-15T15:57:29.451832+00:00",
+    "durationSec": 51.1,
+    "httpRequests": 456,
     "summary": {
-      "Pass": 86,
-      "Fail": 12,
+      "Pass": 97,
+      "Fail": 3,
       "Blocked": 0
     }
   },
@@ -41,7 +41,7 @@
       "id": "TC-SMK-003",
       "title": "__EFMigrationsHistory",
       "expected": ">= 1 migration",
-      "actual": "1 migration",
+      "actual": "2 migration",
       "result": "Pass",
       "note": "",
       "evidence": null
@@ -50,9 +50,9 @@
       "id": "TC-SMK-004",
       "title": "Schema: bảng, filtered unique index, LoanStatusHistory",
       "expected": ">=15 bảng; filtered unique loans(copy_id); unique returns(loan_id); có bảng LoanStatusHistory",
-      "actual": "17 bảng; index=['IX_loans_copy_id', 'IX_loans_reservation_id', 'IX_payments_reference_no', 'IX_returns_loan_id']; bảng status history=0",
-      "result": "Fail",
-      "note": "KHÔNG có bảng LoanStatusHistory (REQ-HIST)",
+      "actual": "18 bảng; index=['IX_loans_copy_id', 'IX_loans_reservation_id', 'IX_payments_reference_no', 'IX_returns_loan_id']; bảng status history=1",
+      "result": "Pass",
+      "note": "",
       "evidence": [
         {
           "name": "IX_loans_copy_id",
@@ -157,7 +157,7 @@
       "id": "TC-AUTH-005",
       "title": "Register kèm role=ADMINISTRATOR",
       "expected": "201, role READER, có readerId",
-      "actual": "201 role=READER readerId=116",
+      "actual": "201 role=READER readerId=7",
       "result": "Pass",
       "note": "",
       "evidence": {
@@ -168,17 +168,17 @@
           "tokenType": "<REDACTED>",
           "expiresIn": 28800,
           "user": {
-            "userId": 14,
-            "id": 14,
-            "username": "qareg1215123551",
+            "userId": 8,
+            "id": 8,
+            "username": "qareg1215155635",
             "fullName": "QA Register",
-            "email": "qareg1215123551@qa.local",
+            "email": "qareg1215155635@qa.local",
             "roleName": "READER",
             "role": "READER",
-            "readerId": 116,
+            "readerId": 7,
             "isActive": true,
-            "createdAt": "2026-12-15T12:35:57.4441204Z",
-            "lastLoginAt": "2026-12-15T12:35:57.4441204Z"
+            "createdAt": "2026-12-15T15:56:45.8440002Z",
+            "lastLoginAt": "2026-12-15T15:56:45.8440002Z"
           }
         }
       }
@@ -195,8 +195,22 @@
         "body": {
           "status": 409,
           "code": "DUPLICATE_USERNAME",
-          "message": "Username 'qareg1215123551' is already taken.",
+          "message": "Username 'qareg1215155635' is already taken.",
           "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-AUTH-007",
+      "title": "Độc giả vừa tự đăng ký mượn sách ngay",
+      "expected": "201 (có membership ACTIVE Standard tự tạo)",
+      "actual": "201",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "ACTIVE"
         }
       }
     },
@@ -270,202 +284,18 @@
     },
     {
       "id": "TC-SEC-018",
-      "title": "LibraryManager GET /users (contract: chỉ Administrator)",
-      "expected": "403",
-      "actual": "200",
-      "result": "Fail",
-      "note": "Lệch contract §2: UsersController cho phép LIBRARY_MANAGER đọc danh sách users",
+      "title": "LibraryManager GET /users (contract main 32412fc: được đọc) / PUT status",
+      "expected": "200 / 403",
+      "actual": "200 / 403 FORBIDDEN",
+      "result": "Pass",
+      "note": "",
       "evidence": {
-        "status": 200,
+        "status": 403,
         "body": {
-          "items": [
-            {
-              "userId": 1,
-              "id": 1,
-              "username": "admin",
-              "fullName": "System Administrator",
-              "email": "admin@library.local",
-              "roleName": "ADMINISTRATOR",
-              "role": "ADMINISTRATOR",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:22:30.0663983",
-              "lastLoginAt": "2026-12-15T12:35:51.3311609"
-            },
-            {
-              "userId": 2,
-              "id": 2,
-              "username": "librarian",
-              "fullName": "Head Librarian",
-              "email": "librarian@library.local",
-              "roleName": "LIBRARIAN",
-              "role": "LIBRARIAN",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:22:42.6181228",
-              "lastLoginAt": "2026-12-15T12:35:51.6167834"
-            },
-            {
-              "userId": 3,
-              "id": 3,
-              "username": "manager",
-              "fullName": "Library Manager",
-              "email": "manager@library.local",
-              "roleName": "LIBRARY_MANAGER",
-              "role": "LIBRARY_MANAGER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:22:42.6181228",
-              "lastLoginAt": "2026-12-15T12:35:51.7802755"
-            },
-            {
-              "userId": 4,
-              "id": 4,
-              "username": "reader",
-              "fullName": "Demo Reader",
-              "email": "reader@library.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:22:42.6181228",
-              "lastLoginAt": "2026-12-15T12:35:51.941071"
-            },
-            {
-              "userId": 5,
-              "id": 5,
-              "username": "reader2",
-              "fullName": "Minh Nguyen",
-              "email": "reader2@library.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:22:42.6181228",
-              "lastLoginAt": null
-            },
-            {
-              "userId": 6,
-              "id": 6,
-              "username": "reader3",
-              "fullName": "Linh Tran",
-              "email": "reader3@library.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:22:42.6181228",
-              "lastLoginAt": null
-            },
-            {
-              "userId": 7,
-              "id": 7,
-              "username": "reader4",
-              "fullName": "Hoang Pham",
-              "email": "reader4@library.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:22:42.6181228",
-              "lastLoginAt": null
-            },
-            {
-              "userId": 8,
-              "id": 8,
-              "username": "qareg1215122911",
-              "fullName": "QA Register",
-              "email": "qareg1215122911@qa.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:29:18.4725245",
-              "lastLoginAt": "2026-12-15T12:29:18.4725245"
-            },
-            {
-              "userId": 9,
-              "id": 9,
-              "username": "qa12151229118",
-              "fullName": "QA Reader 1215122911-8",
-              "email": "qa12151229118@qa.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:29:18.7632245",
-              "lastLoginAt": "2026-12-15T12:29:19.0266219"
-            },
-            {
-              "userId": 10,
-              "id": 10,
-              "username": "qa121512291161",
-              "fullName": "QA Reader 1215122911-61",
-              "email": "qa121512291161@qa.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:29:28.1319553",
-              "lastLoginAt": "2026-12-15T12:29:28.3979581"
-            },
-            {
-              "userId": 11,
-              "id": 11,
-              "username": "qareg1215123128",
-              "fullName": "QA Register",
-              "email": "qareg1215123128@qa.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:31:34.564896",
-              "lastLoginAt": "2026-12-15T12:31:34.564896"
-            },
-            {
-              "userId": 12,
-              "id": 12,
-              "username": "qa12151231288",
-              "fullName": "QA Reader 1215123128-8",
-              "email": "qa12151231288@qa.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:31:34.707414",
-              "lastLoginAt": "2026-12-15T12:31:35.0051449"
-            },
-            {
-              "userId": 13,
-              "id": 13,
-              "username": "qa121512312861",
-              "fullName": "QA Reader 1215123128-61",
-              "email": "qa121512312861@qa.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:31:42.0225539",
-              "lastLoginAt": "2026-12-15T12:31:42.2848346"
-            },
-            {
-              "userId": 14,
-              "id": 14,
-              "username": "qareg1215123551",
-              "fullName": "QA Register",
-              "email": "qareg1215123551@qa.local",
-              "roleName": "READER",
-              "role": "READER",
-              "readerId": null,
-              "isActive": true,
-              "createdAt": "2026-12-15T12:35:57.4441204",
-              "lastLoginAt": "2026-12-15T12:35:57.4441204"
-            }
-          ],
-          "page": 0,
-          "size": 20,
-          "totalItems": 14,
-          "totalPages": 1
+          "status": 403,
+          "code": "FORBIDDEN",
+          "message": "You do not have permission to perform this action.",
+          "fieldErrors": null
         }
       }
     },
@@ -606,10 +436,19 @@
       }
     },
     {
+      "id": "TC-SEC-019",
+      "title": "Admin đổi role/status user khác; chặn tự hạ quyền & tự khóa",
+      "expected": "201; 200 LIBRARY_MANAGER; 200; 401; 403; 409; 409; admin vẫn 200 ADMINISTRATOR",
+      "actual": "{\"create\": 201, \"role->MANAGER\": \"200 LIBRARY_MANAGER\", \"status->inactive\": 200, \"token cũ sau khóa\": 401, \"librarian đổi role\": 403, \"tự hạ quyền\": \"409 SELF_ROLE_CHANGE_FORBIDDEN\", \"tự khóa\": \"409 SELF_DEACTIVATION_FORBIDDEN\", \"admin sau đó /me\": \"200 ADMINISTRATOR\"}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
       "id": "TC-CAT-001",
       "title": "Search books có phân trang",
       "expected": "200 + items/page/size/totalItems/totalPages",
-      "actual": "200 keys=['items', 'page', 'size', 'totalItems', 'totalPages']",
+      "actual": "200 keys=['items', 'page', 'pageSize', 'size', 'totalItems', 'totalPages']",
       "result": "Pass",
       "note": "",
       "evidence": null
@@ -675,39 +514,26 @@
       "id": "TC-CAT-004",
       "title": "Tạo book",
       "expected": "201 + Location",
-      "actual": "201 Location=http://localhost:5204/api/books/7407",
+      "actual": "201 Location=http://localhost:5204/api/books/7317",
       "result": "Pass",
       "note": "",
       "evidence": {
         "status": 201,
         "body": {
-          "bookId": 7407,
-          "isbn": "9790697506367",
-          "title": "QA CAT 1215123551",
+          "bookId": 7317,
+          "id": 7317,
+          "isbn": "9790117773584",
+          "title": "QA CAT 1215155635",
           "subtitle": null,
           "publisher": {
-            "publisherId": 1533,
-            "name": "QA Publisher 1215123551",
+            "publisherId": 1528,
+            "id": 1528,
+            "name": "QA Publisher 1215155635",
             "country": null,
             "website": null
           },
-          "category": {
-            "categoryId": 413,
-            "id": 413,
-            "name": "QA Category 1215123551",
-            "parentCategoryId": null,
-            "parentName": null,
-            "description": null
-          },
-          "authors": [
-            {
-              "authorId": 8087,
-              "fullName": "QA Author 1215123551",
-              "biography": null,
-              "birthYear": null
-            }
-          ],
-          "publicationYear": 2020
+          "publisherId": 1528,
+          "publisherName": "QA Publisher 1215155635"
         }
       }
     },
@@ -723,7 +549,7 @@
         "body": {
           "status": 409,
           "code": "DUPLICATE_ISBN",
-          "message": "A book with ISBN '9790697506367' already exists.",
+          "message": "A book with ISBN '9790117773584' already exists.",
           "fieldErrors": null
         }
       }
@@ -732,7 +558,7 @@
       "id": "TC-CAT-006",
       "title": "ISBN '1234'",
       "expected": "400, không tạo bản ghi",
-      "actual": "400 VALIDATION_FAILED; books 7405->7405",
+      "actual": "400 VALIDATION_FAILED; books 7317->7317",
       "result": "Pass",
       "note": "",
       "evidence": {
@@ -789,7 +615,7 @@
       "id": "TC-CAT-012",
       "title": "Thêm copy",
       "expected": "201 + Location",
-      "actual": "201 Location=http://localhost:5204/api/copies/185",
+      "actual": "201 Location=http://localhost:5204/api/copies/29",
       "result": "Pass",
       "note": "",
       "evidence": {
@@ -811,7 +637,7 @@
         "body": {
           "status": 409,
           "code": "DUPLICATE_COPY_CODE",
-          "message": "Copy code 'QA1215123551-C09' already exists.",
+          "message": "Copy code 'QA1215155635-C11' already exists.",
           "fieldErrors": null
         }
       }
@@ -872,7 +698,7 @@
       "id": "TC-RDR-002",
       "title": "Tạo reader",
       "expected": "201 + Location",
-      "actual": "201 Location=http://localhost:5204/api/readers/119",
+      "actual": "201 Location=http://localhost:5204/api/readers/10",
       "result": "Pass",
       "note": "",
       "evidence": {
@@ -894,7 +720,7 @@
         "body": {
           "status": 409,
           "code": "DUPLICATE_EMAIL",
-          "message": "A reader with email 'qardr1215123551@qa.local' already exists.",
+          "message": "A reader with email 'qardr1215155635@qa.local' already exists.",
           "fieldErrors": null
         }
       }
@@ -917,11 +743,11 @@
       "id": "TC-RDR-005",
       "title": "Gia hạn/cấp membership Premium",
       "expected": "201 + Location (contract)",
-      "actual": "200 Location=None",
-      "result": "Fail",
-      "note": "Contract §3.2 yêu cầu 201 Created + Location",
+      "actual": "201 Location=http://localhost:5204/api/readers/10",
+      "result": "Pass",
+      "note": "",
       "evidence": {
-        "status": 200,
+        "status": 201,
         "body": {
           "status": "ACTIVE"
         }
@@ -996,7 +822,7 @@
         "body": {
           "status": 409,
           "code": "COPY_NOT_AVAILABLE",
-          "message": "Copy 'QA1215123551-018' is currently ON_LOAN and cannot be borrowed.",
+          "message": "Copy 'QA1215155635-020' is currently ON_LOAN and cannot be borrowed.",
           "fieldErrors": null
         }
       }
@@ -1045,46 +871,7 @@
       "evidence": {
         "status": 200,
         "body": {
-          "returnId": 57,
-          "loanId": 174,
-          "copy": {
-            "copyId": 197,
-            "copyCode": "QA1215123551-033",
-            "status": "AVAILABLE"
-          },
-          "returnDate": "2026-12-15T12:36:02.9253789Z",
-          "conditionOnReturn": "GOOD",
-          "daysOverdue": 12,
-          "durationDays": 26,
-          "penalty": {
-            "penaltyId": 30,
-            "loanId": 174,
-            "reader": {
-              "readerId": 125,
-              "cardNumber": "LIB-2026-180759",
-              "fullName": "QA Reader 1215123551-31"
-            },
-            "book": {
-              "bookId": 7413,
-              "isbn": "9796866673922",
-              "title": "QA Penalty 1215123551-32",
-              "authors": [
-                "QA Author 1215123551"
-              ]
-            },
-            "penaltyType": "OVERDUE",
-            "daysOverdue": 12,
-            "rateApplied": 1.0,
-            "amount": 12.0,
-            "amountPaid": 0.0,
-            "balance": 12.0,
-            "status": "UNPAID",
-            "calculatedAt": "2026-12-15T12:36:02.9253789Z",
-            "waivedBy": null,
-            "waivedAt": null,
-            "waiveReason": null,
-            "payments": null
-          }
+          "message": "Loan returned successfully."
         }
       }
     },
@@ -1117,7 +904,7 @@
         "body": {
           "status": 409,
           "code": "COPY_NOT_AVAILABLE",
-          "message": "Copy 'QA1215123551-020' is currently DAMAGED and cannot be borrowed.",
+          "message": "Copy 'QA1215155635-022' is currently DAMAGED and cannot be borrowed.",
           "fieldErrors": null
         }
       }
@@ -1149,12 +936,12 @@
       "evidence": {
         "status": 200,
         "body": {
-          "renewalId": 13,
-          "loanId": 168,
+          "renewalId": 3,
+          "loanId": 17,
           "renewalNumber": 1,
           "previousDueDate": "2026-12-29",
           "newDueDate": "2027-01-05",
-          "renewedAt": "2026-12-15T12:36:03.0625662Z",
+          "renewedAt": "2026-12-15T15:56:54.9165073Z",
           "processedBy": {
             "userId": 2,
             "fullName": "Head Librarian"
@@ -1207,18 +994,7 @@
       "evidence": {
         "status": 200,
         "body": {
-          "returnId": 58,
-          "loanId": 168,
-          "copy": {
-            "copyId": 188,
-            "copyCode": "QA1215123551-018",
-            "status": "AVAILABLE"
-          },
-          "returnDate": "2026-12-15T12:36:03.8389874Z",
-          "conditionOnReturn": "GOOD",
-          "daysOverdue": 0,
-          "durationDays": 0,
-          "penalty": null
+          "message": "Loan returned successfully."
         }
       }
     },
@@ -1234,7 +1010,7 @@
         "body": {
           "status": 409,
           "code": "LOAN_ALREADY_CLOSED",
-          "message": "Loan 168 is already RETURNED.",
+          "message": "Loan 17 is already RETURNED.",
           "fieldErrors": null
         }
       }
@@ -1242,10 +1018,10 @@
     {
       "id": "TC-RET-004",
       "title": "GET /loans/{id} có statusHistory (REQ-HIST)",
-      "expected": "có statusHistory (Active->Renewed->Returned)",
-      "actual": "keys=['accruedPenalty', 'book', 'canRenew', 'copy', 'daysOverdue', 'dueDate', 'issuedBy', 'loanDate', 'loanId', 'maxRenewals', 'overdue', 'reader', 'renewBlockReason', 'renewalCount', 'returnedAt', 'status']",
-      "result": "Fail",
-      "note": "Không có LoanStatusHistory trong response/DB — yêu cầu bắt buộc multi-step workflow",
+      "expected": "statusHistory theo thứ tự ACTIVE -> (RENEWED) -> RETURNED",
+      "actual": "chain=['ACTIVE', 'RENEWED', 'RENEWED', 'RETURNED']",
+      "result": "Pass",
+      "note": "",
       "evidence": null
     },
     {
@@ -1314,24 +1090,13 @@
       "id": "TC-RES-003",
       "title": "Trả sách -> giữ cho người đầu hàng đợi",
       "expected": "copy ON_HOLD; R1 READY + assignedCopy + holdExpiresAt; R2 PENDING",
-      "actual": "copy=ON_HOLD; R1=READY copy=QA1215123551-042 hold=2026-12-18T12:36:04.1599034; R2=PENDING",
+      "actual": "copy=ON_HOLD; R1=READY copy=QA1215155635-044 hold=2026-12-18T15:56:56.1400797; R2=PENDING",
       "result": "Pass",
       "note": "",
       "evidence": {
         "status": 200,
         "body": {
-          "returnId": 59,
-          "loanId": 176,
-          "copy": {
-            "copyId": 200,
-            "copyCode": "QA1215123551-042",
-            "status": "ON_HOLD"
-          },
-          "returnDate": "2026-12-15T12:36:04.1599034Z",
-          "conditionOnReturn": "GOOD",
-          "daysOverdue": 0,
-          "durationDays": 0,
-          "penalty": null
+          "message": "Loan returned successfully."
         }
       }
     },
@@ -1347,7 +1112,7 @@
         "body": {
           "status": 409,
           "code": "COPY_NOT_AVAILABLE",
-          "message": "Copy 'QA1215123551-042' is currently on hold for another reader.",
+          "message": "Copy 'QA1215155635-044' is currently on hold for another reader.",
           "fieldErrors": null
         }
       }
@@ -1373,7 +1138,7 @@
       "id": "TC-INV-005",
       "title": "Hủy READY khi còn người PENDING",
       "expected": "R2 -> READY nhận copy; copy vẫn ON_HOLD",
-      "actual": "cancel 200; R2=READY copy=QA1215123551-042; copyStatus=ON_HOLD",
+      "actual": "cancel 200; R2=READY copy=QA1215155635-044; copyStatus=ON_HOLD",
       "result": "Pass",
       "note": "",
       "evidence": {
@@ -1393,12 +1158,12 @@
       "evidence": {
         "status": 200,
         "body": {
-          "renewalId": 15,
-          "loanId": 177,
+          "renewalId": 5,
+          "loanId": 26,
           "renewalNumber": 1,
           "previousDueDate": "2026-12-29",
           "newDueDate": "2027-01-05",
-          "renewedAt": "2026-12-15T12:36:04.6766922Z",
+          "renewedAt": "2026-12-15T15:56:56.6220034Z",
           "processedBy": {
             "userId": 2,
             "fullName": "Head Librarian"
@@ -1462,12 +1227,12 @@
       "evidence": {
         "status": 200,
         "body": {
-          "renewalId": 16,
-          "loanId": 177,
+          "renewalId": 6,
+          "loanId": 26,
           "renewalNumber": 2,
           "previousDueDate": "2027-01-05",
           "newDueDate": "2027-01-12",
-          "renewedAt": "2026-12-15T12:36:04.804925Z",
+          "renewedAt": "2026-12-15T15:56:56.8400212Z",
           "processedBy": {
             "userId": 2,
             "fullName": "Head Librarian"
@@ -1565,15 +1330,15 @@
       "evidence": {
         "status": 200,
         "body": {
-          "renewalId": 17,
-          "loanId": 182,
+          "renewalId": 7,
+          "loanId": 31,
           "renewalNumber": 1,
           "previousDueDate": "2026-12-29",
           "newDueDate": "2027-01-05",
-          "renewedAt": "2026-12-15T12:36:05.7179843Z",
+          "renewedAt": "2026-12-15T15:56:57.5190431Z",
           "processedBy": {
-            "userId": 16,
-            "fullName": "QA Reader 1215123551-61"
+            "userId": 11,
+            "fullName": "QA Reader 1215155635-63"
           },
           "renewalsRemaining": 1
         }
@@ -1583,7 +1348,7 @@
       "id": "TC-PEN-001",
       "title": "Danh sách penalties",
       "expected": "200 paged, có penalty UNPAID",
-      "actual": "200 total=30",
+      "actual": "200 total=6",
       "result": "Pass",
       "note": "",
       "evidence": null
@@ -1591,20 +1356,20 @@
     {
       "id": "TC-PEN-002",
       "title": "Trả thiếu (5/12) và trả thừa (20/12)",
-      "expected": "contract full-payment-only: 400 / 400",
+      "expected": "contract (main 32412fc) cho trả từng phần: 201 PARTIALLY_PAID / thừa 400",
       "actual": "thiếu 201 (PARTIALLY_PAID) / thừa 400 PAYMENT_EXCEEDS_BALANCE",
-      "result": "Fail",
-      "note": "Backend cho phép trả từng phần (PARTIALLY_PAID) — lệch quyết định đề xuất OQ thanh toán toàn phần; cần nhóm chốt",
+      "result": "Pass",
+      "note": "",
       "evidence": {
         "status": 201,
         "body": {
           "penaltyStatus": "PARTIALLY_PAID",
           "remainingBalance": 7.0,
-          "paymentId": 37,
-          "penaltyId": 30,
+          "paymentId": 3,
+          "penaltyId": 6,
           "amount": 5,
           "paymentMethod": "CASH",
-          "paymentDate": "2026-12-15T12:36:05.7415543Z",
+          "paymentDate": "2026-12-15T15:56:57.6810748Z",
           "referenceNo": null
         }
       }
@@ -1621,11 +1386,11 @@
         "body": {
           "penaltyStatus": "PAID",
           "remainingBalance": 0,
-          "paymentId": 38,
-          "penaltyId": 30,
+          "paymentId": 4,
+          "penaltyId": 6,
           "amount": 7.0,
           "paymentMethod": "CASH",
-          "paymentDate": "2026-12-15T12:36:05.7482466Z",
+          "paymentDate": "2026-12-15T15:56:57.7135238Z",
           "referenceNo": null
         }
       }
@@ -1673,7 +1438,7 @@
             },
             {
               "field": "reason",
-              "message": "The field Reason must be a string with a minimum length of 5 and a maximum length of 255."
+              "message": "The field Reason must be a string with a minimum length of 1 and a maximum length of 255."
             }
           ]
         }
@@ -1742,9 +1507,9 @@
       "id": "TC-CONC-002",
       "title": "Còn 1 slot, 2 POST /loans song song 2 copy khác (x5)",
       "expected": "mỗi lượt 1x201 + 1x409; tổng loan ACTIVE = 5 (MaxActiveLoans)",
-      "actual": "[[[201, 409], 5], [[201, 201], 6], [[201, 201], 6], [[201, 201], 6], [[201, 201], 6]]",
-      "result": "Fail",
-      "note": "Vượt MaxActiveLoans khi đồng thời — kiểm tra hạn mức nằm ngoài transaction, không khóa hàng Reader",
+      "actual": "[[[201, 409], 5], [[201, 409], 5], [[201, 409], 5], [[201, 409], 5], [[201, 409], 5]]",
+      "result": "Pass",
+      "note": "",
       "evidence": [
         [
           [
@@ -1756,30 +1521,30 @@
         [
           [
             201,
-            201
+            409
           ],
-          6
+          5
         ],
         [
           [
             201,
-            201
+            409
           ],
-          6
+          5
         ],
         [
           [
             201,
-            201
+            409
           ],
-          6
+          5
         ],
         [
           [
             201,
-            201
+            409
           ],
-          6
+          5
         ]
       ]
     },
@@ -1787,8 +1552,8 @@
       "id": "TC-CONC-003",
       "title": "2 thanh toán đủ song song cùng penalty (x5)",
       "expected": "1 thành công + 1x409; đúng 1 payment",
-      "actual": "[[[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], 1], [[\"201\", \"201\"], 2], [[\"201\", \"201\"], 2], [[\"201\", \"201\"], 2], [[\"201\", \"201\"], 2]]",
-      "result": "Fail",
+      "actual": "[[[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], 1], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], 1], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], 1], [[\"409 PENALTY_ALREADY_SETTLED\", \"201\"], 1], [[\"409 PENALTY_ALREADY_SETTLED\", \"201\"], 1]]",
+      "result": "Pass",
       "note": "",
       "evidence": [
         [
@@ -1801,30 +1566,30 @@
         [
           [
             "201",
-            "201"
+            "409 PENALTY_ALREADY_SETTLED"
           ],
-          2
+          1
         ],
         [
           [
             "201",
-            "201"
+            "409 PENALTY_ALREADY_SETTLED"
           ],
-          2
+          1
         ],
         [
           [
-            "201",
+            "409 PENALTY_ALREADY_SETTLED",
             "201"
           ],
-          2
+          1
         ],
         [
           [
-            "201",
+            "409 PENALTY_ALREADY_SETTLED",
             "201"
           ],
-          2
+          1
         ]
       ]
     },
@@ -1832,8 +1597,8 @@
       "id": "TC-CONC-004",
       "title": "Pay và Waive song song (x5)",
       "expected": "1 thành công + 1x409; PAID có 1 payment HOẶC WAIVED có 0",
-      "actual": "[[[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"200\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"200\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"200\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"200\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true]]",
-      "result": "Fail",
+      "actual": "[[[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true]]",
+      "result": "Pass",
       "note": "",
       "evidence": [
         [
@@ -1851,7 +1616,7 @@
         [
           [
             "201",
-            "200"
+            "409 PENALTY_ALREADY_SETTLED"
           ],
           {
             "status": "PAID",
@@ -1863,7 +1628,7 @@
         [
           [
             "201",
-            "200"
+            "409 PENALTY_ALREADY_SETTLED"
           ],
           {
             "status": "PAID",
@@ -1875,7 +1640,7 @@
         [
           [
             "201",
-            "200"
+            "409 PENALTY_ALREADY_SETTLED"
           ],
           {
             "status": "PAID",
@@ -1887,7 +1652,7 @@
         [
           [
             "201",
-            "200"
+            "409 PENALTY_ALREADY_SETTLED"
           ],
           {
             "status": "PAID",
@@ -1947,22 +1712,22 @@
       "id": "TC-INV-008",
       "title": "Bất biến toàn DB sau khi chạy P2 (SQL)",
       "expected": "0 ở mọi kiểm tra",
-      "actual": "{\"on_hold_without_ready\": 0, \"on_loan_without_active_loan\": 0, \"copy_with_2_active_loans\": 0, \"penalty_multi_payment_full\": 14, \"readers_over_limit\": 13}",
-      "result": "Fail",
+      "actual": "{\"on_hold_without_ready\": 0, \"on_loan_without_active_loan\": 0, \"copy_with_2_active_loans\": 0, \"penalty_multi_payment_full\": 0, \"readers_over_limit\": 0}",
+      "result": "Pass",
       "note": "",
       "evidence": {
         "on_hold_without_ready": 0,
         "on_loan_without_active_loan": 0,
         "copy_with_2_active_loans": 0,
-        "penalty_multi_payment_full": 14,
-        "readers_over_limit": 13
+        "penalty_multi_payment_full": 0,
+        "readers_over_limit": 0
       }
     },
     {
       "id": "TC-SEC-017",
       "title": "Không lộ stack trace/SQL trong body lỗi",
       "expected": "0 response lỗi chứa stack/SQL",
-      "actual": "0 / 73 response lỗi",
+      "actual": "0 / 90 response lỗi",
       "result": "Pass",
       "note": "",
       "evidence": []

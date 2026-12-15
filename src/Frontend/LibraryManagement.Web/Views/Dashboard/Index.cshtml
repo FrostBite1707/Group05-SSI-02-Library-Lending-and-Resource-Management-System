@@ -160,10 +160,22 @@
     </div>
 
     <div class="col-12 col-lg-6">
+        @{
+            var totalInactiveCount = Model.TotalInactiveItemsCount > 0
+                ? Model.TotalInactiveItemsCount
+                : Model.InactiveItems.Count;
+            var isInactiveTruncated = totalInactiveCount > Model.InactiveItems.Count;
+        }
         <div class="card shadow-sm h-100">
-            <div class="card-header fw-semibold">Inactive Items (@Model.InactiveItems.Count)</div>
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-semibold">Inactive Items (@totalInactiveCount.ToString("N0"))</span>
+                @if (isInactiveTruncated)
+                {
+                    <span class="badge bg-secondary">Showing top @Model.InactiveItems.Count of @totalInactiveCount.ToString("N0")</span>
+                }
+            </div>
             <div class="table-responsive">
-                <table class="table table-sm table-hover align-middle mb-0">
+                <table id="inactiveItemsTable" class="table table-sm table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
                             <th>Title</th>
@@ -196,6 +208,13 @@
                     </tbody>
                 </table>
             </div>
+            @if (isInactiveTruncated)
+            {
+                <div class="card-footer bg-light d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+                    <span>Showing top @Model.InactiveItems.Count of @totalInactiveCount.ToString("N0") inactive items — export CSV for full list.</span>
+                    <a asp-action="Export" asp-route-format="csv" asp-route-fromDate="@fromStr" asp-route-toDate="@toStr" asp-route-categoryId="@Model.CategoryId" class="btn btn-outline-success btn-sm">Export CSV</a>
+                </div>
+            }
         </div>
     </div>
 </div>

@@ -435,6 +435,30 @@ def phase4(c: Ctx, base: str) -> None:
         f"month {m_before}->{m_after}",
         ok,
     )
+    # RPT-016: CSV formula injection (CWE-1236) — tiêu đề bắt đầu bằng = + - @ xuất hiện trong
+    # popular titles của category QA riêng
+    rd2 = c.make_reader()
+    triggers = ["=SUM(A1)", "+1+1", "-2+3", "@cmd"]
+    for tr in triggers:
+        code2 = c.make_book(1, tr)[1][0]
+        c.loan(rd2["readerId"], code2)
+    s_, _, body = raw_get(base, f"/reports/export?format=csv&categoryId={c.category_id}", mgr)
+    cells = [
+        cell
+        for row in csv.reader(io.StringIO(body.decode("utf-8")))
+        for cell in row
+        if RUN in cell and any(tr in cell for tr in triggers)
+    ]
+    found = {tr: [x for x in cells if tr in x] for tr in triggers}
+    neutral = all(found[tr] and all(x.startswith("'") for x in found[tr]) for tr in triggers)
+    ok = s_ == 200 and neutral
+    R.add(
+        "TC-RPT-016",
+        "Export CSV với tiêu đề bắt đầu bằng = + - @ (CWE-1236)",
+        "Mọi ô chứa các tiêu đề này được thêm tiền tố ' (không thực thi công thức)",
+        f"{s_}; " + json.dumps({k: v[:2] for k, v in found.items()}, ensure_ascii=False),
+        ok,
+    )
     R.add(
         "TC-RPT-015",
         "Bộ dữ liệu mẫu integration.md §4",
@@ -540,6 +564,39 @@ def phase3_xml(c: Ctx, base: str, out: Path) -> None:
         "400 x3 (không 500)",
         json.dumps({k: st(v) for k, v in res.items()}),
         all(v.status == 400 for v in res.values()),
+    )
+    # XXE: DOCTYPE + external entity trỏ tới file cục bộ, chèn vào <Title>
+    xxe_title = f"QA XXE {RUN}"
+    xxe = catalog_xml(
+        [
+            {
+                "isbn": isbn13(),
+                "title": xxe_title + " &xxe;",
+                "authors": ["QA Author"],
+                "category": "QA XML",
+                "publisher": "QA XML Pub",
+                "year": 2020,
+                "copies": [(f"QAXXE{RUN}", "Available")],
+            }
+        ]
+    ).replace(
+        b"?>\n",
+        b'?>\n<!DOCTYPE LibraryCatalog [<!ENTITY xxe SYSTEM "file:///C:/Windows/win.ini">]>\n',
+        1,
+    )
+    (out / "xml-inputs" / "xml-xxe.xml").write_bytes(xxe)
+    before = counts(c.sql) if c.sql.enabled else None
+    rx = upload_xml(api, lib, xxe)
+    after = counts(c.sql) if c.sql.enabled else None
+    body_txt = json.dumps(rx.body, ensure_ascii=False) if rx.body is not None else ""
+    leaked = any(s in body_txt for s in ("[fonts]", "[extensions]", "for 16-bit app"))
+    R.add(
+        "TC-XML-012",
+        "XML có DOCTYPE + external entity (XXE)",
+        "400, DTD bị cấm, không lộ nội dung file, DB không đổi",
+        f"{st(rx)}; lộ file={leaked}; unchanged={before == after}",
+        rx.status == 400 and not leaked and before == after,
+        short(rx),
     )
     r1 = upload_xml(api, mgr, valid)
     s2, _, _ = raw_get(base, "/xml/catalog/export", c.tok["reader"])
@@ -899,8 +956,8 @@ def phase3_boundary(c: Ctx, base: str, out: Path) -> None:
         and iv["isbn10"] == 201,
         note=""
         if iv["isbn10"] == 201
-        else "API chỉ nhận 13 chữ số, XML import lại chuẩn hóa ISBN-10/có gạch -> 2 quy tắc ISBN "
-        "khác nhau",
+        else "API nhận ISBN-13 (kể cả có gạch) nhưng từ chối ISBN-10, trong khi XML import chuẩn "
+        "hóa ISBN-10 -> 2 quy tắc ISBN khác nhau",
     )
     ny = TODAY.year + 1
     yv = {y: book(publicationYear=y).status for y in (999, 1000, ny, ny + 1, 1449, 2100)}
@@ -952,7 +1009,7 @@ def phase3_boundary(c: Ctx, base: str, out: Path) -> None:
         else "Export âm thầm đổi dữ liệu (Math.Clamp 1450..2100)",
     )
 
-    # penalties: waive reason 4/5/255/256; payment boundaries; block threshold; fine cap
+    # penalties: waive reason 0/blank/1/255/256 (rule revised 5..255 -> 1..255 in main 32412fc)
     def penalty(days: int, mt: int = 1):
         rd, lid = loan_with_due(-days, mt)
         r = c.ret(lid)
@@ -960,18 +1017,23 @@ def phase3_boundary(c: Ctx, base: str, out: Path) -> None:
 
     _, pa, _ = penalty(3)
     _, pb, _ = penalty(3)
+
+    def waive(pid, reason):
+        return api.call("POST", f"/penalties/{pid}/waive", mgr, {"reason": reason}).status
+
     w = {
-        4: api.call("POST", f"/penalties/{pa}/waive", mgr, {"reason": "W" * 4}).status,
-        256: api.call("POST", f"/penalties/{pa}/waive", mgr, {"reason": "W" * 256}).status,
-        255: api.call("POST", f"/penalties/{pa}/waive", mgr, {"reason": "W" * 255}).status,
-        5: api.call("POST", f"/penalties/{pb}/waive", mgr, {"reason": "W" * 5}).status,
+        "0": waive(pa, ""),
+        "blank": waive(pa, "   "),
+        "256": waive(pa, "W" * 256),
+        "1": waive(pa, "W"),
+        "255": waive(pb, "W" * 255),
     }
     R.add(
         "TC-BND-018",
-        "WaiveReason 4 / 5 / 255 / 256 ký tự",
-        "400 / 200 / 200 / 400",
+        "WaiveReason rỗng / toàn khoảng trắng / 256 / 1 / 255 ký tự",
+        "400 / 400 / 400 / 200 / 200 (rule 1..255 sau revision)",
         json.dumps(w),
-        w == {4: 400, 256: 400, 255: 200, 5: 200},
+        w == {"0": 400, "blank": 400, "256": 400, "1": 200, "255": 200},
     )
     _, pc_, amt = penalty(3)
     pv = {

@@ -8,15 +8,15 @@ public static class MappingHelpers
     public static PagedResponse<T> ToPagedResponse<T>(
         IReadOnlyList<T> items,
         int page,
-        int size,
+        int pageSize,
         long totalItems)
     {
-        var totalPages = size <= 0 ? 0 : (int)Math.Ceiling(totalItems / (double)size);
+        var totalPages = pageSize <= 0 ? 0 : (int)Math.Ceiling(totalItems / (double)pageSize);
         return new PagedResponse<T>
         {
             Items = items,
             Page = page,
-            Size = size,
+            PageSize = pageSize,
             TotalItems = totalItems,
             TotalPages = totalPages
         };
@@ -36,6 +36,7 @@ public static class MappingHelpers
     public static CopySummary ToCopySummary(Copy copy) => new()
     {
         CopyId = copy.CopyId,
+        BookId = copy.BookId,
         CopyCode = copy.CopyCode,
         Status = copy.Status
     };
