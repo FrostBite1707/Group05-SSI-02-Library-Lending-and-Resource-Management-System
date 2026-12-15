@@ -94,6 +94,7 @@ public class UpdateCategoryRequest
 public class CategoryResponse
 {
     public long CategoryId { get; set; }
+    public long Id => CategoryId;
     public string Name { get; set; } = string.Empty;
     public long? ParentCategoryId { get; set; }
     public string? ParentName { get; set; }

@@ -83,6 +83,7 @@ public class RegisterAccountRequest
 public class LoginResponse
 {
     public string AccessToken { get; set; } = string.Empty;
+    public string Token => AccessToken;
     public string TokenType { get; set; } = "Bearer";
     public long ExpiresIn { get; set; }
     public UserResponse User { get; set; } = null!;
@@ -91,10 +92,13 @@ public class LoginResponse
 public class UserResponse
 {
     public long UserId { get; set; }
+    public long Id => UserId;
     public string Username { get; set; } = string.Empty;
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string RoleName { get; set; } = string.Empty;
+    public string Role => RoleName;
+    public long? ReaderId { get; set; }
     public bool IsActive { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? LastLoginAt { get; set; }

@@ -4,6 +4,26 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
+## [2026-12-15]
+
+- **Member:** `TV2` (Integration, Data & DevOps)
+- **Plan & Phase:** `plans/TV2-INTEGRATION-DEVOPS.md` — Phases 1, 2, 4, 5, 6 (`DONE`), Phase 3 (`IN PROGRESS` chờ `TV2-P3-T4` push CI), Phase 7 (`IN PROGRESS` — TV2 glue + `/XmlCatalog` & `/Dashboard` verified; chênh lệch contract lõi TV1–TV3 ghi nhận ngoài phạm vi TV2), Phases 8–9 (`TODO`)
+- **Changes:**
+  - Tích hợp phần việc TV2 lên nền `origin/main` (`feat/tv2-main-integration`) bảo toàn 100% Entities, `LibraryDbContext`, `FirstMigration`, `CirculationService` và `SeedBooksFromCsvAsync` (`7.300` books) của TV1 cũng như tính năng MVC của TV3:
+    - **Phase 4:** Cập nhật đồng bộ `schemas/library-catalog.xsd` & `src/Backend/LibraryManagement/Schemas/library-catalog.xsd` (`CopyCodeType` `[A-Za-z0-9\-]{4,30}`, `Publication minOccurs="0"`).
+    - **Phase 5 (`XmlCatalogController` / `XmlCatalogService` / `XmlDtos`):** `DtdProcessing.Prohibit`, `XmlResolver = null`, `IsolationLevel.Serializable` rollback `409`, `400` `camelCase` `errors[]`, UTF-8 no-BOM export (lọc `Copies.Any() && BookAuthors.Any()` để không xuất 7.300 sách CSV chưa có bản sao).
+    - **Phase 6 (`ReportsController` / `ReportService` / `ReportDtos`):** 7 chỉ số SSI-02 khớp `LoanStatus`/`CopyStatus` của `main`, `fromDate > toDate` -> `400`, flat `ReportDrillDownLoanDto` khớp TV3 `LoanDto` trên cả 6 dimensions, export CSV/JSON/XML (chống CSV formula injection CWE-1236, `MaxReportRows = 5000`).
+    - **Phase 7 Integration Glue:** `Program.cs` (`ApiRoutePrefixConvention` `/api`, `/health` & `/api/health`, `DefaultCors`, gated `UseHttpsRedirection()`, `OnTokenValidated`, `UseSwagger()` mọi môi trường), `JwtTokenService.ResolveSecret`, alias không phá vỡ (`LoginResponse.Token`, `UserResponse.Id`/`Role`/`ReaderId`, `CategoryResponse.Id`, `MappingHelpers.ToUserResponseWithReaderId`), `DbSeeder` `Seed:DemoData`, và FE `DashboardController.LoadCategoriesAsync` (`PagedResult` + `List`) + gated `UseHttpsRedirection()`.
+    - **Phase 2 & 3:** Kích hoạt 3 services mặc định trong `docker-compose.yml` (bỏ `profiles:`, yêu cầu `JWT_SECRET:?`, non-root `USER app` cho `docker/backend.Dockerfile` `.NET 10` & `docker/frontend.Dockerfile` `.NET 8`), cập nhật `scripts/up.sh`, `.env.example`, `.gitignore`, `.dockerignore`, `.github/workflows/ci.yml` (`.NET 10`+`8.0.x`+`.slnx`+xUnit+Docker) & `cd-backend.yml.template`.
+    - **Hermetic Tests & Docs:** Tạo `tests/LibraryManagement.Tests/` (`34` xUnit tests), khôi phục `AI-Usage/README.md`, hợp nhất `AI-Usage/01..07.md` (`AI-TV1-*`, `AI-TV2-*`, `AI-TV3-*`), cập nhật `README.md`, `src/Backend/README.md`, `docs/*`, `plans/*`.
+- **Verification (Live Observed `2026-12-15`):**
+  - **Build & Format:** Backend `.NET 10` (`LibraryManagement.slnx`) & Frontend `.NET 8` (`LibraryManagement.Web.csproj`) `dotnet restore` / `dotnet format --verify-no-changes` / `dotnet build -c Release` -> `0 Error(s)`.
+  - **xUnit (`tests/LibraryManagement.Tests/`):** `Total: 34, Passed: 34, Failed: 0, Skipped: 0`.
+  - **Static & XSD:** `schemas/library-catalog.xsd` byte-identical với `src/Backend/LibraryManagement/Schemas/library-catalog.xsd`; `bash -n scripts/up.sh`, `docker compose config --quiet` PASS; `JWT_SECRET=""` fail-fast (`exit != 0`).
+  - **Live Docker Compose E2E (`FRONTEND_PORT=3001`, `SEED_DEMO_DATA=true`):** 3 containers (`sqlserver`, `backend`, `frontend`) `Healthy`, non-root `uid=1654(app)`; DB seed `7312` books (`7300` CSV + `12` demo), `24` copies, `11` loans, `5` readers, `7` reservations, `5` penalties, `2` payments; `/api/reports/dashboard` KPIs (`activeLoans=5`, `overdueLoans=2`, `availableCopies=12`, `activeInventoryCopies=21`, `availabilityRatePercent=57.14`, `averageLoanDurationDays=17`), `popular-titles` (5), `inactive-items` (`5000` cap), 6 `drill-down` (`active=5`, `overdue=2`, `returned=6`, `category=405->9`, `month=2026-11->5`, `book=7308->2`) khớp 100%; XML import (`invalid-schema` `400`, `invalid-business` `409` rollback, `valid` `200` `3` pubs/`6` copies) + export (`200` UTF-8 no-BOM, `lxml` XSD valid); MVC `:3001` `Account/Login`, `/XmlCatalog`, `/Dashboard`, `/Dashboard/DrillDown`, `/Dashboard/Export`, `POST /XmlCatalog/Import` đạt `200`.
+
+---
+
 ## [2026-12-14]
 
 - **Member:** `TV3` (Frontend Lead)

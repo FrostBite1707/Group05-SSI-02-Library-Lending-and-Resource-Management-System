@@ -69,7 +69,8 @@ jobs:
         run: |
           set -euo pipefail
           has_backend="false"
-          if compgen -G "*.sln" > /dev/null || find src/Backend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
+          if find . -maxdepth 4 -not -path './.git/*' \( -name '*.sln' -o -name '*.slnx' \) -print -quit 2>/dev/null | grep -q . || \
+             find src/Backend -name "*.csproj" -print -quit 2>/dev/null | grep -q .; then
             has_backend="true"
           fi
           has_frontend="false"
@@ -117,38 +118,53 @@ jobs:
           fi
           echo "Verified: .env is not tracked in git."
 
-      - name: Validate docker-compose.yml configuration
-        run: |
-          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose config --quiet
-          echo "docker-compose.yml is valid."
-
-      - name: Conditional XML/XSD validation (TV2 Phase 4)
+      - name: Validate docker-compose.yml configuration and JWT_SECRET guard
         shell: bash
         run: |
           set -euo pipefail
-          if [ -d "schemas" ] && [ -d "samples/xml" ] && \
-             compgen -G "schemas/*.xsd" > /dev/null && \
-             compgen -G "samples/xml/*.xml" > /dev/null; then
-            if ! command -v xmllint >/dev/null 2>&1; then
-              sudo apt-get update && sudo apt-get install -y --no-install-recommends libxml2-utils
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" JWT_SECRET="CI_Test_JwtSecret_AtLeast32Chars!" docker compose config --quiet
+          echo "docker-compose.yml is valid with JWT_SECRET."
+          if MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" JWT_SECRET="" docker compose config --quiet 2>/dev/null; then
+            echo "::error::docker compose config should fail fast when JWT_SECRET is empty."
+            exit 1
+          fi
+          echo "Verified: docker compose fails fast when JWT_SECRET is empty."
+
+      - name: Validate XML samples against both XSD schemas
+        shell: bash
+        run: |
+          set -euo pipefail
+          root_xsd="schemas/library-catalog.xsd"
+          api_xsd="src/Backend/LibraryManagement/Schemas/library-catalog.xsd"
+          for xsd_file in "$root_xsd" "$api_xsd"; do
+            if [ ! -f "$xsd_file" ]; then
+              echo "::error::Missing required XSD file: $xsd_file"
+              exit 1
             fi
-            xsd_file="$(find schemas -maxdepth 1 -name '*.xsd' | sort | head -n 1)"
+          done
+          diff -u "$root_xsd" "$api_xsd"
+          if [ ! -d "samples/xml" ] || ! compgen -G "samples/xml/*.xml" > /dev/null; then
+            echo "::error::Missing sample XML files in samples/xml/*.xml"
+            exit 1
+          fi
+          if ! command -v xmllint >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends libxml2-utils
+          fi
+          for xsd_file in "$root_xsd" "$api_xsd"; do
             echo "Running xmllint schema validation using: $xsd_file"
             for xml_file in samples/xml/*.xml; do
               if [[ "$(basename "$xml_file")" == *invalid-schema* ]]; then
                 if xmllint --noout --schema "$xsd_file" "$xml_file" 2>/dev/null; then
-                  echo "::error::Expected schema validation failure for $xml_file, but it passed."
+                  echo "::error::Expected schema validation failure for $xml_file against $xsd_file, but it passed."
                   exit 1
                 else
-                  echo "Verified expected XSD rejection for $xml_file"
+                  echo "Verified expected XSD rejection for $xml_file ($xsd_file)"
                 fi
               else
                 xmllint --noout --schema "$xsd_file" "$xml_file"
               fi
             done
-          else
-            echo "INFO: schemas/*.xsd and samples/xml/*.xml are not both present yet. XML/XSD checks will activate in TV2 Phase 4."
-          fi
+          done
 
   sqlserver-smoke-test:
     name: SQL Server Container Smoke Test
@@ -161,7 +177,7 @@ jobs:
 
       - name: Start SQL Server container and wait for healthy state
         run: |
-          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose up -d --wait
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" JWT_SECRET="CI_Test_JwtSecret_AtLeast32Chars!" docker compose up -d --wait sqlserver
 
       - name: Verify SQL Server connectivity via sqlcmd
         run: |
@@ -171,7 +187,7 @@ jobs:
       - name: Teardown Docker Compose stack and volumes
         if: always()
         run: |
-          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" docker compose down -v
+          MSSQL_SA_PASSWORD="CI_Test_P@ssw0rd123!" JWT_SECRET="CI_Test_JwtSecret_AtLeast32Chars!" docker compose down -v
 
   backend-ci:
     name: Backend CI (ASP.NET Core)
@@ -183,23 +199,30 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET 8 SDK
+      - name: Setup .NET SDKs (8.0 and 10.0)
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: "8.0.x"
+          dotnet-version: |
+            8.0.x
+            10.0.x
 
-      - name: Locate Backend target (.sln or .csproj)
+      - name: Locate Backend target (.sln, .slnx, or .csproj)
         id: target
         shell: bash
         run: |
           set -euo pipefail
-          sln_file="$(find . -maxdepth 2 -name '*.sln' | sort | head -n 1 || true)"
+          sln_file="$(find . -maxdepth 4 -not -path './.git/*' \( -name '*.sln' -o -name '*.slnx' \) | sort | head -n 1 || true)"
           if [ -n "$sln_file" ]; then
-            echo "path=$sln_file" >> "$GITHUB_OUTPUT"
+            target_path="$sln_file"
           else
-            csproj_file="$(find src/Backend -name '*.csproj' | sort | head -n 1 || true)"
-            echo "path=$csproj_file" >> "$GITHUB_OUTPUT"
+            target_path="$(find src/Backend -name '*.csproj' | sort | head -n 1 || true)"
           fi
+          if [ -z "$target_path" ]; then
+            echo "::error::No Backend .sln, .slnx, or .csproj found."
+            exit 1
+          fi
+          echo "Resolved Backend target: $target_path"
+          echo "path=$target_path" >> "$GITHUB_OUTPUT"
 
       - name: Restore dependencies
         run: dotnet restore "${{ steps.target.outputs.path }}"
@@ -210,29 +233,26 @@ jobs:
       - name: Build Backend (Release)
         run: dotnet build "${{ steps.target.outputs.path }}" --no-restore --configuration Release
 
-      - name: Run automated tests (if test project exists)
+      - name: Run automated tests (required)
         shell: bash
         run: |
           set -euo pipefail
-          test_projects="$(find tests src/Backend -name '*Test*.csproj' 2>/dev/null | sort || true)"
-          if [ -n "$test_projects" ]; then
-            for proj in $test_projects; do
-              echo "Running tests for $proj"
-              dotnet test "$proj" --configuration Release --verbosity normal
-            done
-          else
-            echo "INFO: No .NET test project found yet. Tests will run automatically once tests/**/*.csproj is added."
+          test_proj="tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj"
+          if [ ! -f "$test_proj" ]; then
+            echo "::error::Missing required test project: $test_proj"
+            exit 1
           fi
+          dotnet test "$test_proj" --configuration Release --verbosity normal
 
-      - name: Build Backend Docker image (if docker/backend.Dockerfile exists)
+      - name: Build Backend Docker image
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f "docker/backend.Dockerfile" ]; then
-            docker build -f docker/backend.Dockerfile -t ssi02-backend:ci-check .
-          else
-            echo "INFO: docker/backend.Dockerfile not finalized yet (using docker/backend.Dockerfile.template)."
+          if [ ! -f "docker/backend.Dockerfile" ]; then
+            echo "::error::Missing required docker/backend.Dockerfile."
+            exit 1
           fi
+          docker build -f docker/backend.Dockerfile -t ssi02-backend:ci-check .
 
   frontend-ci:
     name: Frontend CI (ASP.NET Core MVC)
@@ -266,12 +286,12 @@ jobs:
       - name: Build Frontend (Release)
         run: dotnet build "${{ steps.target.outputs.path }}" --no-restore --configuration Release
 
-      - name: Build Frontend Docker image (if docker/frontend.Dockerfile exists)
+      - name: Build Frontend Docker image
         shell: bash
         run: |
           set -euo pipefail
-          if [ -f "docker/frontend.Dockerfile" ]; then
-            docker build -f docker/frontend.Dockerfile -t ssi02-frontend:ci-check .
-          else
-            echo "INFO: docker/frontend.Dockerfile not finalized yet (using docker/frontend.Dockerfile.template)."
+          if [ ! -f "docker/frontend.Dockerfile" ]; then
+            echo "::error::Missing required docker/frontend.Dockerfile."
+            exit 1
           fi
+          docker build -f docker/frontend.Dockerfile -t ssi02-frontend:ci-check .

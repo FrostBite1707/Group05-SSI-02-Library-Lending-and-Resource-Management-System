@@ -2,8 +2,8 @@
 
 - **Owner:** TV2 (Integration, Data & DevOps)
 - **Objective:** Thiết lập hạ tầng repository, Docker/SQL Server, CI/CD, xây dựng giải pháp XML/XSD (import/export an toàn transaction), xây dựng các API tổng hợp dữ liệu (Aggregation & Reporting APIs + Export), hỗ trợ tích hợp FE–BE và triển khai Backend + Database lên môi trường thật.
-- **Dependencies:** TV1 tạo `Models/`, `LibraryDbContext`, Backend solution và `src/Backend/**/*.csproj` (cho bước kích hoạt full-stack Compose/CI ở Phase 2–3 và cho XML/Report Services ở Phase 5–6); TV3 tạo `src/Frontend/**/*.csproj` (cho bước kích hoạt Frontend Compose/CI và CORS). *(Lưu ý: Hạ tầng SQL Server Docker và Infra CI đã sẵn sàng, không chặn TV1/TV3 bắt đầu Phase 1.)*
-- **Current status:** `IN PROGRESS`
+- **Dependencies:** TV1 tạo `Models/`, `LibraryDbContext`, Backend solution (`src/Backend/LibraryManagement/LibraryManagement.slnx`, `.NET 10`) và `src/Backend/LibraryManagement/LibraryManagement.csproj` (cho bước kích hoạt full-stack Compose/CI ở Phase 2–3 và cho XML/Report Services ở Phase 5–6); TV3 tạo `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj` (`.NET 8`, cho bước kích hoạt Frontend Compose/CI và CORS).
+- **Current status:** `IN PROGRESS` *(Phases 1, 2, 4, 5, 6 `DONE`; Phase 3 `IN PROGRESS` chờ GitHub Actions push run `TV2-P3-T4`; Phase 7 `IN PROGRESS` — TV2 glue + `/XmlCatalog` & `/Dashboard` verified, còn chênh lệch contract lõi TV1–TV3 ngoài phạm vi TV2; Phases 8–9 `TODO`)*
 - **Danh sách Phase:**
   - Phase 1: Repository & Development Environment
   - Phase 2: Docker & SQL Server
@@ -16,10 +16,10 @@
   - Phase 9: Integration Verification
 - **Expected deliverables:**
   - Repo structure, `docs/`, `plans/`, `README.md`, `CHANGELOG.md`, `AGENTS.md`, `AI-Usage/`
-  - `docker-compose.yml` (3 services với `profiles`), `.env.example`, `.gitignore`, `.dockerignore`, `docker/backend.Dockerfile.template`, `docker/frontend.Dockerfile.template`, `scripts/up.sh`
-  - `.github/workflows/ci.yml` (`code-quality`, `infrastructure-check`, `sqlserver-smoke-test`, auto-conditional `backend-ci` & `frontend-ci`) và `cd-backend.yml.template`, `cd-frontend.yml.template`
+  - `docker-compose.yml` (3 services chạy mặc định, non-root `USER app`, `JWT_SECRET:?`, `SEED_DEMO_DATA`), `.env.example`, `.gitignore`, `.dockerignore`, `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`, `scripts/up.sh`
+  - `.github/workflows/ci.yml` (`code-quality`, `infrastructure-check`, `sqlserver-smoke-test`, `backend-ci` `.NET 10`+xUnit+Docker, `frontend-ci` `.NET 8`+Docker) và `cd-backend.yml.template`, `cd-frontend.yml.template`
   - `library-catalog.xsd` + 1 XML hợp lệ + 2 XML không hợp lệ + XML Import/Export APIs
-  - Reporting/Dashboard/Drill-down/Export APIs
+  - Reporting/Dashboard/Drill-down/Export APIs + `tests/LibraryManagement.Tests/` (`34` hermetic xUnit tests)
   - Deployed Backend URL & Database hoạt động ổn định
 
 ---
@@ -58,24 +58,21 @@
    - [x] TV2-P2-T5: Tạo `docker/backend.Dockerfile.template` (đã cài `curl` cho `/health`) và hướng dẫn kết nối trong `docs/deployment.md` & `README.md`.
    - [x] TV2-P2-T6: Kiểm thử thực tế khởi động, kết nối SQL Server và tính bền vững dữ liệu (persistence) sau khi restart container.
    - [x] TV2-P2-T7: Chuẩn bị `docker/frontend.Dockerfile.template` (ASP.NET Core MVC `.NET 8`), cấu hình 3 services trong `docker-compose.yml` (dùng `profiles` chưa kích hoạt mặc định để không phá luồng local DB) và script `./scripts/up.sh`.
-   - [ ] TV2-P2-T8 *(BLOCKED — chờ TV1)*: Copy/hoàn thiện `docker/backend.Dockerfile` khớp `.csproj` thật và kiểm chứng `backend` container healthy.
-   - [ ] TV2-P2-T9 *(BLOCKED — chờ TV3)*: Copy/hoàn thiện `docker/frontend.Dockerfile` khớp ASP.NET Core MVC `.csproj` trong `src/Frontend/` và kiểm chứng `frontend` container gọi được `http://backend:8080/api`.
-   - [ ] TV2-P2-T10 *(BLOCKED — chờ TV1 & TV3)*: Bỏ `profiles:` (hoặc chạy `docker compose --profile full up -d --build`) và kiểm chứng toàn bộ 3 services chạy bằng một lệnh `docker compose up -d --build`.
-4. **Files cần tạo hoặc chỉnh sửa:** `docker-compose.yml`, `docker/backend.Dockerfile.template`, `docker/frontend.Dockerfile.template`, `scripts/up.sh`, `.env.example`.
-5. **Các bước thực hiện:** Cấu hình SQL Server + 2 service templates dùng `profiles`, đồng bộ `frontend` sang `.NET 8` (`ApiSettings__BaseUrl`), kiểm thử phần hiện có (`sqlserver`, `docker compose config`), giữ `backend`/`frontend` inactive tới khi có source code.
-6. **Output:** SQL Server container chạy ổn định; cấu hình full-stack Compose sẵn sàng kích hoạt.
+   - [x] TV2-P2-T8: Hoàn thiện `docker/backend.Dockerfile` (`.NET 10`, non-root `USER app`) khớp `src/Backend/LibraryManagement/LibraryManagement.csproj` và kiểm chứng `backend` container healthy.
+   - [x] TV2-P2-T9: Hoàn thiện `docker/frontend.Dockerfile` (`.NET 8`, non-root `USER app`) khớp `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj` và kiểm chứng `frontend` container gọi được `http://backend:8080/api`.
+   - [x] TV2-P2-T10: Bỏ `profiles:` trong `docker-compose.yml`, bắt buộc `JWT_SECRET:?`, và kiểm chứng toàn bộ 3 services (`sqlserver`, `backend`, `frontend`) chạy `Healthy` qua `docker compose up -d --build --wait`.
+4. **Files cần tạo hoặc chỉnh sửa:** `docker-compose.yml`, `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`, `scripts/up.sh`, `.env.example`, `.dockerignore`.
+5. **Các bước thực hiện:** Chuyển đổi từ `.template` sang `docker/backend.Dockerfile` & `docker/frontend.Dockerfile` chạy non-root `USER app`, bỏ `profiles:`, bắt buộc `JWT_SECRET:?`, và kiểm chứng full-stack 3 container healthy.
+6. **Output:** Hệ thống 3 containers (`ssi02-sqlserver`, `ssi02-backend`, `ssi02-frontend`) khởi chạy bằng một lệnh `docker compose up -d --build --wait`.
 7. **Acceptance criteria:**
-   - [x] `docker compose config --quiet` và `docker compose --profile full config --quiet` không lỗi.
+   - [x] `docker compose --env-file .env.example config --quiet` không lỗi và `JWT_SECRET=""` fail-fast (`exit != 0`).
    - [x] `scripts/up.sh` pass `bash -n`.
    - [x] Container `ssi02-sqlserver` đạt trạng thái `healthy` và dữ liệu giữ nguyên sau restart.
    - [x] Không commit mật khẩu hay file `.env`, không tạo BE/FE giả.
-   - [ ] *(BLOCKED — chờ TV1 & TV3)* Toàn bộ 3 containers (`ssi02-sqlserver`, `ssi02-backend`, `ssi02-frontend`) lên `healthy` qua một lệnh `docker compose up -d --build`.
-8. **Cách kiểm thử:** Chạy `docker compose up -d sqlserver`, `./scripts/up.sh` cho phần hiện có; sau khi có code BE/FE sẽ chạy `docker compose up -d --build` và kiểm tra Frontend gọi Backend `/api/health`.
-9. **Dependencies hoặc blockers:**
-   - `TV2-P2-T8` **BLOCKED** bởi **TV1 Phase 1** (`LibraryManagement.sln`, `src/Backend/**/*.csproj`, endpoint `/health`).
-   - `TV2-P2-T9` **BLOCKED** bởi **TV3 Phase 1** (`src/Frontend/**/*.csproj` theo ASP.NET Core MVC).
-   - `TV2-P2-T10` **BLOCKED** bởi cả **TV1** và **TV3**.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Phần SQL Server & Full-Stack Compose Prep `DONE` và đã kiểm thử; phần kích hoạt build BE/FE thật `BLOCKED` chờ TV1 & TV3)*
+   - [x] Toàn bộ 3 containers (`ssi02-sqlserver`, `ssi02-backend`, `ssi02-frontend`) lên `Healthy` qua `docker compose up -d --build --wait` (`uid=1654(app)`).
+8. **Cách kiểm thử:** Đã chạy `docker compose up -d --build --wait` (`FRONTEND_PORT=3001`), kiểm tra `/health`, `/api/health` và Frontend MVC gọi `http://backend:8080/api`.
+9. **Dependencies hoặc blockers:** Đã hoàn tất sau khi `main` có `src/Backend/LibraryManagement/` và `src/Frontend/LibraryManagement.Web/`.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -87,16 +84,16 @@
    - [x] TV2-P3-T1: Tạo `.github/workflows/ci.yml` kiểm tra cấu trúc repo, `.env` không bị commit, `docker compose config`, `code-quality` (`.editorconfig`, `ruff.toml`, YAML) và SQL Server smoke test trên runner.
    - [x] TV2-P3-T2: Cài đặt job `backend-ci` và `frontend-ci` tự động nhận diện code thật trong `ci.yml`, kèm kiểm tra XML/XSD có điều kiện khi `schemas/` + `samples/xml/` tồn tại.
    - [x] TV2-P3-T3: Tạo `.github/workflows/cd-backend.yml.template` và `.github/workflows/cd-frontend.yml.template`.
-   - [ ] TV2-P3-T4 *(BLOCKED — chờ TV1 & TV3)*: Xác nhận `backend-ci` và `frontend-ci` chạy thực tế (không `skipped`) sau khi TV1 push Backend và TV3 push Frontend.
+   - [ ] TV2-P3-T4 *(Đang chờ push/PR)*: Xác nhận `backend-ci` (`.NET 10`, `.slnx`, `34/34` xUnit tests, Docker build) và `frontend-ci` (`.NET 8`, Docker build) chạy xanh thực tế trên GitHub Actions sau khi push nhánh `feat/tv2-main-integration`.
 4. **Files cần tạo hoặc chỉnh sửa:** `.github/workflows/ci.yml`, `.github/workflows/cd-backend.yml.template`, `.github/workflows/cd-frontend.yml.template`, `.editorconfig`, `ruff.toml`.
-5. **Các bước thực hiện:** Viết workflow YAML chuẩn xác, không tạo build/test giả để CI xanh ảo.
-6. **Output:** Pipeline CI hạ tầng chạy xanh trên GitHub Actions; BE/FE CI tự động kích hoạt khi có code.
+5. **Các bước thực hiện:** Cập nhật `ci.yml` hỗ trợ `LibraryManagement.slnx`, `.NET 8.0.x` + `10.0.x`, kiểm tra byte-identity XSD + `xmllint`, `JWT_SECRET=""` fail-fast, bắt buộc chạy `tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj` và build cả 2 Dockerfiles.
+6. **Output:** Pipeline CI đầy đủ sẵn sàng chạy thực tế trên GitHub Actions; các lệnh build/format/test/compose đã xác minh local trong Docker SDK.
 7. **Acceptance criteria:**
-   - [x] `ci.yml` pass `Code Quality & Format Check`, `Infrastructure & Contract Check` và `SQL Server Container Smoke Test` trên GitHub Actions (`#47155567411`).
-   - [x] Không có step build/test giả (`backend-ci` và `frontend-ci` hiển thị `skipped` trung thực khi chưa có code).
-8. **Cách kiểm thử:** Kiểm tra YAML syntax và xem kết quả GitHub Actions sau khi push.
-9. **Dependencies hoặc blockers:** Task `TV2-P3-T4` **BLOCKED** bởi **TV1 Phase 1** và **TV3 Phase 1**.
-10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Infra CI & auto-conditional BE/FE CI `DONE`; xác nhận chạy thật BE/FE CI `BLOCKED` chờ TV1 & TV3)*
+   - [x] `ci.yml` pass YAML validation và các lệnh thành phần đã pass local (`dotnet format`, `dotnet build`, `34/34` `dotnet test`, XSD parity).
+   - [ ] `TV2-P3-T4`: Xác nhận run GitHub Actions trên push/PR nhánh tích hợp hoàn tất xanh `backend-ci` và `frontend-ci`.
+8. **Cách kiểm thử:** Kiểm tra `yaml.safe_load`, chạy local tương đương CI trong Docker SDK và xem kết quả GitHub Actions sau khi push.
+9. **Dependencies hoặc blockers:** `TV2-P3-T4` chờ thành viên phụ trách thực hiện `git commit`/`git push` & mở PR theo quy tắc `AGENTS.md`.
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Cấu hình `ci.yml` `.NET 10`+`.NET 8`+`.slnx`+xUnit `DONE`; chờ GitHub Actions push run `TV2-P3-T4`)*
 
 ---
 
@@ -126,24 +123,25 @@
 1. **Mục tiêu:** Xây dựng `XmlCatalogService` và `XmlCatalogController` tái sử dụng trực tiếp `LibraryDbContext` và Entities của TV1 để import/export XML an toàn tuyệt đối (zero partial update).
 2. **Điều kiện tiên quyết:** TV1 Phase 2 (`Models/` và `LibraryDbContext`) `DONE`; TV2 Phase 4 `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV2-P5-T1: Cài đặt XSD validation bằng `XmlSchemaSet` + `XmlReader` trả về `400 Bad Request` kèm mảng `errors[]` dùng key **`camelCase`** (`line`, `column`, `severity`, `message`) khớp middleware của TV1 và UI của TV3.
-   - [ ] TV2-P5-T2: Cài đặt `ImportCatalogAsync` chạy trong `BeginTransactionAsync()`, map XML vào `Book`, `Author`, `Publisher`, `Category`, `Copy`, rollback hoàn toàn nếu có bất kỳ lỗi nào.
-   - [ ] TV2-P5-T3: Cài đặt `ExportCatalogAsync` xuất danh mục từ `LibraryDbContext` ra XML chuẩn `library-catalog.xsd`; bắt buộc ghi trực tiếp ra UTF-8 `MemoryStream`/`XmlWriter` (`new UTF8Encoding(false)`, **tuyệt đối không dùng `StringWriter` mặc định** gây khai báo `utf-16`), trả `Content-Type: application/xml; charset=utf-8` với XML declaration `encoding="utf-8"`.
-   - [ ] TV2-P5-T4: Expose `POST /api/xml/catalog/import` và `GET /api/xml/catalog/export` với phân quyền phù hợp.
+   - [x] TV2-P5-T1: Cài đặt XSD validation bằng `XmlSchemaSet` + `XmlReader` (`DtdProcessing.Prohibit`, `XmlResolver = null`) trả về `400 Bad Request` kèm mảng `errors[]` dùng key **`camelCase`** (`line`, `column`, `severity`, `message`) khớp UI của TV3.
+   - [x] TV2-P5-T2: Cài đặt `ImportCatalogAsync` chạy trong `BeginTransactionAsync(IsolationLevel.Serializable)`, map XML vào `Book`, `Author`, `Publisher`, `Category`, `Copy`, rollback hoàn toàn (`409 Conflict`) nếu trùng `CopyCode`.
+   - [x] TV2-P5-T3: Cài đặt `ExportCatalogAsync` xuất danh mục từ `LibraryDbContext` (lọc `Copies.Any() && BookAuthors.Any()`) ra XML chuẩn `library-catalog.xsd` bằng `MemoryStream`/`XmlWriter` (`new UTF8Encoding(false)` không BOM), trả `Content-Type: application/xml; charset=utf-8`.
+   - [x] TV2-P5-T4: Expose `POST /api/xml/catalog/import` (`ADMINISTRATOR,LIBRARIAN`) và `GET /api/xml/catalog/export` (`ADMINISTRATOR,LIBRARIAN,LIBRARY_MANAGER`).
 4. **Files cần tạo hoặc chỉnh sửa:**
-   - `src/Backend/LibraryManagement.Api/Services/XmlCatalogService.cs`
-   - `src/Backend/LibraryManagement.Api/Controllers/XmlCatalogController.cs`
-   - `src/Backend/LibraryManagement.Api/DTOs/XmlDtos.cs`
-5. **Các bước thực hiện:** Viết service đọc `library-catalog.xsd`, validate trước transaction, thực hiện upsert/insert trong transaction, viết endpoint upload/download UTF-8.
-6. **Output:** XML Import/Export API hoàn chỉnh.
+   - `src/Backend/LibraryManagement/Services/XmlCatalogService.cs`
+   - `src/Backend/LibraryManagement/Controllers/XmlCatalogController.cs`
+   - `src/Backend/LibraryManagement/DTOs/XmlDtos.cs`
+   - `src/Backend/LibraryManagement/Schemas/library-catalog.xsd`
+5. **Các bước thực hiện:** Đồng bộ `CopyCodeType` `[A-Za-z0-9\-]{4,30}` & `Publication minOccurs="0"`, đọc XSD từ `Schemas/`, validate trước transaction, upsert/insert trong transaction, viết endpoint upload/download UTF-8.
+6. **Output:** XML Import/Export API hoàn chỉnh và đã kiểm chứng unit + live Docker E2E.
 7. **Acceptance criteria:**
-   - [ ] File `catalog-valid.xml` import thành công vào SQL Server.
-   - [ ] File `catalog-invalid-schema.xml` bị từ chối ở bước XSD trước khi mở transaction, DB không đổi, và JSON lỗi trả key `camelCase` (`line`, `column`, `severity`, `message`).
-   - [ ] File `catalog-invalid-business.xml` rollback sạch sẽ, DB không có dữ liệu nửa vời.
-   - [ ] **Round-trip test:** Raw bytes tải trực tiếp từ `GET /api/xml/catalog/export` (không chỉnh sửa) mang XML declaration `encoding="utf-8"`, parse chặt thành công bằng XML parser và validate lại với `schemas/library-catalog.xsd` phải pass 100%.
-8. **Cách kiểm thử:** Integration test với `catalog-valid.xml` và 2 file invalid, kiểm tra row count DB trước/sau import lỗi, và tải raw bytes từ `/api/xml/catalog/export` chạy strict parse + XSD validation.
-9. **Dependencies hoặc blockers:** Phụ thuộc `Models/` và `LibraryDbContext` của TV1.
-10. **Trạng thái hoàn thành:** `TODO`
+   - [x] File `catalog-valid.xml` import thành công (`200 OK`, `publicationsProcessed=3`, `booksCreated=1`, `copiesCreated=6`).
+   - [x] File `catalog-invalid-schema.xml` bị từ chối ở bước XSD trước khi mở transaction (`400`), DB không đổi, và JSON lỗi trả key `camelCase` (`line`, `column`, `severity`, `message`).
+   - [x] File `catalog-invalid-business.xml` rollback sạch sẽ (`409 DUPLICATE_COPY_CODE`), DB không có dữ liệu nửa vời.
+   - [x] **Round-trip test:** Raw bytes tải trực tiếp từ `GET /api/xml/catalog/export` mang XML declaration `encoding="utf-8"` (no BOM), `13` publications, `30` copies, parse chặt (`lxml`) và validate lại với `schemas/library-catalog.xsd` PASS 100%.
+8. **Cách kiểm thử:** Đã chạy unit test (`tests/LibraryManagement.Tests/`) và Live Docker Compose E2E (`2026-12-15`).
+9. **Dependencies hoặc blockers:** Không có (đã tích hợp lên `LibraryDbContext` của TV1 trên `main`).
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -152,25 +150,26 @@
 1. **Mục tiêu:** Cài đặt `ReportService` và `ReportsController` cung cấp đầy đủ 7 chỉ số SSI-02, lọc ngày & dimension, drill-down và export (CSV/JSON/XML).
 2. **Điều kiện tiên quyết:** TV1 Phase 2 (`LibraryDbContext`) và Phase 5–6 (lưu thông `Loan`/`Return`) `DONE`.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV2-P6-T1: Cài đặt `GET /api/reports/dashboard` (KPIs: `activeLoans`, `overdueLoans`, `availabilityRatePercent`, `averageLoanDurationDays`; `monthlyLendingVolume`; `groupedByCategory`) kèm **validate `fromDate > toDate` trả `400 Bad Request`** trên mọi endpoint `/api/reports/*`.
-   - [ ] TV2-P6-T2: Cài đặt `GET /api/reports/popular-titles` và `GET /api/reports/inactive-items`.
-   - [ ] TV2-P6-T3: Cài đặt `GET /api/reports/drill-down` hỗ trợ đúng từng predicate (`active`, `overdue`, `returned`, `category`, `month`, `book`), đảm bảo nhánh `month` **luôn giao với `[fromDate, toDate]`** và `categoryId`.
-   - [ ] TV2-P6-T4: Cài đặt `GET /api/reports/export` hỗ trợ định dạng `csv`, `json`, `xml`.
-   - [ ] TV2-P6-T5: Cập nhật bảng bộ dữ liệu mẫu & kết quả kỳ vọng trong `docs/integration.md` khớp đúng Seed Data thật của TV1 (nêu rõ công thức, grouping dimensions, date boundaries và cách xử lý cancelled/inactive records).
+   - [x] TV2-P6-T1: Cài đặt `GET /api/reports/dashboard` (KPIs: `activeLoans`, `overdueLoans`, `availableCopies`, `activeInventoryCopies`, `availabilityRatePercent`, `averageLoanDurationDays`; `monthlyLendingVolume`; `groupedByCategory`) kèm **validate `fromDate > toDate` trả `400 Bad Request`** trên mọi endpoint `/api/reports/*`.
+   - [x] TV2-P6-T2: Cài đặt `GET /api/reports/popular-titles` và `GET /api/reports/inactive-items`.
+   - [x] TV2-P6-T3: Cài đặt `GET /api/reports/drill-down` trả flat `ReportDrillDownLoanDto[]` khớp `LoanDto` của TV3 trên cả 6 dimensions (`active`, `overdue`, `returned`, `category`, `month` giao `[fromDate, toDate]`, `book`).
+   - [x] TV2-P6-T4: Cài đặt `GET /api/reports/export` hỗ trợ `csv`, `json`, `xml` (UTF-8 no-BOM, chống CSV formula injection CWE-1236, `MaxReportRows = 5000`).
+   - [x] TV2-P6-T5: Cập nhật bảng đối chiếu số liệu thực tế Seed Data + `/api/reports/*` trong `docs/integration.md` Section 4.
 4. **Files cần tạo hoặc chỉnh sửa:**
-   - `src/Backend/LibraryManagement.Api/Services/ReportService.cs`
-   - `src/Backend/LibraryManagement.Api/Controllers/ReportsController.cs`
-   - `src/Backend/LibraryManagement.Api/DTOs/ReportDtos.cs`
-5. **Các bước thực hiện:** Viết truy vấn EF Core / LINQ khớp đúng công thức trong `docs/integration.md`, xử lý date boundaries UTC inclusive, validate `fromDate <= toDate` và loại trừ `Lost`/`Inactive` hợp lý.
-6. **Output:** Bộ API tổng hợp và xuất báo cáo đầy đủ.
+   - `src/Backend/LibraryManagement/Services/ReportService.cs`
+   - `src/Backend/LibraryManagement/Controllers/ReportsController.cs`
+   - `src/Backend/LibraryManagement/DTOs/ReportDtos.cs`
+   - `docs/integration.md` (Section 4)
+5. **Các bước thực hiện:** Viết truy vấn EF Core / LINQ khớp công thức trong `docs/integration.md` trên `LoanStatus`/`CopyStatus` của `main`, validate `fromDate <= toDate`, đối chiếu số liệu Seed thực tế.
+6. **Output:** Bộ API tổng hợp và xuất báo cáo đầy đủ, đã kiểm chứng xUnit & Live Docker E2E.
 7. **Acceptance criteria:**
-   - [ ] Các số liệu khớp 100% khi tính tay trên dữ liệu Seed Data.
-   - [ ] Gửi `fromDate > toDate` tới `/api/reports/*` trả `400 Bad Request`.
-   - [ ] Tổng số dòng trả về từ `drill-down` (`active`, `overdue`, `returned`, `category`, `month`) khớp 100% với KPI/dòng bảng/cột biểu đồ tương ứng trong cùng filter.
-   - [ ] File export CSV mở được bằng Excel/UTF-8 không lỗi font.
-8. **Cách kiểm thử:** Đối chiếu kết quả API với bảng mẫu trong `docs/integration.md` cùng TV4.
-9. **Dependencies hoặc blockers:** Phụ thuộc `LibraryDbContext` và Seed Data của TV1.
-10. **Trạng thái hoàn thành:** `TODO`
+   - [x] Các số liệu khớp 100% với dữ liệu Seed (`activeLoans=5`, `overdueLoans=2`, `availableCopies=12`, `activeInventoryCopies=21`, `availabilityRatePercent=57.14`, `averageLoanDurationDays=17`).
+   - [x] Gửi `fromDate > toDate` tới `/api/reports/*` trả `400 Bad Request` (`INVALID_DATE_RANGE`) trên cả 5 endpoints.
+   - [x] Tổng số dòng trả về từ `drill-down` (`active=5`, `overdue=2`, `returned=6`, `category=405->9`, `month=2026-11->5`, `book=7308->2`) khớp 100%.
+   - [x] File export CSV/JSON/XML tải được không BOM, trung hòa CWE-1236.
+8. **Cách kiểm thử:** Đã kiểm chứng qua `tests/LibraryManagement.Tests/` (`34/34` pass) và Live Docker Compose E2E (`2026-12-15`).
+9. **Dependencies hoặc blockers:** Không có.
+10. **Trạng thái hoàn thành:** `DONE`
 
 ---
 
@@ -179,17 +178,18 @@
 1. **Mục tiêu:** Phối hợp TV3 đảm bảo Frontend ASP.NET Core MVC gọi trơn tru toàn bộ API (Auth, CRUD, Lending, XML Import/Export, Dashboard & Export), kiểm chứng chạy full-stack qua Docker Compose (`http://backend:8080/api`) và sửa lỗi CORS/validation nếu có.
 2. **Điều kiện tiên quyết:** TV1 hoàn thành APIs; TV2 Phase 5–6 `DONE`; TV3 sẵn sàng các Views & Controllers ASP.NET Core MVC.
 3. **Checklist nhiệm vụ:**
-   - [ ] TV2-P7-T1: Kiểm tra và chuẩn hóa CORS policy cho origin của TV3 (local Kestrel, Docker `3000` và production nếu có request browser).
-   - [ ] TV2-P7-T2: Kích hoạt full-stack `docker compose up -d --build` (Backend + Frontend MVC gọi `http://backend:8080/api`) và kiểm tra end-to-end local.
-   - [ ] TV2-P7-T3: Khớp payload JSON giữa Frontend và Backend cho XML upload và Dashboard charts/drill-down, debug HTTP status / token nếu phát sinh.
-4. **Files cần tạo hoặc chỉnh sửa:** `src/Backend/LibraryManagement.Api/Program.cs` (CORS nếu cần), `docs/api-contract.md` (nếu có tinh chỉnh).
-5. **Các bước thực hiện:** Chạy full stack local qua Docker/`dotnet run` và kiểm tra request giữa Frontend MVC -> Backend API.
-6. **Output:** Toàn bộ luồng FE -> BE -> DB hoạt động thông suốt ở local.
+   - [x] TV2-P7-T1: Chuẩn hóa CORS policy (`DefaultCors`), `/api` prefix (`ApiRoutePrefixConvention`), `/health` & `/api/health`, `JwtTokenService.ResolveSecret`, `OnTokenValidated`, và alias `LoginResponse`/`UserResponse`/`CategoryResponse.Id`.
+   - [x] TV2-P7-T2: Kích hoạt full-stack `docker compose up -d --build --wait` (Backend `.NET 10` + Frontend MVC `.NET 8` gọi `http://backend:8080/api`) và kiểm chứng E2E cho `/Account/Login`, `/XmlCatalog` (Import/Export), và `/Dashboard` (KPIs, Drill-down, Export).
+   - [x] TV2-P7-T3: Khớp payload JSON giữa Frontend và Backend cho XML upload và Dashboard charts/drill-down (`DashboardController.LoadCategoriesAsync` + `ReportDrillDownLoanDto`); ghi nhận trung thực các chênh lệch contract liên nhóm TV1 BE <-> TV3 FE ngoài phạm vi TV2 vào `docs/api-contract.md` mục 5.1.
+4. **Files cần tạo hoặc chỉnh sửa:** `src/Backend/LibraryManagement/Program.cs`, `Services/JwtTokenService.cs`, `DTOs/AuthAndUserDtos.cs`, `DTOs/CatalogueDtos.cs`, `Controllers/AuthController.cs`, `Services/MappingHelpers.cs`, `Data/DbSeeder.cs`, `src/Frontend/LibraryManagement.Web/Program.cs`, `Controllers/DashboardController.cs`, `docs/api-contract.md`.
+5. **Các bước thực hiện:** Chạy full stack Docker Compose (`FRONTEND_PORT=3001`) và kiểm tra request giữa Frontend MVC -> Backend API.
+6. **Output:** Luồng TV2 BE–FE (`/Account/Login`, `/XmlCatalog`, `/Dashboard`) hoạt động thông suốt qua Docker Compose; chênh lệch contract lõi TV1–TV3 được ghi nhận rõ ràng.
 7. **Acceptance criteria:**
-   - [ ] Không có lỗi CORS hoặc mismatch JSON contract.
-8. **Cách kiểm thử:** Test luồng tạo loan -> dashboard tự động tăng -> import XML từ giao diện TV3.
-9. **Dependencies hoặc blockers:** Phụ thuộc tiến độ TV1 và TV3.
-10. **Trạng thái hoàn thành:** `TODO`
+   - [x] Không có lỗi CORS hoặc mismatch JSON contract trên `/Account/Login`, `/XmlCatalog`, `/Dashboard`.
+   - [ ] *(Ngoài phạm vi TV2 — chờ TV1 & TV3)* Đồng bộ các màn hình CRUD/Lending/Penalties lõi giữa TV1 Backend và TV3 Frontend (mục 5.1 `docs/api-contract.md`).
+8. **Cách kiểm thử:** Đã kiểm chứng qua Docker Compose (`POST /Account/Login`, `GET/POST /XmlCatalog/*`, `GET /Dashboard`, `/Dashboard/DrillDown`, `/Dashboard/Export` đều `200 OK`).
+9. **Dependencies hoặc blockers:** Các chênh lệch DTO/route/pagination ở module lõi thuộc quyền sở hữu của TV1 và TV3 theo `AGENTS.md`.
+10. **Trạng thái hoàn thành:** `IN PROGRESS` *(Phần integration glue TV2 + `/XmlCatalog` & `/Dashboard` đã kiểm chứng đạt; phần contract lõi TV1–TV3 ngoài phạm vi TV2 đang chờ TV1 & TV3)*
 
 ---
 
@@ -237,13 +237,13 @@
 
 ## Overall Completion Checklist (TV2)
 
-- [x] Phase 1 – Repository & Development Environment
-- [ ] Phase 2 – Docker, SQL Server & Full-Stack Compose Prep *(SQL Server & Compose/Nginx prep `DONE`; kích hoạt `docker/backend.Dockerfile`, `docker/frontend.Dockerfile` và test full-stack `BLOCKED` chờ TV1 & TV3)*
-- [ ] Phase 3 – CI/CD Foundation *(Infra CI & auto-conditional BE/FE CI `DONE`; chạy thật BE/FE CI `BLOCKED` chờ TV1 & TV3)*
-- [x] Phase 4 – XML Data Contract & XSD *(đã tạo `schemas/library-catalog.xsd` + 3 mẫu XML và kiểm chứng W3C XSD 1.0)*
-- [ ] Phase 5 – XML Import/Export Integration
-- [ ] Phase 6 – Data Aggregation & Reporting APIs
-- [ ] Phase 7 – Backend–Frontend Integration
-- [ ] Phase 8 – Backend & Database Deployment
-- [ ] Phase 9 – Integration Verification
+- [x] Phase 1 – Repository & Development Environment (`DONE`)
+- [x] Phase 2 – Docker, SQL Server & Full-Stack Compose (`DONE` — 3 services mặc định, non-root `USER app`, verified `Healthy`)
+- [ ] Phase 3 – CI/CD Foundation (`IN PROGRESS` — cấu hình `ci.yml` `.NET 10`+`.NET 8`+`.slnx`+xUnit `DONE`; chờ push run GitHub Actions `TV2-P3-T4`)
+- [x] Phase 4 – XML Data Contract & XSD (`DONE` — `schemas/library-catalog.xsd` đồng bộ `Schemas/library-catalog.xsd` + 3 mẫu XML)
+- [x] Phase 5 – XML Import/Export Integration (`DONE` — `XmlCatalogController`/`Service`, rollback `409`, export UTF-8 no-BOM round-trip XSD)
+- [x] Phase 6 – Data Aggregation & Reporting APIs (`DONE` — `ReportsController`/`Service`, 7 KPIs, 6 drill-downs, CWE-1236 export, `TV2-P6-T5` updated)
+- [ ] Phase 7 – Backend–Frontend Integration (`IN PROGRESS` — TV2 glue + `/XmlCatalog` & `/Dashboard` verified E2E; chênh lệch contract lõi TV1–TV3 ngoài phạm vi TV2)
+- [ ] Phase 8 – Backend & Database Deployment (`TODO`)
+- [ ] Phase 9 – Integration Verification (`TODO`)
 - [ ] Xác nhận toàn bộ tích hợp XML/XSD, Aggregation & Deployment hoạt động trên môi trường public.

@@ -3,8 +3,8 @@
 docs
 plans
 AI-Usage
-node_modules
-bin
-obj
+**/node_modules
+**/bin
+**/obj
 .env
 *.md

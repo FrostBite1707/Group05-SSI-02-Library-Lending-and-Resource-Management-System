@@ -53,13 +53,16 @@ public static class MappingHelpers
         FullName = user.FullName
     };
 
-    public static UserResponse ToUserResponse(User user) => new()
+    public static UserResponse ToUserResponse(User user) => ToUserResponseWithReaderId(user, user.Reader?.ReaderId);
+
+    public static UserResponse ToUserResponseWithReaderId(User user, long? readerId) => new()
     {
         UserId = user.UserId,
         Username = user.Username,
         FullName = user.FullName,
         Email = user.Email,
         RoleName = user.Role.RoleName,
+        ReaderId = readerId ?? user.Reader?.ReaderId,
         IsActive = user.IsActive,
         CreatedAt = user.CreatedAt,
         LastLoginAt = user.LastLoginAt

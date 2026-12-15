@@ -1,16 +1,7 @@
 # =============================================================================
-# Frontend Dockerfile Template (ASP.NET Core MVC / Razor Pages .NET 8)
+# Frontend Dockerfile (ASP.NET Core MVC / Razor Pages .NET 8)
 # =============================================================================
 # Owner: TV3 (Frontend Lead) & TV2 (DevOps)
-#
-# HOW TO ACTIVATE (TV3 / TV2):
-# 1. Wait until TV3 pushes the ASP.NET Core MVC project under `src/Frontend/`,
-#    e.g. `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`.
-# 2. Copy this template to `docker/frontend.Dockerfile`.
-# 3. In Docker Compose, Frontend calls Backend over the internal network using
-#    `ApiSettings__BaseUrl=http://backend:8080/api`.
-# 4. Run `./scripts/up.sh` or `docker compose --profile full up -d --build --wait`
-#    (or remove `profiles:` in `docker-compose.yml` to use `docker compose up -d --build`).
 # =============================================================================
 
 # -----------------------------------------------------------------------------
@@ -20,7 +11,6 @@ FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
 WORKDIR /src
 
 # Copy .csproj first to leverage Docker layer caching on restore.
-# TODO(TV3/TV2): Update project path/name if different from LibraryManagement.Web.
 COPY ["src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj", "src/Frontend/LibraryManagement.Web/"]
 RUN dotnet restore "src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj"
 
@@ -41,7 +31,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
-COPY --from=build /app/publish .
+COPY --chown=app:app --from=build /app/publish .
 
-# TODO(TV3/TV2): Update `LibraryManagement.Web.dll` if assembly name differs.
+USER app
+
 ENTRYPOINT ["dotnet", "LibraryManagement.Web.dll"]

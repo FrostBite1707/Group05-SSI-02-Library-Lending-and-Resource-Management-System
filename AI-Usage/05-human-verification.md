@@ -1,10 +1,30 @@
-# 05 — Human Verification — Phần đóng góp của TV1
+# 05 — Human Verification
 
-Lưu bằng chứng kiểm chứng thực tế do **TV1** thực hiện sau khi sử dụng hoặc chỉnh sửa output từ AI (phục vụ Pull Request gộp vào `AI-Usage/05-human-verification.md`). **Chỉ ghi kết quả đã chạy và quan sát trực tiếp.**
+Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **TV2**, **TV3**) thực hiện sau khi sử dụng hoặc chỉnh sửa output từ AI (sử dụng mã định danh duy nhất `AI-TV1-*`, `AI-TV2-*`, `AI-TV3-*`). **Chỉ ghi kết quả đã chạy và quan sát trực tiếp.**
 
 ---
 
-## `AI-002` — Kiểm chứng Thiết kế Database từ Claude (`2026-12-04`, `TV1`)
+## `AI-TV2-001` — Kiểm chứng hạ tầng Repository, Docker SQL Server & CI Foundation (`2026-12-03`, `TV2`)
+
+*(Trước đây ghi `AI-001`)*
+
+- **Trạng thái hiện tại:** `Passed` (xác minh thực tế Phase G hoàn tất `2026-12-03` & GitHub Actions `#47155567411`)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Kiểm tra file, link & bảo mật (`find . -maxdepth 3 -not -path './.git*'`, đọc toàn bộ file cấu hình/tài liệu):** Không có project Backend/Frontend giả (`src/`, `*.csproj`, `package.json`), không có secrets bị lộ (`.env.example` chỉ chứa giá trị mẫu `ChangeMe_*`), toàn bộ link trong `README.md` trỏ đúng tới `docs/`, `plans/`, `AI-Usage/`.
+  2. **Kiểm tra cú pháp YAML (`python3` `yaml.safe_load`):** `.github/workflows/ci.yml`, `.github/workflows/cd-backend.yml.template`, `docker-compose.yml` đều exited `0` (`YAML OK`).
+  3. **Kiểm tra `.gitignore` cho `.env` (`cp .env.example .env && git status --short`, `git check-ignore -v .env`):** `.env` không xuất hiện trong `git status --short`; `git check-ignore` khớp `.gitignore:24:.env`.
+  4. **Kiểm tra Docker Compose (`docker compose config --quiet`):** Exited `0`.
+  5. **Khởi động & Healthcheck SQL Server (`docker compose up -d --wait && docker compose ps`):** Exited `0`; container `ssi02-sqlserver` (`mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04`) đạt trạng thái `Healthy` (`Up 5 seconds (healthy)`) trên `0.0.0.0:1433->1433/tcp`.
+  6. **Kiểm tra kết nối `sqlcmd` & Persistence sau restart container:**
+     - Chạy `docker exec ssi02-sqlserver /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -b` tạo DB `SSI02_VerifyDb`, tạo bảng `SmokeTest(Id INT, Note NVARCHAR(50))`, chèn `(1, N'persist-ok')` và truy vấn -> trả về `1  persist-ok` (`(1 rows affected)`).
+     - Chạy `docker compose down && docker compose up -d --wait` (không `-v`), truy vấn lại `SSI02_VerifyDb.dbo.SmokeTest` -> container recreated & `Healthy`, trả về `1  persist-ok` (`(1 rows affected)`).
+  7. **Dọn dẹp & kiểm tra cuối (`docker compose down -v && rm -f .env`, `git status --short`):** Đã xóa container, network, volume `sqlserver_data` và `.env` tạm thời; `git status --short` chỉ liệt kê đúng các file dự kiến, không rò rỉ `.env` hay secrets.
+
+---
+
+## `AI-TV1-002` — Kiểm chứng Thiết kế Database từ Claude (`2026-12-04`, `TV1`)
+
+*(Trước đây ghi `AI-002` TV1)*
 
 - **Trạng thái hiện tại:** `Passed (Schema & Rule Review)` | `Pending (Live SQL Server Migration)`
 - **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
@@ -14,48 +34,22 @@ Lưu bằng chứng kiểm chứng thực tế do **TV1** thực hiện sau khi 
 
 ---
 
-## `AI-002` — Kiểm chứng chuyển đổi tài liệu & Build Tuần 1 ASP.NET Core MVC (`2026-12-11`, `TV3`)
+## `AI-TV1-003` — Kiểm chứng Entities & `LibraryDbContext` (`2026-12-04`, `TV1`)
 
-- **Trạng thái hiện tại:** `Passed` (Build & kiểm tra nhất quán tài liệu) / `Pending` (Runtime E2E & responsive `390x844`)
-- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
-  1. **Kiểm tra nhất quán tài liệu (`rg -n -i "(react|vite|npm|node)" plans/TV3-FRONTEND.md src/Frontend/README.md docs/architecture.md docs/api-contract.md`):** Không còn hướng dẫn cài/chạy React, Vite hay npm trong kế hoạch và đặc tả Frontend.
-  2. **Kiểm tra SDK (`dotnet --version`):** Trả về `8.0.133` sau khi cài `dotnet-sdk-8.0`.
-  3. **Kiểm tra Release build (`dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --configuration Release --no-restore`):** Exited `0` — `Build succeeded. 0 Warning(s), 0 Error(s)`, xuất ra `bin/Release/net8.0/LibraryManagement.Web.dll`.
-  4. **Kiểm tra Git (`git status -s` & `git log -n 6 --oneline`):** Toàn bộ 6 bước được commit sạch thành `e2a978e`..`dd41ef9` trên nhánh `feat/tv3-mvc-setup`, `git status` sạch, không commit `.env` hay `bin/`/`obj/`.
-
----
-
-## `AI-003` — Kiểm chứng Build & Publish Phase 3–7 (`2026-12-14`, `TV3`)
-
-- **Trạng thái hiện tại:** `Passed` (Build & Release Publish) / `Pending` (Runtime E2E & Deployed URL)
-- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
-  1. **Kiểm tra Build Phase 3–6 (`dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`):** Exited `0` — `0 Warning(s), 0 Error(s)`.
-  2. **Kiểm tra Release Publish (`dotnet publish src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release`):** Exited `0` — `0 Warning(s), 0 Error(s)`, gói publish tạo sạch tại `bin/Release/net8.0/publish/`.
-  3. **Kiểm tra cấu hình & bảo mật:** `appsettings.Production.json` không chứa `localhost` hay secrets; `Program.cs` cấu hình `ForwardedHeadersOptions` và fail-fast nếu thiếu `ApiSettings:BaseUrl`.
-
----
-
-## `AI-004` — Kiểm chứng Kịch bản Kiểm thử Thủ công Runtime (`2026-12-15`, `TV3`)
-
-- **Trạng thái hiện tại:** `Pending` *(Đã hoàn tất kịch bản checklist; chờ Backend API chạy để thực thi và điền kết quả thực tế)*
-- **Lệnh / Thao tác dự kiến chạy:**
-  - Khởi chạy `LibraryManagement.Web` với `ApiSettings__BaseUrl` trỏ tới Backend API và thực thi lần lượt 6 nhóm kiểm thử (`401`, RBAC 4 roles, CRUD & Workflow, XML Import/Export, Dashboard/Drill-down/Export, Responsive `390x844`).
-
----
-
-## Template kiểm chứng cho các lượt tiếp theo
-## `AI-003` — Kiểm chứng Entities & `LibraryDbContext` (`2026-12-04`, `TV1`)
+*(Trước đây ghi `AI-003` TV1)*
 
 - **Trạng thái hiện tại:** `Passed (Build)` | `Pending (Live SQL Server Migration & Schema Update)`
 - **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
   1. **Kiểm tra file & ánh xạ model (`Models/*.cs`, `Data/LibraryDbContext.cs`):** Đã kiểm tra trực tiếp 17 entity classes (`Role`, `User`, `Publisher`, `Author`, `Category`, `Book`, `BookAuthor`, `Copy`, `MembershipType`, `Reader`, `Membership`, `Loan`, `Return`, `Renewal`, `Reservation`, `Penalty`, `Payment`), `Models/Enums.cs` và toàn bộ cấu hình Fluent API (`HasIndex(...).HasFilter(...)`, `HasCheckConstraint`, `OnDelete(DeleteBehavior.Restrict)`).
   2. **Biên dịch dự án (`dotnet build` ngày `2026-12-04`):**
      - Kết quả quan sát: `Build succeeded.` — `0 Error(s)`, `4 Warning(s)` (4 cảnh báo NuGet có sẵn `NU1902` và `NU1903` trên package `System.Security.Cryptography.Pkcs` `10.0.0`, không có cảnh báo C# compiler nào). Output tạo `LibraryManagement -> bin\Debug\net10.0\LibraryManagement.dll` trong `00:00:03.56`.
-  3. **Hạng mục chưa chạy (`Pending`):** Chưa chạy `dotnet ef migrations add` / `dotnet ef database update` trên SQL Server instance thật và chưa có schema 2 bảng `xml_import_logs`, `ai_usage_logs`.
+  3. **Hạng mục chưa chạy (`Pending`):** Chưa có schema 2 bảng `xml_import_logs`, `ai_usage_logs`.
 
 ---
 
-## `AI-004` — Kiểm chứng Thiết kế DTO từ Claude (`2026-12-04`, `TV1`)
+## `AI-TV1-004` — Kiểm chứng Thiết kế DTO từ Claude (`2026-12-04`, `TV1`)
+
+*(Trước đây ghi `AI-004` TV1)*
 
 - **Trạng thái hiện tại:** `Passed (Design Review)`
 - **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
@@ -64,7 +58,9 @@ Lưu bằng chứng kiểm chứng thực tế do **TV1** thực hiện sau khi 
 
 ---
 
-## `AI-005` — Kiểm chứng DTOs & Custom Validation (`2026-12-04`, `TV1`)
+## `AI-TV1-005` — Kiểm chứng DTOs & Custom Validation (`2026-12-04`, `TV1`)
+
+*(Trước đây ghi `AI-005` TV1)*
 
 - **Trạng thái hiện tại:** `Passed (Build)` | `Pending (Runtime HTTP ModelState & Swagger Inspection)`
 - **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
@@ -75,7 +71,9 @@ Lưu bằng chứng kiểm chứng thực tế do **TV1** thực hiện sau khi 
 
 ---
 
-## `AI-006` — Kiểm chứng CRUD & Workflow REST API, JWT Auth & Exception Middleware (`2026-12-04`, `TV1`)
+## `AI-TV1-006` — Kiểm chứng CRUD & Workflow REST API, JWT Auth & Exception Middleware (`2026-12-04`, `TV1`)
+
+*(Trước đây ghi `AI-006` TV1)*
 
 - **Trạng thái hiện tại:** `Passed (Build)` | `Pending (Live SQL Server & Endpoint Integration Tests)`
 - **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
@@ -89,7 +87,9 @@ Lưu bằng chứng kiểm chứng thực tế do **TV1** thực hiện sau khi 
 
 ---
 
-## `AI-007` — Kiểm chứng API Đăng ký Tài khoản `POST /auth/register` (`2026-12-05`, `TV1`)
+## `AI-TV1-007` — Kiểm chứng API Đăng ký Tài khoản `POST /auth/register` (`2026-12-05`, `TV1`)
+
+*(Trước đây ghi `AI-007` TV1)*
 
 - **Trạng thái hiện tại:** `Passed (Build)` | `Pending (Runtime HTTP Test)`
 - **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
@@ -100,7 +100,62 @@ Lưu bằng chứng kiểm chứng thực tế do **TV1** thực hiện sau khi 
 
 ---
 
-## `AI-008` — Kiểm chứng Lọc CSV, Seed Database & API `GET /books` (`2026-12-15`, `TV1`)
+## `AI-TV2-002` — Kiểm chứng W3C XSD 1.0 Schema & 3 file XML mẫu (`2026-12-09`, `TV2`)
+
+*(Trước đây ghi `AI-004` TV2)*
+
+- **Trạng thái hiện tại:** `Passed` (xác minh thực tế `2026-12-09`)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Kiểm tra W3C XSD 1.0 (`maven:3.9.11-eclipse-temurin-21`, Java `SchemaFactory` `W3C_XML_SCHEMA_NS_URI`):**
+     - Biên dịch `schemas/library-catalog.xsd` thành công (`0 Error`).
+     - `samples/xml/catalog-valid.xml`: `PASS` (3 đầu sách, nhiều tác giả, nhiều bản sao).
+     - `samples/xml/catalog-invalid-business.xml`: `PASS` ở tầng XSD (chứa `COPY-DUP-001` trùng lặp để kiểm chứng rollback ở tầng Business/DB).
+     - `samples/xml/catalog-invalid-schema.xml`: `FAIL` đúng như kỳ vọng với `9` lỗi schema (`ISBN=1234`, thiếu `<Authors>`, `Year=1200`, `code="CP"`, `status="Broken"`).
+  2. **Kiểm tra 10 ca biên XSD:** `ISBN=1234`, `123456789`, `9780132350884`, `978-0-13-235088-4`, `0-306-40615-X`, `Title` toàn khoảng trắng, `Year` `1449`/`2101`, `CopyCode` ngắn, `Status` sai enum — đạt `10/10` (`100%`).
+
+---
+
+## `AI-TV3-002` — Kiểm chứng chuyển đổi tài liệu & Build Tuần 1 ASP.NET Core MVC (`2026-12-11`, `TV3`)
+
+*(Trước đây ghi `AI-002` TV3)*
+
+- **Trạng thái hiện tại:** `Passed` (Build & kiểm tra nhất quán tài liệu) / `Pending` (Runtime E2E & responsive `390x844`)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Kiểm tra nhất quán tài liệu (`rg -n -i "(react|vite|npm|node)" plans/TV3-FRONTEND.md src/Frontend/README.md docs/architecture.md docs/api-contract.md`):** Không còn hướng dẫn cài/chạy React, Vite hay npm trong kế hoạch và đặc tả Frontend.
+  2. **Kiểm tra SDK (`dotnet --version`):** Trả về `8.0.133` sau khi cài `dotnet-sdk-8.0`.
+  3. **Kiểm tra Release build (`dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --configuration Release --no-restore`):** Exited `0` — `Build succeeded. 0 Warning(s), 0 Error(s)`, xuất ra `bin/Release/net8.0/LibraryManagement.Web.dll`.
+  4. **Kiểm tra Git (`git status -s` & `git log -n 6 --oneline`):** Toàn bộ 6 bước được commit sạch thành `e2a978e`..`dd41ef9` trên nhánh `feat/tv3-mvc-setup`, `git status` sạch, không commit `.env` hay `bin/`/`obj/`.
+
+---
+
+## `AI-TV2-003` — Kiểm chứng Full-Stack Docker Compose, XML Round-Trip & 7 Chỉ số Báo cáo trên `origin/develop` (`2026-12-12`, `TV2`)
+
+*(Trước đây ghi `AI-005` TV2)*
+
+- **Trạng thái hiện tại:** `Passed` (xác minh thực tế trên Local Docker Stack `origin/develop` baseline `2026-12-12`)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Static checks:** `yaml.safe_load` (`ci.yml`, `docker-compose.yml`), `docker compose --env-file .env.example config --quiet`, `bash -n scripts/up.sh`, kiểm tra `.editorconfig` (LF, UTF-8 no BOM) và `.gitignore` -> tất cả đạt.
+  2. **Docker Compose 3 services (`docker compose up -d --build --wait` với `FRONTEND_PORT=3001` tạm):** Cả 3 containers (`ssi02-sqlserver`, `ssi02-backend`, `ssi02-frontend`) đạt trạng thái `healthy`; EF Core migration `20261205015752_FirstMigration` và `DbSeeder` chạy thành công.
+  3. **API, Auth & XML/XSD:** `/health` (`200`), `/swagger/v1/swagger.json` (`200`), 4 demo logins (`200`), forged JWT (`401`), RBAC `reader1` (`403`), `catalog-invalid-schema.xml` (`400` với key `camelCase` + 0 thay đổi DB), `catalog-invalid-business.xml` (`409` rollback + 0 thay đổi DB), `catalog-valid.xml` (`200`, `3` books / `6` copies), `GET /api/xml/catalog/export` (`application/xml; charset=utf-8`, XML declaration `utf-8`, strict XML parse + round-trip XSD PASS).
+  4. **Reports & MVC Integration:** Tạo 2 loans, trả 1 loan, kiểm chứng 7 chỉ số (`activeLoans=1`, `overdueLoans=1`, `availableCopies=1`, `activeInventoryCopies=5`, `availabilityRatePercent=20`, `averageLoanDurationDays=4`), 6 dimensions `drill-down`, `popular-titles`, `inactive-items`, `fromDate > toDate` -> `400` trên cả 5 endpoints, export `csv`/`json`/`xml`, và MVC `Account/Login` -> `Home/Index` qua `http://backend:8080/api` thành công.
+
+---
+
+## `AI-TV3-003` — Kiểm chứng Build & Publish Phase 3–7 (`2026-12-14`, `TV3`)
+
+*(Trước đây ghi `AI-003` TV3)*
+
+- **Trạng thái hiện tại:** `Passed` (Build & Release Publish) / `Pending` (Runtime E2E & Deployed URL)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Kiểm tra Build Phase 3–6 (`dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`):** Exited `0` — `0 Warning(s), 0 Error(s)`.
+  2. **Kiểm tra Release Publish (`dotnet publish src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release`):** Exited `0` — `0 Warning(s), 0 Error(s)`, gói publish tạo sạch tại `bin/Release/net8.0/publish/`.
+  3. **Kiểm tra cấu hình & bảo mật:** `appsettings.Production.json` không chứa `localhost` hay secrets; `Program.cs` cấu hình `ForwardedHeadersOptions` và fail-fast nếu thiếu `ApiSettings:BaseUrl`.
+
+---
+
+## `AI-TV1-008` — Kiểm chứng Lọc CSV, Seed Database & API `GET /books` (`2026-12-15`, `TV1`)
+
+*(Trước đây ghi `AI-008` TV1)*
 
 - **Trạng thái hiện tại:** `Passed (Build, Live SQL Server Seeding & Runtime GET /books API Test)`
 - **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
@@ -114,3 +169,36 @@ Lưu bằng chứng kiểm chứng thực tế do **TV1** thực hiện sau khi 
   4. **Kiểm tra HTTP API thực tế trên `http://localhost:5204`:**
      - Đăng nhập `POST /auth/login` lấy JWT Bearer token, sau đó gọi `GET /books?page=0&size=5`: trả về JSON `totalItems: 7300`, `totalPages: 1460`, `items` gồm 5 cuốn sách kèm `bookId`, `isbn`, `title`, `authors`, `categoryName`, `publicationYear`.
      - Gọi `GET /books/1614`: trả về chi tiết sách `"Blade Runner" and the Cyberpunk Narrative...` kèm `publisher` (`GRIN Verlag`), `category` (`Literary Criticism`), `authors` (`Mike Gallo`), `publicationYear: 2018`, `language: "en"`, `pageCount: 22`, `description`.
+
+---
+
+## `AI-TV3-004` — Kiểm chứng Kịch bản Kiểm thử Thủ công Runtime (`2026-12-15`, `TV3`)
+
+*(Trước đây ghi `AI-004` TV3)*
+
+- **Trạng thái hiện tại:** `Pending` *(Đã hoàn tất kịch bản checklist; chờ Backend API chạy để thực thi và điền kết quả thực tế)*
+- **Lệnh / Thao tác dự kiến chạy:**
+  - Khởi chạy `LibraryManagement.Web` với `ApiSettings__BaseUrl` trỏ tới Backend API và thực thi lần lượt 6 nhóm kiểm thử (`401`, RBAC 4 roles, CRUD & Workflow, XML Import/Export, Dashboard/Drill-down/Export, Responsive `390x844`).
+
+---
+
+## `AI-TV2-004` — Kiểm chứng Tích hợp TV2 trên nền `origin/main` (`feat/tv2-main-integration`, `2026-12-15`, `TV2`)
+
+- **Trạng thái hiện tại:** `Passed` *(Build/Format, `34/34` xUnit, XSD/Compose static checks & Live Full-Stack Docker Compose E2E `2026-12-15`)*
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Backend `.NET 10` (`mcr.microsoft.com/dotnet/sdk:10.0`):**
+     - `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release` trên `src/Backend/LibraryManagement/LibraryManagement.slnx` -> `PASSED` (`0 Error(s)`, `0` lỗi format, 2 cảnh báo NuGet có sẵn `NU1902`/`NU1903` trên `System.Security.Cryptography.Pkcs` `10.0.0`).
+  2. **Hermetic xUnit Tests (`tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj`, `mcr.microsoft.com/dotnet/sdk:10.0`):**
+     - `dotnet format --verify-no-changes`, `dotnet build -c Release`, `dotnet test -c Release --no-build --verbosity normal` -> `Total tests: 34, Passed: 34, Failed: 0, Skipped: 0` (~9.3s).
+  3. **Frontend `.NET 8` (`mcr.microsoft.com/dotnet/sdk:8.0`):**
+     - `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release` trên `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj` -> `PASSED` (`0 Warning(s), 0 Error(s)`).
+  4. **XSD & DevOps Static Checks:**
+     - `diff -u schemas/library-catalog.xsd src/Backend/LibraryManagement/Schemas/library-catalog.xsd` -> identical.
+     - `bash -n scripts/up.sh`, `docker compose --env-file .env.example config --quiet`, `yaml.safe_load` -> `PASSED`; `JWT_SECRET="" docker compose --env-file .env.example config --quiet` -> exit != 0 (fail-fast `:?`).
+  5. **Live Full-Stack Docker Compose E2E (`FRONTEND_PORT=3001`, `SEED_DEMO_DATA=true`, `2026-12-15`):**
+     - `docker compose up -d --build --wait` -> `ssi02-sqlserver`, `ssi02-backend`, `ssi02-frontend` đều `Healthy`; backend & frontend chạy với non-root `uid=1654(app)`.
+     - `__EFMigrationsHistory`: `1` migration (`20261205015752_FirstMigration`), `18` tables. CSV + Demo seed hoàn tất không timeout: `users=7`, `roles=4`, `readers=5`, `membership_types=3`, `memberships=5`, `books=7312` (`7300` CSV + `12` demo), `authors=8081`, `categories=407`, `publishers=1527`, `copies=24` (`AVAILABLE=12`, `ON_LOAN=5`, `ON_HOLD=2`, `DAMAGED=2`, `LOST=2`, `WITHDRAWN=1`), `loans=11` (`ACTIVE=5`, `RETURNED=5`, `LOST=1`), `returns=6`, `renewals=2`, `reservations=7`, `penalties=5`, `payments=2`.
+     - **Backend `:8080`:** `/health`, `/api/health`, `/swagger/index.html` (`200`); 4 demo logins (`200`, đủ `token`/`accessToken` & `user.id`/`userId`/`role`/`roleName`/`readerId`); forged/no JWT (`401`), RBAC `READER` `/api/reports/dashboard` (`403`), `LIBRARY_MANAGER` `/api/xml/catalog/import` (`403`), `READER` `/api/xml/catalog/export` (`403`).
+     - **Reports (cửa sổ `2026-06-15`..`2026-12-15`):** `activeLoans=5`, `overdueLoans=2`, `availableCopies=12`, `activeInventoryCopies=21`, `availabilityRatePercent=57.14`, `averageLoanDurationDays=17`; `monthlyLendingVolume` (`2026-08=1, 09=1, 10=2, 11=5, 12=2`); `groupedByCategory` (`407` categories, khớp `21` copies/`12` avail/`11` loans); `popular-titles` (`5` rows); `inactive-items` (`5000` cap); 6 `drill-down` (`active=5`, `overdue=2`, `returned=6`, `category=405->9`, `month=2026-11->5`, `book=7308->2`); `fromDate > toDate` -> `400 INVALID_DATE_RANGE` trên cả 5 endpoints; export `csv`/`json`/`xml` (`200`, no BOM).
+     - **XML:** `catalog-invalid-schema.xml` (`400 XML_VALIDATION_FAILED`, `camelCase` `errors[]`, 0 thay đổi DB), `catalog-invalid-business.xml` (`409 DUPLICATE_COPY_CODE` rollback, 0 thay đổi DB), `catalog-valid.xml` (`200`, `publicationsProcessed=3`, `booksCreated=1`, `copiesCreated=6`), `GET /api/xml/catalog/export` (`200`, UTF-8 no BOM, `13` publications, `30` copies, `lxml` XSD valid: `True`).
+     - **Frontend MVC `:3001`:** `POST /Account/Login` (`librarian`, `manager` -> `302 /`), `GET /XmlCatalog`, `GET /Dashboard` (`409` options category select, KPIs `5`/`2`), `/Dashboard/DrillDown` (cả 6 dimensions `200`), `/Dashboard/Export` (`csv`/`json`/`xml` `200`), `POST /XmlCatalog/Import` (invalid schema / `409` / valid variant) `200`; dọn sạch `docker compose down -v` và `.env` tạm.

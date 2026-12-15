@@ -1,3 +1,4 @@
+using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -9,6 +10,7 @@ using LibraryManagement.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.ApplicationModels;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -26,10 +28,48 @@ builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IReaderService, ReaderService>();
 builder.Services.AddScoped<ICirculationService, CirculationService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
+builder.Services.AddScoped<IXmlCatalogService, XmlCatalogService>();
+builder.Services.AddScoped<IReportService, ReportService>();
 
 var jwtSection = builder.Configuration.GetSection("Jwt");
-var secretKey = jwtSection["SecretKey"]
-    ?? throw new InvalidOperationException("JWT SecretKey is not configured.");
+var secretKey = JwtTokenService.ResolveSecret(builder.Configuration);
+
+var corsOriginsArray = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>();
+var corsOriginsRaw = builder.Configuration["Cors:AllowedOrigins"];
+var allowedOrigins = (corsOriginsArray is { Length: > 0 }
+        ? corsOriginsArray
+        : (corsOriginsRaw ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    .Where(o => !string.IsNullOrWhiteSpace(o))
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToArray();
+
+if (allowedOrigins.Length == 0)
+{
+    allowedOrigins =
+    [
+        "http://localhost:3000",
+        "http://localhost:3001",
+        "http://localhost:5000",
+        "http://localhost:5113",
+        "http://localhost:5200",
+        "https://localhost:7125"
+    ];
+}
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("DefaultCors", policy =>
+    {
+        if (allowedOrigins.Contains("*"))
+        {
+            policy.AllowAnyOrigin().AllowAnyHeader().AllowAnyMethod();
+        }
+        else
+        {
+            policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod();
+        }
+    });
+});
 
 var errorJsonOptions = new JsonSerializerOptions
 {
@@ -45,13 +85,49 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidateAudience = true,
             ValidateLifetime = true,
             ValidateIssuerSigningKey = true,
-            ValidIssuer = jwtSection["Issuer"] ?? "LibraryManagement",
-            ValidAudience = jwtSection["Audience"] ?? "LibraryManagementClients",
+            ValidIssuer = jwtSection["Issuer"] ?? "LibraryManagementApi",
+            ValidAudience = jwtSection["Audience"] ?? "LibraryManagementClient",
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
         };
 
         options.Events = new JwtBearerEvents
         {
+            OnTokenValidated = async context =>
+            {
+                var principal = context.Principal;
+                var userIdClaim = principal?.FindFirstValue(ClaimTypes.NameIdentifier)
+                    ?? principal?.FindFirstValue("sub");
+                if (!long.TryParse(userIdClaim, out var userId))
+                {
+                    context.Fail("Invalid user identifier claim.");
+                    return;
+                }
+
+                var db = context.HttpContext.RequestServices.GetRequiredService<LibraryDbContext>();
+                var currentUser = await db.Users
+                    .AsNoTracking()
+                    .Where(u => u.UserId == userId)
+                    .Select(u => new { u.IsActive, RoleName = u.Role.RoleName })
+                    .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+
+                if (currentUser is null || !currentUser.IsActive)
+                {
+                    context.Fail("User account is missing or disabled.");
+                    return;
+                }
+
+                var tokenRoles = principal!
+                    .FindAll(ClaimTypes.Role)
+                    .Concat(principal.FindAll("role"))
+                    .Select(c => c.Value)
+                    .Distinct(StringComparer.Ordinal)
+                    .ToArray();
+
+                if (tokenRoles.Length != 1 || !string.Equals(tokenRoles[0], currentUser.RoleName, StringComparison.Ordinal))
+                {
+                    context.Fail("User role has changed. Please sign in again.");
+                }
+            },
             OnChallenge = async context =>
             {
                 context.HandleResponse();
@@ -90,7 +166,10 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddAuthorization();
 
-builder.Services.AddControllers()
+builder.Services.AddControllers(options =>
+    {
+        options.Conventions.Add(new ApiRoutePrefixConvention("api"));
+    })
     .AddJsonOptions(options =>
     {
         options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
@@ -159,17 +238,87 @@ app.UseMiddleware<ExceptionHandlingMiddleware>();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
-    app.UseSwagger();
-    app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+app.UseSwagger();
+app.UseSwaggerUI();
+
+app.UseCors("DefaultCors");
+
+var hasHttpsPort = !string.IsNullOrWhiteSpace(builder.Configuration["ASPNETCORE_HTTPS_PORTS"])
+    || !string.IsNullOrWhiteSpace(builder.Configuration["HTTPS_PORTS"])
+    || (builder.Configuration["ASPNETCORE_URLS"]?.Contains("https://", StringComparison.OrdinalIgnoreCase) ?? false);
+if (hasHttpsPort)
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
 
+async Task<IResult> CheckHealthAsync(LibraryDbContext db, CancellationToken ct)
+{
+    try
+    {
+        var canConnect = await db.Database.CanConnectAsync(ct);
+        return canConnect
+            ? Results.Ok(new { status = "Healthy", database = "Connected", timestamp = DateTime.UtcNow })
+            : Results.Json(
+                new { status = "Unhealthy", database = "Disconnected", timestamp = DateTime.UtcNow },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+    catch
+    {
+        return Results.Json(
+            new { status = "Unhealthy", database = "Error", timestamp = DateTime.UtcNow },
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+}
+
+app.MapGet("/health", CheckHealthAsync).AllowAnonymous();
+app.MapGet("/api/health", CheckHealthAsync).AllowAnonymous();
+
 await DbSeeder.SeedAsync(app.Services, app.Logger);
 
 app.Run();
+
+public partial class Program;
+
+internal sealed class ApiRoutePrefixConvention : IApplicationModelConvention
+{
+    private readonly AttributeRouteModel _routePrefix;
+
+    public ApiRoutePrefixConvention(string prefix)
+    {
+        _routePrefix = new AttributeRouteModel(new RouteAttribute(prefix));
+    }
+
+    public void Apply(ApplicationModel application)
+    {
+        foreach (var controller in application.Controllers)
+        {
+            foreach (var selector in controller.Selectors)
+            {
+                if (selector.AttributeRouteModel is null)
+                {
+                    selector.AttributeRouteModel = _routePrefix;
+                    continue;
+                }
+
+                var template = selector.AttributeRouteModel.Template?.TrimStart('/');
+                if (!string.IsNullOrEmpty(template) &&
+                    (template.StartsWith("api/", StringComparison.OrdinalIgnoreCase) ||
+                     string.Equals(template, "api", StringComparison.OrdinalIgnoreCase)))
+                {
+                    continue;
+                }
+
+                selector.AttributeRouteModel = AttributeRouteModel.CombineAttributeRouteModel(
+                    _routePrefix,
+                    selector.AttributeRouteModel);
+            }
+        }
+    }
+}

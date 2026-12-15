@@ -14,12 +14,9 @@
 - **Format:** `application/json; charset=utf-8` (trừ XML import dùng `multipart/form-data`, XML export dùng `application/xml; charset=utf-8` với XML declaration `encoding="utf-8"` khớp byte stream, và CSV export dùng `text/csv; charset=utf-8`).
 - **Naming:** JSON property sử dụng `camelCase` đồng nhất cho **cả Controllers lẫn `ExceptionHandlingMiddleware`** (kể cả mọi object lồng trong mảng `errors[]`).
 - **Date/Time:** ISO-8601 UTC (`yyyy-MM-ddTHH:mm:ssZ`).
-- **Pagination & Query Params chuẩn:**
-  - `page` (mặc định `1`, >= 1)
-  - `pageSize` (mặc định `10`, tối đa `100`)
-  - `q` (từ khóa tìm kiếm)
-  - `sortBy` (tên trường sắp xếp)
-  - `sortDir` (`asc` | `desc`)
+- **Pagination & Query Params chuẩn (đã triển khai trên TV2 Reports/XML vs TV1 Core):**
+  - Hợp đồng mục tiêu cho TV3 Frontend: `page` (mặc định `1`, >= 1), `pageSize` (mặc định `10`, tối đa `100`), `q`, `sortBy`, `sortDir`.
+  - *(Lưu ý thực tế trên `main`)*: Xem chi tiết các chênh lệch contract giữa TV1 Backend và TV3 Frontend (như 0-based `page=0`/`size=20` và `PagedResponse<T>`) tại [Mục 5.1](#51-ghi-nhận-chênh-lệch-contract-tv1-backend---tv3-frontend-trên-main-ngoài-phạm-vi-tv2).
 
 ### Cấu trúc JSON phân trang chuẩn
 
@@ -37,18 +34,17 @@
 
 ## 2. Authentication & Authorization
 
-- Cơ chế: **JWT Bearer Token** truyền trong header `Authorization: Bearer <token>`.
-- 4 Roles chuẩn: `Administrator`, `Librarian`, `Reader`, `LibraryManager`.
+- **Prefix `/api` tự động (`ApiRoutePrefixConvention`):** Trên `main`, các controllers của TV1 khai báo route gốc (`[Route("auth")]`, `[Route("books")]`, ...) và được `ApiRoutePrefixConvention` trong `Program.cs` tự động gắn tiền tố `api/` khi khởi động để khớp `ApiSettings:BaseUrl = http://.../api` của Frontend; riêng `XmlCatalogController` (`api/xml/catalog`) và `ReportsController` (`api/reports`) khai báo trực tiếp `/api/...`.
+- Cơ chế: **JWT Bearer Token** truyền trong header `Authorization: Bearer <token>` (kèm `OnTokenValidated` kiểm tra `IsActive` & `RoleName` trong DB).
+- 4 Roles chuẩn: DB/Backend dùng `ADMINISTRATOR`, `LIBRARIAN`, `READER`, `LIBRARY_MANAGER`; Frontend `AuthService.NormalizeRole` ánh xạ sang `Administrator`, `Librarian`, `Reader`, `LibraryManager`.
 
 | Method | Endpoint | Roles | Owner | Mô tả |
 |---|---|---|---|---|
-| `POST` | `/api/auth/login` | Public | TV1 | Đăng nhập, trả JWT token và `user` (`id, username, email, role, readerId`) |
-| `POST` | `/api/auth/register` | Public | TV1 | Tự đăng ký tài khoản độc giả: **luôn gán cứng `Role = Reader`**, tự tạo `Reader` + `Membership` `Standard`, bỏ qua mọi field `role` nếu client gửi lên |
-| `GET` | `/api/auth/me` | Authenticated | TV1 | Lấy thông tin user và role hiện tại |
-| `GET` | `/api/users` | `Administrator` | TV1 | Danh sách tài khoản hệ thống |
-| `POST` | `/api/users` | `Administrator` | TV1 | Admin tạo tài khoản cho nhân sự (`Librarian`, `LibraryManager`, `Administrator`) |
-| `PUT` | `/api/users/{id}/role` | `Administrator` | TV1 | Cập nhật vai trò tài khoản |
-| `PUT` | `/api/users/{id}/status` | `Administrator` | TV1 | Khóa / mở khóa tài khoản (`IsActive`) |
+| `POST` | `/api/auth/login` | Public | TV1 (+TV2 glue) | Đăng nhập, trả cả trường TV1 (`accessToken`, `user.userId`, `user.roleName`) lẫn alias tương thích TV3 (`token`, `user.id`, `user.role`, `user.readerId`) |
+| `POST` | `/api/auth/register` | Public | TV1 (+TV2 glue) | Tự đăng ký tài khoản độc giả (`READER`), trả `LoginResponse` kèm alias tương thích TV3 |
+| `GET` | `/api/auth/me` | Authenticated | TV1 (+TV2 glue) | Lấy `UserResponse` hiện tại (bao gồm `readerId`) |
+| `GET` | `/api/users` | `ADMINISTRATOR` | TV1 | Danh sách tài khoản hệ thống |
+| `POST` | `/api/users` | `ADMINISTRATOR` | TV1 | Admin tạo tài khoản cho nhân sự |
 
 ---
 
@@ -123,7 +119,7 @@
 
 | Method | Endpoint | Roles | Mô tả |
 |---|---|---|---|
-| `GET` | `/health` (hoặc `/api/health`) | Public | Kiểm tra API đang chạy và kết nối được SQL Server (dùng cho CI/CD & Post-deployment check) |
+| `GET` | `/health` và `/api/health` | Public | Kiểm tra API đang chạy và kết nối được SQL Server (`CanConnectAsync()` -> `200 Healthy` / `503 Unhealthy`) |
 
 ---
 
@@ -214,7 +210,7 @@
 ```
 - `GET /api/reports/popular-titles?top=5`: `[ { "bookId": 1, "isbn": "978-0132350884", "title": "Clean Code", "categoryName": "Software Engineering", "borrowCount": 12 } ]`
 - `GET /api/reports/inactive-items`: `[ { "bookId": 8, "isbn": "978-0262033848", "title": "...", "categoryName": "...", "totalCopies": 2, "inactiveOrLostCopies": 1, "loansInPeriod": 0 } ]`
-- `GET /api/reports/drill-down?dimension=overdue&value=&fromDate=...&toDate=...`: trả mảng `LoanDto[]`.
+- `GET /api/reports/drill-down?dimension=overdue&value=&fromDate=...&toDate=...`: trả mảng `ReportDrillDownLoanDto[]` phẳng khớp với `LoanDto` của TV3 (`id`, `readerId`, `readerName`, `copyId`, `copyCode`, `bookId`, `bookTitle`, `loanDate`, `dueDate`, `returnDate`, `status` [`Overdue` | `Active` | `Returned` | `Lost`], `renewalCount`).
 
 ---
 
@@ -236,12 +232,16 @@ Backend sử dụng Global Exception Middleware trả về **một JSON Error En
 | `409 Conflict` | Xung đột nghiệp vụ (trùng `ISBN`/`CopyCode`/`ReaderCode`, bản sao không `Available`, vượt giới hạn mượn, chặn gia hạn do quá hạn hoặc có người đặt trước, phạt đã đóng) |
 | `500 Internal Server Error` | Lỗi hệ thống không mong muốn (ẩn stack trace ở Production) |
 
-Ví dụ lỗi `400 Bad Request` khi XML không hợp lệ:
+Ví dụ lỗi `400 Bad Request` khi XML không hợp lệ (`XmlValidationErrorResponse`):
 ```json
 {
+  "timestamp": "2026-12-15T10:00:00Z",
   "status": 400,
   "title": "XML Validation Failed",
-  "detail": "Tài liệu XML không hợp lệ theo XSD schema (Database chưa bị thay đổi).",
+  "code": "XML_VALIDATION_FAILED",
+  "detail": "XML document failed XSD schema validation (no database changes were made).",
+  "message": "XML document failed XSD schema validation (no database changes were made).",
+  "path": "/api/xml/catalog/import",
   "errors": [
     {
       "line": 14,
@@ -252,3 +252,20 @@ Ví dụ lỗi `400 Bad Request` khi XML không hợp lệ:
   ]
 }
 ```
+
+---
+
+### 5.1. Ghi nhận chênh lệch Contract TV1 Backend <-> TV3 Frontend trên `main` (Ngoài phạm vi TV2)
+
+Sau khi PR #5 (`backend`) và PR #6 (`feat/tv3-mvc-setup`) được merge vào `main`, phần tích hợp của TV2 đã đồng bộ hoàn toàn các điểm thuộc phạm vi TV2 (`/api/*` prefix qua `ApiRoutePrefixConvention`, `/health` & `/api/health`, `/api/xml/catalog/*`, `/api/reports/*` kèm `ReportDrillDownLoanDto` khớp `LoanDto`, alias `LoginResponse`/`UserResponse`/`CategoryResponse.Id`, và `DashboardController.LoadCategoriesAsync` hỗ trợ cả `PagedResult` và `List`).
+
+Tuy nhiên, theo quy tắc sở hữu `AGENTS.md` (TV2 không sửa đè code nghiệp vụ lõi của TV1 hoặc tính năng MVC của TV3), các chênh lệch contract liên nhóm dưới đây vẫn tồn tại trên `main` và cần TV1 + TV3 phối hợp thống nhất:
+
+| Hạng mục | TV1 Backend (`src/Backend/LibraryManagement/`) | TV3 Frontend (`src/Frontend/LibraryManagement.Web/`) | Tác động hiện tại |
+|---|---|---|---|
+| **Pagination & List Envelope** | Dùng `page` **0-based** (`0`), `size` (`20`), trả `PagedResponse<T>` (`{ items, page, size, totalItems, totalPages }`) trên `GET /api/categories`, `/api/publishers`, `/api/authors`, `/api/loans`, `/api/reservations`, `/api/penalties` | Dùng `page` **1-based** (`1`), `pageSize` (`10`), và deserialize **raw `List<T>`** trên 6 endpoint list đó | 6 màn hình danh sách trên MVC có thể lỗi JSON deserialization (trừ `DashboardController` đã được TV2 patch hỗ trợ cả 2 định dạng cho `/api/categories`) |
+| **Auth Register & Users** | `POST /api/auth/register` tạo `User` + `Reader` **không** tạo `Membership` và yêu cầu `PasswordComplexity` (>=8 ký tự + hoa/thường/số/ký tự đặc biệt); `UsersController` chưa có `PUT /api/users/{id}/role` & `/status` | Form đăng ký cho phép mật khẩu tối thiểu 6 ký tự; giả định có `Membership` sau khi đăng ký | Đăng ký mật khẩu 6–7 ký tự nhận `400`; user tự đăng ký chưa mượn được sách nếu chưa cấp membership |
+| **Books & Authors** | `BookListItemResponse`/`BookResponse` dùng `bookId`, nested `AuthorResponse[]`, `[Isbn13]` (13 số không gạch nối + checksum), `sort=title\|year\|popularity`; `AuthorResponse` dùng `fullName` (`CreateAuthorRequest.FullName`) | `BookSummaryDto`/`BookDetailDto` dùng `id`, `authors: List<string>`, cho phép ISBN-10/13 có gạch nối, gửi `sortBy`/`sortDir`; `AuthorDto` dùng `name` (`POST /api/authors` gửi `{ name }`) | Lỗi `id == 0` hoặc mismatch `Authors`/`Name` và `400` khi gửi ISBN có gạch nối hoặc `{ name }` |
+| **Readers & Memberships** | `ReaderResponse` dùng `readerId`, `cardNumber`, `currentMembership`; `POST /api/readers` & `POST /api/readers/{id}/memberships` yêu cầu `membershipTypeId` | `ReaderDto`/`ReaderDetailDto` dùng `id`, `readerCode`, `memberships`; gửi `tier`, `durationMonths`, `maxBorrowLimit` | `POST /api/readers` và `POST /api/readers/{id}/memberships` từ UI trả `400` do thiếu `membershipTypeId` |
+| **Loans & Returns** | `GET /api/loans` lọc `status=ACTIVE\|RETURNED\|LOST`, `loanFrom`/`loanTo`; `POST /api/loans` yêu cầu `copyCode`; `POST /api/loans/{id}/return` yêu cầu `conditionOnReturn` (`GOOD\|DAMAGED\|LOST`); `LoanResponse` chưa có `statusHistory` | Lọc `Active\|Renewed\|Overdue\|Returned`, gửi `fromDate`/`toDate`; `Create` gửi `copyId`; `Return` gửi `conditionNote`; `LoanDetailDto` đọc `statusHistory` | Lọc `Renewed`/`Overdue`, tạo phiếu hoặc trả sách từ UI Loans bị `400` |
+| **Penalties & Payments** | Endpoint thu tiền là `POST /api/penalties/{penaltyId}/payments` (`{ amount, paymentMethod }`); có trạng thái `PARTIALLY_PAID`; `Waive` `Reason` dài `5..255` ký tự | Gọi `POST /api/penalties/{id}/pay` (`{ paidAmount, method }`); lọc `Unpaid\|Paid\|Waived`; `Waive` `1..500` ký tự | `POST /api/penalties/{id}/pay` từ UI nhận `404 Not Found`; `Waive` `<5` ký tự nhận `400` |

@@ -48,7 +48,7 @@ public class AuthController : ControllerBase
             AccessToken = token,
             TokenType = "Bearer",
             ExpiresIn = expiresIn,
-            User = MappingHelpers.ToUserResponse(user)
+            User = MappingHelpers.ToUserResponseWithReaderId(user, readerId)
         };
 
         return CreatedAtAction(nameof(GetCurrentUser), response);
@@ -109,6 +109,7 @@ public class AuthController : ControllerBase
         var user = await _db.Users
             .AsNoTracking()
             .Include(u => u.Role)
+            .Include(u => u.Reader)
             .FirstOrDefaultAsync(u => u.UserId == userId, ct)
             ?? throw ApiException.NotFound("USER_NOT_FOUND", "Authenticated user not found.");
 
