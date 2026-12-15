@@ -202,3 +202,41 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
      - **Reports (cửa sổ `2026-06-15`..`2026-12-15`):** `activeLoans=5`, `overdueLoans=2`, `availableCopies=12`, `activeInventoryCopies=21`, `availabilityRatePercent=57.14`, `averageLoanDurationDays=17`; `monthlyLendingVolume` (`2026-08=1, 09=1, 10=2, 11=5, 12=2`); `groupedByCategory` (`407` categories, khớp `21` copies/`12` avail/`11` loans); `popular-titles` (`5` rows); `inactive-items` (`5000` cap); 6 `drill-down` (`active=5`, `overdue=2`, `returned=6`, `category=405->9`, `month=2026-11->5`, `book=7308->2`); `fromDate > toDate` -> `400 INVALID_DATE_RANGE` trên cả 5 endpoints; export `csv`/`json`/`xml` (`200`, no BOM).
      - **XML:** `catalog-invalid-schema.xml` (`400 XML_VALIDATION_FAILED`, `camelCase` `errors[]`, 0 thay đổi DB), `catalog-invalid-business.xml` (`409 DUPLICATE_COPY_CODE` rollback, 0 thay đổi DB), `catalog-valid.xml` (`200`, `publicationsProcessed=3`, `booksCreated=1`, `copiesCreated=6`), `GET /api/xml/catalog/export` (`200`, UTF-8 no BOM, `13` publications, `30` copies, `lxml` XSD valid: `True`).
      - **Frontend MVC `:3001`:** `POST /Account/Login` (`librarian`, `manager` -> `302 /`), `GET /XmlCatalog`, `GET /Dashboard` (`409` options category select, KPIs `5`/`2`), `/Dashboard/DrillDown` (cả 6 dimensions `200`), `/Dashboard/Export` (`csv`/`json`/`xml` `200`), `POST /XmlCatalog/Import` (invalid schema / `409` / valid variant) `200`; dọn sạch `docker compose down -v` và `.env` tạm.
+
+---
+
+## `AI-TV4-001` — Thực thi Phase 2 trên Backend thật (`2026-12-15`, `TV4`)
+
+- **Trạng thái:** `Passed (executed)` cho việc chạy test; kết quả hệ thống: `86 Pass / 12 Fail` → chờ TV1 sửa rồi regression.
+- **Môi trường:** `main` `d69abd8`; Backend `dotnet run --no-launch-profile` (`http://localhost:5204`, Development) với SQL Server LocalDB `MSSQLLocalDB`, DB riêng `LibraryManagementDb_TV4QA` (migration + seed tự chạy), `Jwt__Secret` sinh ngẫu nhiên cho phiên test (không lưu).
+- **Lệnh đã chạy:** `python tests/api-collection/run_api_tests.py --base http://localhost:5204 --db <LocalDB QA> --rounds 5` (3 lần) → `python tests/api-collection/apply_results_to_plan.py tests/evidence/p2/results.json`.
+- **Kết quả quan sát thực tế (run chính thức `1215123551`, 443 requests, 40.4s; 2 lần chạy trước `1215122911`, `1215123128` cùng tổng 86/12):**
+  - `GET /health` 200 `Connected`; `__EFMigrationsHistory` 1 migration; 17 bảng; **không có bảng `LoanStatusHistory`**.
+  - Auth/RBAC/Ownership: 23/24 Pass — `LIBRARY_MANAGER` `GET /api/users` trả `200` (contract: chỉ Administrator).
+  - Business rules tuần tự: hạn mức 5 (`BORROW_LIMIT_EXCEEDED`), thẻ hết hạn, chặn phạt ≥ 10.00, phạt trễ 12 ngày = 12.00, chặn gia hạn quá hạn/PENDING, FIFO `READY` + chuyển giao khi hủy, không kẹt `ON_HOLD` — Pass. Gia hạn khi người khác `READY` → `200` (Fail).
+  - Concurrency ×5: double-loan cùng copy 5/5 đúng (`201`+`409`, 1 loan mở); double-return 5/5 đúng; **last-slot sai 4/5 lượt (`201`+`201`, 6 loan)**; **double-payment sai 4/5 (2 payments)**; **pay+waive cả hai thành công 4/5** (2 lần chạy trước: 4–5/5).
+  - SQL cuối phiên (cộng dồn dữ liệu QA của cả 3 lần chạy): `readers_over_limit=13`, `penalty_multi_payment_full=14`, `on_hold_without_ready=0`, `copy_with_2_active_loans=0`.
+  - 0/72 response lỗi chứa stack trace/SQL.
+- **Evidence:** `tests/evidence/p2/results.json`, `tests/evidence/p2/api-test-report.md`, `tests/evidence/test-plan.md` §4 (cột Actual/Pass-Fail/Evidence) & §7.
+
+---
+
+## `AI-TV4-002` — Thực thi Phase 3 & 4 (`2026-12-15`, `TV4`)
+
+- **Trạng thái:** `Passed (executed)`; hệ thống: P3 `29 Pass / 6 Fail`, P4 `13 Pass / 1 Fail / 1 Blocked`.
+- **Môi trường:** `main` `d69abd8`, Backend `dotnet run` `http://localhost:5204`; DB LocalDB mới: `LibraryManagementDb_TV4QA_P34` (Phase 4, Seed gốc) và `LibraryManagementDb_TV4QA_P3` (Phase 3); `xmllint` (libxml2, conda).
+- **Kết quả quan sát thực tế:**
+  - **P4 (run `1215124434`):** `activeLoans=5`, `overdueLoans=2`, `availableCopies=12`, `activeInventoryCopies=21`, `availabilityRatePercent=57.14`, `averageLoanDurationDays=17` — khớp SQL; monthly `2026-08..12 = 1,1,2,5,2` khớp; popular top 5 khớp; drill-down `active=5/overdue=2/returned=6`, category `405` = 9, book `7308` = 2 khớp; `fromDate > toDate` → `400 INVALID_DATE_RANGE` ×5; export 3 định dạng `activeLoans=5`; tạo 1 loan: `5→6`, available `13→12`, tháng `2→3`. **Lệch:** `inactive-items` 5000 dòng / SQL 7307.
+  - **P3 (run `1215124606`):** `xmllint`: valid & invalid-business validates, invalid-schema exit 3 (lỗi ISBN dòng 4…); import valid `200` (+1 book, +6 copies); invalid-schema `400` (2 lỗi camelCase), invalid-business `409`, re-import `409` — row count 6 bảng không đổi; export `application/xml; charset=utf-8`, `xmllint` validates, tiêu đề tiếng Việt giữ nguyên. Biên: hạn mức 5/12, due hôm nay/hôm qua, thẻ hết hạn hôm nay/hôm qua, độ dài DTO, payment, trần phạt 25.00 — Pass. **Fail:** giữ chỗ quá hạn vẫn khóa bản sao (`409`, reservation vẫn `READY`); XML `Loaned/Reserved` tạo 2 bản sao mồ côi; năm 1200 export thành 1450; API không nhận ISBN-10/có gạch; nợ 9.00 vẫn mượn được.
+- **Evidence:** `tests/evidence/p3/` (results.json, api-test-report.md, xmllint-samples.txt, xml-inputs/, export-roundtrip.xml), `tests/evidence/p4/` (results.json, api-test-report.md, report-export.csv/json/xml).
+
+---
+
+## `AI-TV4-003` — Tập dượt E2E local (`2026-12-15`, `TV4`)
+
+- **Trạng thái:** `Passed (executed)`; hệ thống: **9 Pass / 4 Fail / 1 Blocked** (run `1215133721`).
+- **Môi trường:** BE `http://localhost:5204` (LocalDB mới `LibraryManagementDb_TV4QA_P5L2`); FE `http://localhost:5113`, `ApiSettings__BaseUrl=http://localhost:5204/api`, `DOTNET_ROLL_FORWARD=Major` (máy chỉ có ASP.NET Core runtime 10.0.14 x64).
+- **Kết quả quan sát thực tế:**
+  - Đạt: 4 role đăng nhập qua form; menu đúng role; URL trái quyền → `/Account/AccessDenied`; chưa đăng nhập → Login kèm `returnUrl`; trả sách trễ qua FE ghi `returns`; Manager miễn phạt qua FE → `WAIVED`; upload XML: invalid-schema hiện bảng lỗi có dòng 4/6/17, DB không đổi, valid +6 bản sao; drill-down Active 5 dòng = KPI; form độc giả sai trả lại lỗi validation.
+  - Lỗi: `/Books`, `/Loans`, `/Reservations`, `/Penalties`, `/CatalogMeta` trả `500` (`JsonException: could not be converted to List<...>`), `/Readers` "No readers found"; tạo loan trên FE không tạo bản ghi (`activeLoans` 5→5); thu phạt trên FE → penalty vẫn `UNPAID`; sau khi khóa tài khoản, request đầu vẫn `200` (trang Books), request thứ 2 mới về Login.
+- **Evidence:** `tests/evidence/p5-local/results.json`, `tests/evidence/p5-local/api-test-report.md`.

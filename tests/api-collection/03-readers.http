@@ -1,0 +1,83 @@
+### =====================================================================
+### 03 — Readers & Memberships  (TC-RDR-*)
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+@libToken = {{loginLibrarian.response.body.$.accessToken}}
+@newReaderId = {{createReader.response.body.$.id}}
+# Reader đang có loan mở hoặc phạt Unpaid (lấy từ Seed):
+@readerInUseId = 0
+
+# @name loginLibrarian
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "{{$dotenv LIBRARIAN_PASSWORD}}" }
+
+###
+# TC-RDR-001 — expect 200 PagedResult<ReaderDto>
+# @name listReaders
+GET {{api}}/readers?q=a&page=0&size=10&sort=title
+Authorization: Bearer {{libToken}}
+
+###
+# TC-RDR-002 — expect 201 + Location
+# @name createReader
+POST {{api}}/readers
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "QA Reader", "email": "qa.reader@lib.local", "phone": "0909000111", "membershipTypeId": 1 }
+
+###
+# TC-RDR-003 — expect 409
+# @name createReaderDuplicate
+POST {{api}}/readers
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "QA Reader Dup", "email": "qa.dup@lib.local", "phone": "0909000112", "membershipTypeId": 1 }
+
+###
+# TC-RDR-004 — expect 200/204
+# @name updateReader
+PUT {{api}}/readers/{{newReaderId}}
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "QA Reader Updated", "email": "qa.reader@lib.local", "phone": "0909000111", "membershipTypeId": 1 }
+
+###
+# TC-RDR-005 — expect 201 + Location, thẻ Active
+# @name createMembership
+POST {{api}}/readers/{{newReaderId}}/memberships
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "membershipTypeId": 3 }
+
+###
+# @name readerDetail
+GET {{api}}/readers/{{newReaderId}}
+Authorization: Bearer {{libToken}}
+
+###
+# TC-RDR-006 — expect 409
+# @name deleteReaderInUse
+DELETE {{api}}/readers/{{readerInUseId}}
+Authorization: Bearer {{libToken}}
+
+###
+# TC-RDR-007 — expect 400 + errors theo field camelCase
+# @name createReaderInvalid
+POST {{api}}/readers
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "email": "not-an-email", "phone": "0909000113", "membershipTypeId": 1 }
+
+###
+# Dọn dẹp — expect 204
+# @name deleteReader
+DELETE {{api}}/readers/{{newReaderId}}
+Authorization: Bearer {{libToken}}

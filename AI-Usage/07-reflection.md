@@ -31,7 +31,11 @@ Tài liệu tổng hợp đánh giá phản biện về hiệu quả, rủi ro k
     - Quá hạn: `today > loan.DueDate` chặn gia hạn (`RENEWAL_BLOCKED_OVERDUE`); tính số ngày quá hạn `today.DayNumber - loan.DueDate.DayNumber`; phạt tối đa theo `MaxFinePerLoan`.
     - Giới hạn mượn & ngưỡng chặn phạt: `activeLoansCount >= MaxActiveLoans` -> chặn; `unpaidPenalties >= BlockThreshold` -> chặn (`UNPAID_PENALTIES_BLOCKED`).
     - Đặt trước: chỉ cho phép khi chưa có bản sao `AVAILABLE` (`COPY_AVAILABLE_NO_RESERVATION`); giữ chỗ `HoldExpirationDays = 3` ngày khi bản sao trả ở trạng thái `GOOD`.
-  - **Kịch bản Boundary Testing phát hiện vấn đề & Rule chỉnh sửa:** `Pending` *(sẽ bổ sung sau khi TV4 chạy test biên trên API kết nối SQL Server thật).*
+  - **Kịch bản Boundary Testing phát hiện vấn đề (TV4 Phase 3, `2026-12-15`, run `1215124606`):**
+    - `TC-BND-012`: reservation `READY` quá `HoldExpiresAt` 1 phút → người khác mượn vẫn `409`, reservation vẫn `READY` (không có cơ chế hết hạn — BUG-10).
+    - `TC-BND-023`: nợ phạt 9.00 vẫn mượn được, 10.00 bị chặn (`>= BlockThreshold`) — lệch đề xuất `> 0` trong `docs/requirements.md` §5 (BUG-14).
+    - `TC-BND-020/026`: năm xuất bản 1000–1449 tạo được qua API nhưng export bị đổi thành 1450; XML nhận 2100 nhưng API từ chối (BUG-12).
+  - **Rule sau khi chỉnh sửa:** `Pending` — chờ nhóm chọn 1 rule (đề xuất: BUG-14 ngưỡng nợ phạt hoặc BUG-10 hết hạn giữ chỗ), TV1 sửa code/requirements, TV4 chạy lại `run_phase34_tests.py --phase 3` và ghi kết quả trước/sau tại đây.
 - **Phần TV2 XML/Reporting Boundary Adjustments (đã xác minh & áp dụng trong phạm vi TV2):**
   - **Biên `CopyCodeType` và `Publication minOccurs="0"` trong `library-catalog.xsd`:**
     - *Rule ban đầu:* XSD mẫu ban đầu cho phép `Copy/@code` theo `[A-Za-z0-9\-_]{3,50}` và bắt buộc `<Publication>` có ít nhất 1 phần tử (`minOccurs="1"`).
@@ -40,9 +44,32 @@ Tài liệu tổng hợp đánh giá phản biện về hiệu quả, rủi ro k
 
 ---
 
-## 3. Nhận xét & Bài học kinh nghiệm (Tổng hợp TV1, TV2, TV3)
+## 3. Ứng viên cho Boundary Testing (TV4 — từ Phase 2, chạy chính thức ở TV4 Phase 3)
+
+- Phase 2 phát hiện 1 lỗi **business rule** thật cần chỉnh: BR-04 chỉ chặn gia hạn khi reservation `PENDING`, bỏ sót `READY` (BUG-05, `TC-REN-004`). Đây là lỗi điều kiện trạng thái, chưa phải kết quả boundary testing; mục §2 vẫn `Pending` cho tới khi TV4 chạy `TC-BND-*` (biên `DueDate` cùng ngày, `ExpiryDate` hôm nay, `MaxActiveLoans`, `BlockThreshold` 9.99/10.00).
+- Giả thuyết boundary chuyển từ test plan: `BH-02` (thẻ hết hạn đúng hôm nay — code dùng `EndDate < today`, nghĩa là còn hiệu lực trong ngày `EndDate`), ngưỡng phạt `unpaid >= BlockThreshold` (biên 10.00 chặn, 9.99 không chặn) — cần xác nhận bằng test thật.
+
+---
+
+## 4. Tracker: Bao phủ 6 hạng mục AI-Usage bắt buộc của SSI-02 (TV4 cập nhật `2026-12-15`)
+
+| Hạng mục | Mã `AI-*` đã có | Trạng thái |
+|---|---|---|
+| `catalogue` | `AI-TV1-002`, `AI-TV1-003`, `AI-TV2-002` | Có |
+| `overdue logic` | `AI-TV1-006` | Có — còn thiếu rule revised sau boundary testing (§2) |
+| `search` | `AI-TV1-006`, `AI-TV1-008` | Có |
+| `reports` | `AI-TV2-003`, `AI-TV2-004` | Có |
+| `tests` | `AI-TV3-004`, `AI-TV4-001` | Có |
+| `deployment` | `AI-TV2-001`, `AI-TV2-004`, `AI-TV3-003` | Có — chưa deploy thật (TV2 P8, TV3 P7) |
+
+**Git (Mục IV):** mọi thành viên cần commit/PR cá nhân. TV4 chưa commit phần Phase 1–2 (đang chờ TV4 review), sẽ mở PR từ nhánh `docs/tv4-test-plan`.
+
+---
+
+## 5. Nhận xét & Bài học kinh nghiệm (Tổng hợp TV1, TV2, TV3, TV4)
 
 - **Giai đoạn khởi tạo (`2026-12-03`, TV2):** AI giúp tăng tốc việc chuẩn hóa tài liệu kỹ thuật (`docs/`), lộ trình 4 thành viên (`plans/`) và khung kiểm soát chất lượng (`AI-Usage/`), nhưng con người bắt buộc phải kiểm soát phạm vi để tránh overengineering, tránh tạo mã giả và đảm bảo mọi thông số môi trường (như image SQL Server và path `/opt/mssql-tools18/bin/sqlcmd`) khớp thực tế.
 - **Giai đoạn thiết kế & triển khai Backend lõi (`2026-12-04`–`2026-12-05`, TV1):** Kết hợp `Claude Sonnet 5.5` cho bước thiết kế DB/DTO và `Gemini 4.0 Hydrogen` cho bước sinh code C# giúp phân tách rõ tầng thiết kế và cài đặt; tuy nhiên vẫn phải đọc phản biện từng mục để sửa lỗi PostgreSQL vs SQL Server, bỏ sót bảng log, sai HTTP method (`GET` -> `POST /penalties/calculate`), và lỗi biên dịch framework (`ActionContext.HttpContext`).
 - **Giai đoạn Frontend MVC & XML/XSD (`2026-12-09`–`2026-12-14`, TV2 & TV3):** Kiểm chứng bằng công cụ thật (W3C XSD 1.0 validator, `.NET 8` Release build/publish) giúp phát hiện nhanh lỗi regex `^...$` trong XSD 1.0 và loại bỏ sớm sự phụ thuộc Node.js/Vite.
 - **Giai đoạn Seed CSV & Tích hợp trên nền `main` (`2026-12-15`, TV1 & TV2):** Khảo sát dữ liệu CSV trước khi seed là bắt buộc (`page_count = 0.0` -> `null`, gộp hoa/thường theo collation SQL Server). Khi tích hợp TV2 lên `main` (`src/Backend/LibraryManagement/`), việc giữ nguyên ranh giới sở hữu TV1/TV3 theo `AGENTS.md` đòi hỏi dùng cơ chế không xâm lấn (`ApiRoutePrefixConvention`, non-breaking DTO aliases, `ToUserResponseWithReaderId`) đồng thời ghi nhận trung thực các chênh lệch contract TV1 BE <-> TV3 FE ngoài phạm vi TV2 trong `docs/api-contract.md` để nhóm xử lý minh bạch.
+- **Giai đoạn QA Phase 1–2 (`2026-12-14`–`2026-12-15`, TV4):** Test plan viết trước từ tài liệu cần được đối chiếu lại với code thật trước khi chạy (role, route, enum, phân trang khác contract). Test đồng thời (barrier) phát hiện 3 lỗi nghiêm trọng mà test tuần tự bỏ sót: vượt `MaxActiveLoans`, thu phạt 2 lần, pay/waive cùng thành công — bằng chứng rằng kiểm tra rồi ghi trong transaction mặc định không chống được race condition.

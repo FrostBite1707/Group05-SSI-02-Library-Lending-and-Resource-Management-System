@@ -201,3 +201,44 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt đã sử dụng v�
 - **Complete Prompt:**
   > Tích hợp toàn bộ phần việc TV2 (Phases 2–7: XML/XSD, Reporting/Dashboard APIs, Docker Compose 3 services, CI/CD, integration glue và xUnit tests) lên baseline `origin/main` (`feat/tv2-main-integration`) mà **tuyệt đối không sửa đè mã nguồn sở hữu của TV1 (`Models/`, `LibraryDbContext.cs`, `Migrations/`, `CirculationService.cs`, `google_books_dataset.csv`) và TV3 (`src/Frontend/LibraryManagement.Web/` trừ phần tối thiểu `UseHttpsRedirection` & `DashboardController.LoadCategoriesAsync`)**: (1) Đồng bộ `schemas/library-catalog.xsd` (`CopyCodeType` `[A-Za-z0-9\-]{4,30}`, `Publication minOccurs="0"`) và cài đặt `XmlCatalogController`/`XmlCatalogService` (`DtdProcessing.Prohibit`, `XmlResolver=null`, `IsolationLevel.Serializable`, UTF-8 no-BOM export bỏ qua sách CSV chưa có bản sao); (2) Cài đặt `ReportsController`/`ReportService` khớp `LoanStatus` của `main` và flat `ReportDrillDownLoanDto` khớp TV3 `LoanDto`, chống CSV CWE-1236; (3) Thêm `ApiRoutePrefixConvention` (`/api`), `/health` & `/api/health`, `DefaultCors`, `JwtTokenService.ResolveSecret`, `OnTokenValidated`, DTO aliases (`LoginResponse.Token`, `UserResponse.Id`/`Role`/`ReaderId`, `CategoryResponse.Id`), `DbSeeder` `Seed:DemoData`; (4) Tạo non-root `docker/backend.Dockerfile` (`.NET 10`) & `docker/frontend.Dockerfile` (`.NET 8`), bỏ `profiles:`, bắt buộc `JWT_SECRET:?`, cập nhật `ci.yml` và viết hermetic xUnit tests tại `tests/LibraryManagement.Tests/`; (5) Hợp nhất `AI-Usage/`, cập nhật `docs/*`, `plans/*`, `README.md`, `CHANGELOG.md` và xác minh bằng Docker Compose E2E thật.
 - **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV2-004`, `04-output-evaluation.md#AI-TV2-004`, `05-human-verification.md#AI-TV2-004`
+
+---
+
+## `AI-TV4-001`
+- **Ngày & Thành viên:** `2026-12-14`..`2026-12-15` — `TV4`
+- **Phase:** `TV4 Phase 1–2` (Test Planning & AI-Usage Setup; API & Business Rule Testing)
+- **Công cụ:** Claude Code (`Claude Opus 5.5`), chạy trực tiếp trong repository
+- **Complete Prompt (các lượt liên tiếp trong cùng phiên, nguyên văn):**
+  > tôi là TV4, hãy đọc nhiệm vụ ở plans/TV4-QA-DOCUMENTATION.md, xem đã làm được gì, những phần nào đủ điều kiện để hoàn thành và hoàn thành phần đó
+
+  > tiep tuc di
+
+  > tiep tuc nhiem vu tv4
+
+  > clone lai project tai https://github.com/FrostBite1707/Group05-SSI-02-Library-Lending-and-Resource-Management-System.git
+
+  > co, khoi phuc va tiep tuc nhiem vu tv4
+- **Ngữ cảnh AI tự đọc:** `AGENTS.md`, `README.md`, `docs/*.md`, `plans/*.md`, `AI-Usage/*.md`, `CHANGELOG.md`, mã nguồn `src/Backend/LibraryManagement/**` (Controllers, DTOs, Services, Data, Models).
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-001`, `04-output-evaluation.md#AI-TV4-001`, `05-human-verification.md#AI-TV4-001`
+
+---
+
+## `AI-TV4-002`
+- **Ngày & Thành viên:** `2026-12-15` — `TV4`
+- **Phase:** `TV4 Phase 3–4` (Boundary & XML/XSD Testing; Aggregation & Integration Testing)
+- **Công cụ:** Claude Code (`Claude Opus 5.5`)
+- **Complete Prompt (nguyên văn):**
+  > tiep tuc phase 3 va phase 4
+- **Ngữ cảnh AI tự đọc:** `plans/TV4-QA-DOCUMENTATION.md`, `docs/integration.md`, `schemas/library-catalog.xsd`, `samples/xml/*`, `src/Backend/LibraryManagement/Services/{XmlCatalogService,ReportService,CirculationService}.cs`, `DTOs/ValidationAttributes.cs`, `DTOs/ReportDtos.cs`.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-002`, `04-output-evaluation.md#AI-TV4-002`, `05-human-verification.md#AI-TV4-002`
+
+---
+
+## `AI-TV4-003`
+- **Ngày & Thành viên:** `2026-12-15` — `TV4`
+- **Phase:** `TV4 Phase 5` (chuẩn bị — tập dượt E2E local)
+- **Công cụ:** Claude Code (`Claude Opus 5.5`)
+- **Complete Prompt (nguyên văn):**
+  > tiep di
+- **Ngữ cảnh AI tự đọc:** `src/Frontend/LibraryManagement.Web/**` (Program.cs, Controllers, Filters, Views/Shared/_Layout.cshtml), `plans/TV4-QA-DOCUMENTATION.md` Phase 5.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-003`, `04-output-evaluation.md#AI-TV4-003`, `05-human-verification.md#AI-TV4-003`

@@ -1,0 +1,139 @@
+### =====================================================================
+### 05 — Reservation Queue (FIFO) & Copy Invariants  (TC-RES-*, TC-INV-005..007)
+### Kịch bản: book @bookNoCopyId không còn copy Available; @loanOfBookId là 1 loan mở của book đó
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+@libToken = {{loginLibrarian.response.body.$.accessToken}}
+@r1Token = {{loginReader1.response.body.$.accessToken}}
+@r2Token = {{loginReader2.response.body.$.accessToken}}
+@r1ReaderId = {{loginReader1.response.body.$.user.readerId}}
+@res1Id = {{reserveReader1.response.body.$.id}}
+@res2Id = {{reserveReader2.response.body.$.id}}
+@bookNoCopyId = 0
+@bookAvailableId = 0
+@loanOfBookId = 0
+@heldCopyId = 0
+@finishedReservationId = 0
+
+# @name loginLibrarian
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "{{$dotenv LIBRARIAN_PASSWORD}}" }
+
+###
+# @name loginReader1
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv READER1_USERNAME}}", "password": "{{$dotenv READER1_PASSWORD}}" }
+
+###
+# @name loginReader2
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv READER2_USERNAME}}", "password": "{{$dotenv READER2_PASSWORD}}" }
+
+###
+# TC-RES-001 — expect 201, Pending, queuePosition 1
+# @name reserveReader1
+POST {{api}}/reservations
+Authorization: Bearer {{r1Token}}
+Content-Type: application/json
+
+{ "bookId": {{bookNoCopyId}} }
+
+###
+# TC-RES-002 — expect 201, queuePosition 2
+# @name reserveReader2
+POST {{api}}/reservations
+Authorization: Bearer {{r2Token}}
+Content-Type: application/json
+
+{ "bookId": {{bookNoCopyId}} }
+
+###
+# TC-RES-006 — expect 409
+# @name reserveDuplicate
+POST {{api}}/reservations
+Authorization: Bearer {{r1Token}}
+Content-Type: application/json
+
+{ "bookId": {{bookNoCopyId}} }
+
+###
+# TC-RES-007 — ghi nhận theo OQ-05
+# @name reserveWhenAvailable
+POST {{api}}/reservations
+Authorization: Bearer {{r1Token}}
+Content-Type: application/json
+
+{ "bookId": {{bookAvailableId}} }
+
+###
+# TC-RES-003 — trả 1 copy của book: expect copyStatus Reserved
+# @name returnTriggersHold
+POST {{api}}/loans/{{loanOfBookId}}/return
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "conditionOnReturn": "GOOD", "notes": "Good" }
+
+###
+# TC-RES-003 — reader1 ReadyForPickup (reservedCopyId, holdExpiresAt = return + 3d); reader2 Pending
+# @name listReservations
+GET {{api}}/reservations
+Authorization: Bearer {{libToken}}
+
+###
+# TC-RES-004 — librarian mượn copy giữ chỗ cho reader2 (không phải đầu hàng đợi): expect 409
+# @name loanHeldCopyByOther
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{reserveReader2.response.body.$.readerId}}, "copyCode": "{{heldCopyId}}" }
+
+###
+# TC-INV-005 — CHẠY TRƯỚC TC-RES-005 nếu muốn test chuyển giao: reader1 hủy ReadyForPickup
+# expect 204; reader2 -> ReadyForPickup, nhận reservedCopyId; copy vẫn Reserved
+# @name cancelReadyWithNext
+DELETE {{api}}/reservations/{{res1Id}}
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-INV-006 — reader2 hủy khi hàng đợi rỗng: expect 204, copy -> Available
+# @name cancelReadyNoNext
+DELETE {{api}}/reservations/{{res2Id}}
+Authorization: Bearer {{r2Token}}
+
+###
+# TC-RES-005 — (kịch bản thay thế, chạy trên bộ dữ liệu mới) chủ reservation mượn copy giữ chỗ:
+# expect 201, reservation Fulfilled, copy Loaned
+# @name loanHeldCopyByOwner
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{r1ReaderId}}, "copyCode": "{{heldCopyId}}" }
+
+###
+# TC-RES-008 — hủy reservation Pending: expect 204, Cancelled
+# @name cancelPending
+DELETE {{api}}/reservations/{{res1Id}}
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-RES-009 — hủy reservation đã kết thúc: expect 409
+# @name cancelFinished
+DELETE {{api}}/reservations/{{finishedReservationId}}
+Authorization: Bearer {{libToken}}
+
+###
+# TC-INV-007 — sau khi SQL đặt HoldExpiresAt quá khứ, kích hoạt lazy expiration bằng thao tác liên quan
+# expect reservation -> Expired; copy chuyển người kế tiếp / Available
+# @name lazyExpiration
+GET {{api}}/reservations
+Authorization: Bearer {{libToken}}

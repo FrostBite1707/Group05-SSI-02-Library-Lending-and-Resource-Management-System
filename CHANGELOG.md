@@ -4,6 +4,50 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
+## [2026-12-15] — TV4 (Phase 5 — tập dượt local)
+
+- **Member:** `TV4` (QA, AI Docs & Report Lead)
+- **Plan & Phase:** `plans/TV4-QA-DOCUMENTATION.md` — Phase 5 (`TODO` chờ deploy; đã tập dượt local)
+- **Changes:**
+  - Thêm `tests/api-collection/run_local_e2e.py`: đi qua Frontend MVC như người dùng (cookie session, antiforgery token) → Backend → DB; evidence `tests/evidence/p5-local/`.
+  - `tests/evidence/test-plan.md`: thêm §4.11 (14 case `TC-LOC-*`) và BUG-16..19.
+- **Verification & Blockers:**
+  - `Passed (executed)`: FE `http://localhost:5113` (`net8.0` chạy bằng `DOTNET_ROLL_FORWARD=Major` trên runtime ASP.NET Core 10, không sửa code) + BE `http://localhost:5204` (LocalDB mới) run `1215133721`: **9 Pass / 4 Fail / 1 Blocked**.
+  - **Chặn E2E:** 5 màn hình FE trả `500` do FE đọc `List<T>` còn BE trả object phân trang (BUG-16); tạo loan trên FE gửi `copyId` thay vì `copyCode` (BUG-17); thu phạt gọi `/pay` thay vì `/payments` (BUG-18); `401` bị controller nuốt (BUG-19).
+  - Lần chạy đầu tiên có kết quả nhiễu do runner lấy antiforgery token từ trang lỗi 500 và đếm nhầm alert ẩn của Dashboard → đã sửa runner và chạy lại trên DB mới; chỉ dùng kết quả lần chạy lại.
+
+---
+
+## [2026-12-15] — TV4 (Phase 3 & 4)
+
+- **Member:** `TV4` (QA, AI Docs & Report Lead)
+- **Plan & Phase:** `plans/TV4-QA-DOCUMENTATION.md` — Phase 3 (`IN PROGRESS`), Phase 4 (`IN PROGRESS`)
+- **Changes:**
+  - Thêm `tests/api-collection/run_phase34_tests.py`: Boundary (`TC-BND-*`), XML/XSD (`TC-XML-*`, validate độc lập bằng `xmllint`), đối chiếu Report với SQL tính tay (`TC-RPT-*`) + export csv/json/xml.
+  - `tests/evidence/test-plan.md` v1.2: 165 case (thêm `TC-BND-023/024/026`, `TC-XML-010/011`), Expected của nhóm Boundary theo giới hạn thật trong DTO/seed, kết luận giả thuyết `BH-01..06`, BUG-10..15.
+  - Cập nhật `07-boundary.http` theo giới hạn thật; evidence `tests/evidence/p3/` và `tests/evidence/p4/`.
+- **Verification & Blockers:**
+  - `Passed (executed)`: Phase 4 trên Seed Data gốc (DB `LibraryManagementDb_TV4QA_P34`) run `1215124434`: **13 Pass / 1 Fail / 1 Blocked** — 7 chỉ số, monthly, popular, drill-down, export khớp SQL 100%; lệch: `inactive-items` cắt 5000/7307 dòng (BUG-15).
+  - `Passed (executed)`: Phase 3 trên DB mới (`LibraryManagementDb_TV4QA_P3`) run `1215124606`: **29 Pass / 6 Fail** — 0 partial update XML, export UTF-8 round-trip + `xmllint` đạt; lỗi: không có hết hạn giữ chỗ (BUG-10), XML tạo bản sao `ON_LOAN` mồ côi (BUG-11), quy tắc năm xuất bản/ISBN không thống nhất (BUG-12/13), ngưỡng nợ phạt lệch requirements (BUG-14).
+  - `ruff check` + `ruff format --check` sạch trên `tests/api-collection/`.
+
+---
+
+## [2026-12-15] — TV4
+
+- **Member:** `TV4` (QA, AI Docs & Report Lead)
+- **Plan & Phase:** `plans/TV4-QA-DOCUMENTATION.md` — Phase 1 (`IN PROGRESS`: `TV4-P1-T1..T3` xong, chờ review chéo), Phase 2 (`IN PROGRESS`: đã chạy thật, chờ TV1 sửa bug + regression)
+- **Changes:**
+  - Thêm `tests/evidence/test-plan.md` v1.1: 160 test cases đủ 9 trường, ma trận Role × Endpoint, bảng đối chiếu contract ↔ implementation thật (§1.0), tham số seed thật, giả thuyết boundary `BH-01..05`, SQL đối soát, danh sách bug BUG-01..09 (§7).
+  - Thêm `tests/api-collection/`: runner `run_api_tests.py` (Python stdlib, tự tạo dữ liệu QA, request song song có barrier, kiểm tra DB qua SqlClient), `apply_results_to_plan.py`, 10 file `.http` (REST Client) đã chỉnh theo API thật, `.env.example`, `README.md`.
+  - Evidence Phase 2: `tests/evidence/p2/results.json`, `tests/evidence/p2/api-test-report.md`.
+  - `AI-Usage/`: hướng dẫn ghi nhật ký §3 (`README.md`), tracker 6 hạng mục & ứng viên boundary (`07-reflection.md` §3–§4), nhật ký `AI-TV4-001` trong `01`–`05`.
+- **Verification & Blockers:**
+  - `Passed (executed)`: Backend `main` `d69abd8` chạy local (LocalDB DB riêng `LibraryManagementDb_TV4QA`); runner run `1215123551` (3 lần chạy cùng kết quả): **86 Pass / 12 Fail / 0 Blocked**, 443 requests, 0 lỗi `500`, 0 response lộ stack trace; `ruff check` + `ruff format --check` sạch.
+  - **Bug chính cho TV1:** không có `LoanStatusHistory` (BUG-01); 2 request mượn song song vượt `MaxActiveLoans` (BUG-02, 4–5/5 lượt); thanh toán song song thu tiền 2 lần (BUG-03, 4–5/5); pay + waive cùng thành công (BUG-04); gia hạn khi người khác có reservation `READY` (BUG-05).
+
+---
+
 ## [2026-12-15]
 
 - **Member:** `TV2` (Integration, Data & DevOps)

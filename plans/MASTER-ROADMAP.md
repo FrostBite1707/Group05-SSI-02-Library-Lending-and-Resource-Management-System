@@ -98,7 +98,7 @@ flowchart LR
 | **TV1** | `DONE` (Core `main`) | Đã hoàn tất 17 Entities, `FirstMigration`, 14 Controllers, Auth/RBAC, CSV `7.300` books (`PR #5`) | Còn chênh lệch DTO/pagination/route với Frontend TV3 (xem `docs/api-contract.md` mục 5.1) cần rà soát cùng TV3 |
 | **TV2** | `IN PROGRESS` | Đã hoàn tất **Phases 1, 2, 4, 5, 6** (`Docker Compose` 3 services non-root, `schemas/library-catalog.xsd`, `XmlCatalogController`/`Service`, `ReportsController`/`Service`, `34/34` xUnit tests & Live E2E); **Phase 3 & 7 `IN PROGRESS`** | `TV2-P3-T4` chờ chạy GitHub Actions sau khi push; Phase 7 đã thông suốt `/XmlCatalog` & `/Dashboard` (các màn hình TV1–TV3 lõi ngoài phạm vi TV2); Phase 8–9 chờ deploy |
 | **TV3** | `IN PROGRESS` | Đã hoàn tất MVC Phase 1–6 & Production Prep (`PR #6`); đã kiểm chứng `/XmlCatalog` & `/Dashboard` qua Docker Compose | Chờ đồng bộ contract lõi với TV1 (mục 5.1 `docs/api-contract.md`) và chờ Deployed Backend URL (TV2 Phase 8) để chạy TV3 Phase 7 |
-| **TV4** | `TODO` | Phase 1–5: Test Plan, Boundary & Business Rule Testing, E2E & Final Report | Bắt đầu kiểm thử nghiệm thu & tổng hợp `AI-Usage/` trên nền `feat/tv2-main-integration` |
+| **TV4** | `IN PROGRESS` | Phase 1 xong nội dung; đã chạy thật P2 (86/12), P3 (29/6), P4 (13/1/1) và **tập dượt E2E local P5** (9/4/1) — evidence `tests/evidence/`, 19 bug ở `tests/evidence/test-plan.md` §7 | **Chặn E2E:** FE ↔ BE lệch contract (BUG-16..18: 5 màn hình FE lỗi 500, tạo loan & thu phạt trên FE không chạy) — cần TV1 + TV3 chốt contract; TV1 (BUG-01..05, 07..10), TV2 (BUG-11, 12, 15); nhóm chốt BUG-06, BUG-14 (rule sửa sau boundary testing); P5 chính thức chờ deploy |
 
 ---
 

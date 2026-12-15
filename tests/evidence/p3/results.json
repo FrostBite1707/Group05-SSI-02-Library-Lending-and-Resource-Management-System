@@ -1,0 +1,481 @@
+{
+  "meta": {
+    "run": "1215124606",
+    "phase": "3",
+    "base": "http://localhost:5204",
+    "finishedUtc": "2026-12-15T12:46:37.741094+00:00",
+    "durationSec": 30.5,
+    "summary": {
+      "Pass": 29,
+      "Fail": 6,
+      "Blocked": 0
+    }
+  },
+  "results": [
+    {
+      "id": "TC-XML-001",
+      "title": "xmllint --schema 3 file mẫu",
+      "expected": "valid: validates; invalid-schema: fails (có dòng); invalid-business: validates",
+      "actual": "{\"catalog-invalid-business.xml\": 0, \"catalog-invalid-schema.xml\": 3, \"catalog-valid.xml\": 0}",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "catalog-invalid-business.xml": "D:\\SSI\\Group05-SSI-02-Library-Lending-and-Resource-Management-System\\samples\\xml\\catalog-invalid-business.xml validates",
+        "catalog-invalid-schema.xml": "D:\\SSI\\Group05-SSI-02-Library-Lending-and-Resource-Management-System\\samples\\xml\\catalog-invalid-schema.xml:4: Schemas validity error : Element '{urn:ssi02:library-catalog:v1}ISBN': [facet 'minLength'] The value has a length of '4'; this underruns the allowed minimum length of '10'.\nD:\\SSI\\Group05-SSI-02-Library-Lending-and-Resource-Management-System\\samples\\xml\\catalog-invalid-schema.xml:4: Schemas validity error : Element '{urn:ssi02:library-catalog:v1}ISBN': [facet 'pattern'] The value '1234' is not accepted by the pattern '97[89]([\\- ]?[0-9]){10}|([0-9][\\- ]?){9}[0-9Xx]'.\nD:\\SSI\\Group05-SSI-02-Library-Lending-and-Resource-Management-System\\samples\\xml\\catalog-invalid-schema.xml:6: Schemas validity error : Element '{urn:ssi02:library-catalog:v1}Category': This element is not expected. E",
+        "catalog-valid.xml": "D:\\SSI\\Group05-SSI-02-Library-Lending-and-Resource-Management-System\\samples\\xml\\catalog-valid.xml validates"
+      }
+    },
+    {
+      "id": "TC-XML-002",
+      "title": "Import catalog-valid.xml",
+      "expected": "200; copiesCreated=6; DB tăng đúng booksCreated/copiesCreated",
+      "actual": "200 {\"publicationsProcessed\": 3, \"booksCreated\": 1, \"copiesCreated\": 6}; DB books +1, copies +6",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "message": "Successfully imported 3 publication(s) (1 book(s) created, 6 copy/copies created)."
+        }
+      }
+    },
+    {
+      "id": "TC-XML-003",
+      "title": "Import catalog-invalid-schema.xml",
+      "expected": "400; row count 6 bảng không đổi",
+      "actual": "400 XML_VALIDATION_FAILED; unchanged=True; 2 lỗi, camelCase line/column/severity/message=True, có lỗi ISBN=True",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "response": {
+          "status": 400,
+          "body": {
+            "status": 400,
+            "code": "XML_VALIDATION_FAILED",
+            "message": "XML document failed XSD schema validation (no database changes were made)."
+          }
+        },
+        "errors": [
+          {
+            "line": 4,
+            "column": 17,
+            "severity": "Error",
+            "message": "The 'urn:ssi02:library-catalog:v1:ISBN' element is invalid - The value '1234' is invalid according to its datatype 'urn:ssi02:library-catalog:v1:IsbnType' - The Pattern constraint failed."
+          },
+          {
+            "line": 6,
+            "column": 6,
+            "severity": "Error",
+            "message": "The element 'Publication' in namespace 'urn:ssi02:library-catalog:v1' has invalid child element 'Category' in namespace 'urn:ssi02:library-catalog:v1'. List of possible elements expected: 'Authors' in namespace 'urn:ssi02:library-catalog:v1'."
+          }
+        ],
+        "before": {
+          "books": 7313,
+          "copies": 30,
+          "authors": 8083,
+          "publishers": 1528,
+          "categories": 409,
+          "book_authors": 10328
+        },
+        "after": {
+          "books": 7313,
+          "copies": 30,
+          "authors": 8083,
+          "publishers": 1528,
+          "categories": 409,
+          "book_authors": 10328
+        }
+      }
+    },
+    {
+      "id": "TC-XML-004",
+      "title": "Import catalog-invalid-business.xml",
+      "expected": "409; row count 6 bảng không đổi",
+      "actual": "409 DUPLICATE_COPY_CODE; unchanged=True",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "response": {
+          "status": 409,
+          "body": {
+            "status": 409,
+            "code": "DUPLICATE_COPY_CODE",
+            "message": "Duplicate copy code 'COPY-DUP-001' found in the XML payload. Transaction rolled back with no changes.",
+            "fieldErrors": null
+          }
+        },
+        "errors": [],
+        "before": {
+          "books": 7313,
+          "copies": 30,
+          "authors": 8083,
+          "publishers": 1528,
+          "categories": 409,
+          "book_authors": 10328
+        },
+        "after": {
+          "books": 7313,
+          "copies": 30,
+          "authors": 8083,
+          "publishers": 1528,
+          "categories": 409,
+          "book_authors": 10328
+        }
+      }
+    },
+    {
+      "id": "TC-XML-005",
+      "title": "Import lại catalog-valid.xml",
+      "expected": "409; row count 6 bảng không đổi",
+      "actual": "409 DUPLICATE_COPY_CODE; unchanged=True",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "response": {
+          "status": 409,
+          "body": {
+            "status": 409,
+            "code": "DUPLICATE_COPY_CODE",
+            "message": "Copy code 'COPY-CC-001' already exists in the database. Transaction rolled back with no changes.",
+            "fieldErrors": null
+          }
+        },
+        "errors": [],
+        "before": {
+          "books": 7313,
+          "copies": 30,
+          "authors": 8083,
+          "publishers": 1528,
+          "categories": 409,
+          "book_authors": 10328
+        },
+        "after": {
+          "books": 7313,
+          "copies": 30,
+          "authors": 8083,
+          "publishers": 1528,
+          "categories": 409,
+          "book_authors": 10328
+        }
+      }
+    },
+    {
+      "id": "TC-XML-006",
+      "title": "Không phải XML / rỗng / thiếu field file",
+      "expected": "400 x3 (không 500)",
+      "actual": "{\"not-xml\": \"400 XML_VALIDATION_FAILED\", \"empty\": \"400 XML_FILE_REQUIRED\", \"no-file\": \"400 XML_FILE_REQUIRED\"}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-XML-009",
+      "title": "LibraryManager import / Reader export",
+      "expected": "403 / 403",
+      "actual": "403 / 403",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-XML-007",
+      "title": "Export UTF-8 round-trip + validate lại XSD",
+      "expected": "200, application/xml; charset=utf-8, declaration utf-8, xmllint validates, tiếng Việt giữ nguyên",
+      "actual": "200 application/xml; charset=utf-8; decl=<?xml version=\"1.0\" encoding=\"utf-8\"?>; xmllint exit 0; tiếng Việt round-trip=True; 14 publications",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "xmllint": "D:\\SSI\\Group05-SSI-02-Library-Lending-and-Resource-Management-System\\tests\\evidence\\p3\\export-roundtrip.xml validates"
+      }
+    },
+    {
+      "id": "TC-XML-010",
+      "title": "Import copy status Loaned/Reserved (hợp lệ XSD) không có loan/reservation",
+      "expected": "Bị từ chối (400/409) hoặc map về trạng thái hợp lệ — 0 bản sao ON_LOAN/ON_HOLD mồ côi (BR-02)",
+      "actual": "xmllint exit 0; import 200; bản sao mồ côi=2",
+      "result": "Fail",
+      "note": "Tạo bản sao ON_LOAN/ON_HOLD không có Loan/Reservation — vỡ bất biến Copy",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "message": "Successfully imported 1 publication(s) (1 book(s) created, 2 copy/copies created)."
+        }
+      }
+    },
+    {
+      "id": "TC-XML-011",
+      "title": "Import ISBN-10 '0306406152' (hợp lệ XSD)",
+      "expected": "200, chuẩn hóa thành ISBN-13 9780306406157",
+      "actual": "200; isbn lưu=9780306406157",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "message": "Successfully imported 1 publication(s) (0 book(s) created, 1 copy/copies created)."
+        }
+      }
+    },
+    {
+      "id": "TC-BND-001",
+      "title": "Standard 4 loan mở -> mượn cuốn thứ 5",
+      "expected": "201",
+      "actual": "pre=[201, 201, 201, 201]; 201",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-002",
+      "title": "Standard 5 loan mở -> mượn cuốn thứ 6",
+      "expected": "409 BORROW_LIMIT_EXCEEDED",
+      "actual": "409 BORROW_LIMIT_EXCEEDED",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-003",
+      "title": "Premium (MaxActiveLoans=12): cuốn 12 / 13",
+      "expected": "201 / 409",
+      "actual": "11 loan trước={201}; 201 / 409 BORROW_LIMIT_EXCEEDED",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-004",
+      "title": "Trả đúng ngày DueDate (due = hôm nay)",
+      "expected": "overdue=false, daysOverdue 0, không penalty",
+      "actual": "GET overdue=False canRenew=True; return daysOverdue=0 penalty=None",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-005",
+      "title": "BH-01: trạng thái quá hạn và tiền phạt dùng cùng mốc ngày",
+      "expected": "Không có trường hợp 'Overdue nhưng phạt 0' (DueDate là DateOnly)",
+      "actual": "DueDate kiểu DateOnly: overdue khi today > DueDate, phạt = (today - DueDate) ngày — cùng một mốc",
+      "result": "Pass",
+      "note": "BH-01 không xảy ra do implementation dùng DateOnly cho DueDate",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-006",
+      "title": "Trả trễ 1 ngày (Standard 1.00/ngày)",
+      "expected": "penalty 1.00 UNPAID",
+      "actual": "daysOverdue=1 amount=1.0",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-007",
+      "title": "Gia hạn đúng ngày DueDate",
+      "expected": "200",
+      "actual": "200",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "renewalId": 3,
+          "loanId": 31,
+          "renewalNumber": 1,
+          "previousDueDate": "2026-12-15",
+          "newDueDate": "2026-12-22",
+          "renewedAt": "2026-12-15T12:46:23.6026249Z",
+          "processedBy": {
+            "userId": 2,
+            "fullName": "Head Librarian"
+          },
+          "renewalsRemaining": 1
+        }
+      }
+    },
+    {
+      "id": "TC-BND-008",
+      "title": "Gia hạn trong ngày DueDate sau giờ hẹn",
+      "expected": "Như TC-BND-007 (DueDate không có giờ)",
+      "actual": "Gộp vào TC-BND-007: DueDate là DateOnly nên không có biên giờ trong ngày",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-009",
+      "title": "Gia hạn khi quá hạn 1 ngày",
+      "expected": "409 RENEWAL_BLOCKED_OVERDUE",
+      "actual": "409 RENEWAL_BLOCKED_OVERDUE",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-010",
+      "title": "Thẻ có end_date = hôm nay +0 ngày",
+      "expected": "201",
+      "actual": "201",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "ACTIVE"
+        }
+      }
+    },
+    {
+      "id": "TC-BND-011",
+      "title": "Thẻ có end_date = hôm nay -1 ngày",
+      "expected": "409",
+      "actual": "409 MEMBERSHIP_EXPIRED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "MEMBERSHIP_EXPIRED",
+          "message": "Reader does not have an active, valid membership.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-BND-012",
+      "title": "Giữ chỗ READY đã quá HoldExpiresAt 1 phút, người khác mượn",
+      "expected": "Reservation -> EXPIRED, bản sao được giải phóng (loan 201) — BR-02 'hủy hoặc hết hạn'",
+      "actual": "loan 409 COPY_NOT_AVAILABLE; reservation=READY; copy=ON_HOLD",
+      "result": "Fail",
+      "note": "Không có cơ chế hết hạn giữ chỗ: HoldExpiresAt không được kiểm tra ở đâu",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "COPY_NOT_AVAILABLE",
+          "message": "Copy 'QA1215124606-5046' is currently on hold for another reader.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-BND-013",
+      "title": "Reader.fullName 120 / 121 / 151 ký tự",
+      "expected": "201 / 400 / 400 (không 500)",
+      "actual": "201 / 400 VALIDATION_FAILED / 400 VALIDATION_FAILED",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-014",
+      "title": "Email 150/151; Phone 20/21/6 ký tự",
+      "expected": "201/400; 201/400/400",
+      "actual": "201/400; 201/400/400",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-015",
+      "title": "Book.title 255 / 256",
+      "expected": "201 / 400",
+      "actual": "201 / 400 VALIDATION_FAILED",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-016",
+      "title": "CopyCode 3 / 4 / 30 / 31 ký tự",
+      "expected": "400 / 201 / 201 / 400",
+      "actual": "{\"3\": 400, \"4\": 201, \"30\": 201, \"31\": 400}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-017",
+      "title": "ISBN qua API: 1234 / 12 số / 13 hợp lệ / sai checksum / có gạch / ISBN-10",
+      "expected": "400 / 400 / 201 / 400 / chấp nhận như XML (chuẩn hóa) / chấp nhận như XML (chuẩn hóa)",
+      "actual": "{\"1234\": 400, \"12 digits\": 400, \"13 valid\": 201, \"13 bad checksum\": 400, \"978-hyphen\": 400, \"isbn10\": 400}",
+      "result": "Fail",
+      "note": "API chỉ nhận 13 chữ số, XML import lại chuẩn hóa ISBN-10/có gạch -> 2 quy tắc ISBN khác nhau",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-020",
+      "title": "publicationYear: API 999/1000/năm sau/năm sau+1/1449/2100 vs XML 2100",
+      "expected": "Một quy tắc năm thống nhất giữa API DTO, XSD và export",
+      "actual": "API {\"999\": 400, \"1000\": 201, \"2027\": 201, \"2028\": 400, \"1449\": 201, \"2100\": 400}; XML Year=2100 import 200",
+      "result": "Fail",
+      "note": "API cho 1000..năm sau, XSD cho 1450..2100: năm 1000-1449 tạo được qua API nhưng export bị Clamp thành 1450; năm 2100 nhập được qua XML nhưng API từ chối",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-026",
+      "title": "Sách năm 1200 (API cho phép) xuất ra XML",
+      "expected": "Year=1200 (giữ nguyên dữ liệu) hoặc API từ chối ngay từ đầu",
+      "actual": "POST 201; export Year=1450",
+      "result": "Fail",
+      "note": "Export âm thầm đổi dữ liệu (Math.Clamp 1450..2100)",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-018",
+      "title": "WaiveReason 4 / 5 / 255 / 256 ký tự",
+      "expected": "400 / 200 / 200 / 400",
+      "actual": "{\"4\": 400, \"256\": 400, \"255\": 200, \"5\": 200}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-019",
+      "title": "Payment cho penalty 3.00: +0.01 / 0 / -1 / 0.001 rồi đúng số tiền",
+      "expected": "400 x4, rồi 201 PAID",
+      "actual": "{\"3.01\": \"400 PAYMENT_EXCEEDS_BALANCE\", \"0\": \"400 VALIDATION_FAILED\", \"-1\": \"400 VALIDATION_FAILED\", \"0.001\": \"400 VALIDATION_FAILED\"}; exact 201 PAID",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-023",
+      "title": "Ngưỡng nợ phạt chặn mượn (Standard BlockThreshold=10.00): nợ 9.00 / 10.00",
+      "expected": "Theo docs/requirements.md §5 (đề xuất): có bất kỳ phạt Unpaid nào (> 0) là chặn -> 409 / 409",
+      "actual": "nợ 9.00 -> 201; nợ 10.00 -> 409 UNPAID_PENALTIES_BLOCKED",
+      "result": "Fail",
+      "note": "Code chặn theo BlockThreshold của loại thẻ (>= 10.00), lệch quy tắc '> 0' trong requirements",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-024",
+      "title": "Trần phạt MaxFinePerLoan=25.00: trễ 25 / 26 ngày",
+      "expected": "25.00 / 25.00",
+      "actual": "25.00 / 25.00",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-021",
+      "title": "toDate = hôm nay (date-only) có bao gồm loan tạo hôm nay",
+      "expected": "loan 43 có trong drill-down (toDate inclusive 23:59:59.999)",
+      "actual": "included=True",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-BND-022",
+      "title": "fromDate = toDate = hôm nay",
+      "expected": "monthly = SQL (21)",
+      "actual": "21",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    }
+  ]
+}
