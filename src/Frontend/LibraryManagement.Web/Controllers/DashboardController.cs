@@ -1,3 +1,4 @@
+using System.Text.Json;
 using LibraryManagement.Web.Filters;
 using LibraryManagement.Web.Models;
 using LibraryManagement.Web.Services;
@@ -8,6 +9,7 @@ namespace LibraryManagement.Web.Controllers;
 [RequireRole("Administrator", "Librarian", "LibraryManager")]
 public class DashboardController : Controller
 {
+    private static readonly JsonSerializerOptions CategoryJsonOptions = new(JsonSerializerDefaults.Web);
     private readonly IApiClient _apiClient;
 
     public DashboardController(IApiClient apiClient)
@@ -34,7 +36,7 @@ public class DashboardController : Controller
 
         try
         {
-            vm.Categories = await _apiClient.GetAsync<List<CategoryDto>>("categories", cancellationToken) ?? new();
+            vm.Categories = await LoadCategoriesAsync(cancellationToken);
         }
         catch (ApiException ex)
         {
@@ -196,5 +198,41 @@ public class DashboardController : Controller
         }
 
         return string.Join('&', parts);
+    }
+
+    private async Task<List<CategoryDto>> LoadCategoriesAsync(CancellationToken cancellationToken)
+    {
+        var categories = new List<CategoryDto>();
+        const int pageSize = 100;
+        const int maxPages = 10;
+
+        for (var page = 0; page < maxPages; page++)
+        {
+            var payload = await _apiClient.GetAsync<JsonElement>($"categories?page={page}&size={pageSize}", cancellationToken);
+
+            if (payload.ValueKind == JsonValueKind.Array)
+            {
+                return JsonSerializer.Deserialize<List<CategoryDto>>(payload.GetRawText(), CategoryJsonOptions)
+                    ?? new List<CategoryDto>();
+            }
+
+            if (payload.ValueKind != JsonValueKind.Object)
+            {
+                break;
+            }
+
+            var paged = JsonSerializer.Deserialize<PagedResult<CategoryDto>>(payload.GetRawText(), CategoryJsonOptions);
+            if (paged?.Items is { Count: > 0 })
+            {
+                categories.AddRange(paged.Items);
+            }
+
+            if (paged is null || paged.TotalPages <= page + 1)
+            {
+                break;
+            }
+        }
+
+        return categories;
     }
 }

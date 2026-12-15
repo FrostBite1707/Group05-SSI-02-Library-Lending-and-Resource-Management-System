@@ -8,9 +8,9 @@ Dự án capstone của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: 
 
 | Thành phần | Công nghệ sử dụng |
 |---|---|
-| **Backend API** | ASP.NET Core Web API (.NET 8 LTS đề xuất) |
-| **Web Frontend** | ASP.NET Core MVC / Razor Pages (.NET 8 LTS) |
-| **ORM & Migrations** | Entity Framework Core (Code-First Migrations) |
+| **Backend API** | ASP.NET Core Web API (`.NET 10`, `net10.0`, `LibraryManagement.slnx`) |
+| **Web Frontend** | ASP.NET Core MVC / Razor Pages (`.NET 8 LTS`, `net8.0`) |
+| **ORM & Migrations** | Entity Framework Core `10.0` (Code-First Migrations) |
 | **Database** | Microsoft SQL Server 2022 (`2022-CU16-ubuntu-22.04`) |
 | **API & Integration** | RESTful API (JSON), Swagger / OpenAPI, XML & XSD Validation (`System.Xml.Schema`) |
 | **Authentication & RBAC** | JWT Bearer Authentication + Role-Based Access Control (`Administrator`, `Librarian`, `Reader`, `LibraryManager`) |
@@ -24,23 +24,23 @@ Dự án capstone của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: 
 Group05-SSI-02-Library-Lending-and-Resource-Management-System/
 ├── .github/                  # GitHub Actions CI + CD templates (Backend & Frontend)
 ├── AI-Usage/                 # Hồ sơ minh bạch sử dụng AI theo quy định môn học
-├── docker/                   # Dockerfile templates cho Backend & Frontend (ASP.NET Core .NET 8)
+├── docker/                   # Dockerfiles chính thức cho Backend (.NET 10) & Frontend (.NET 8, non-root USER app)
 ├── docs/                     # Tài liệu yêu cầu, kiến trúc, API contract, tích hợp, deployment
 ├── plans/                    # Master Roadmap & kế hoạch triển khai chi tiết cho TV1–TV4
 ├── samples/xml/              # Mẫu XML hợp lệ & không hợp lệ (TV2 Phase 4)
 ├── schemas/                  # XSD schema chuẩn kiểm tra XML (TV2 Phase 4)
 ├── scripts/                  # Script khởi chạy tự động 1 lệnh (`./scripts/up.sh`)
 ├── src/
-│   ├── Backend/              # Workspace ASP.NET Core Web API (TV1 sở hữu, TV2 tích hợp XML/Reports)
-│   └── Frontend/             # Workspace Web Frontend ASP.NET Core MVC (TV3 sở hữu)
-├── tests/                    # Unit/Integration tests, API collection & QA evidence (TV4, TV1, TV2)
-├── .dockerignore             # Loại trừ file không cần thiết khi build Docker image
+│   ├── Backend/LibraryManagement/       # ASP.NET Core Web API .NET 10 (TV1 sở hữu, TV2 tích hợp XML/Reports/Glue)
+│   └── Frontend/LibraryManagement.Web/  # ASP.NET Core MVC .NET 8 (TV3 sở hữu)
+├── tests/LibraryManagement.Tests/       # Hermetic xUnit unit & integration tests (TV2 & TV4)
+├── .dockerignore             # Loại trừ file không cần thiết khi build Docker image (**/bin, **/obj, **/node_modules)
 ├── .editorconfig             # Chuẩn formatting thống nhất cho C#, Python, YAML, JSON, Markdown
 ├── .env.example              # Mẫu biến môi trường (tuyệt đối không commit .env)
 ├── .gitignore                # Quy tắc ignore cho .NET, Node/Vite, env secrets, IDE, test outputs
 ├── AGENTS.md                 # Quy tắc bắt buộc cho AI coding agents trong repository
 ├── CHANGELOG.md              # Nhật ký thay đổi theo ngày, thành viên và phase
-├── docker-compose.yml        # Cấu hình SQL Server 2022 + persistent volume + healthcheck
+├── docker-compose.yml        # Cấu hình 3 services (sqlserver, backend, frontend) + persistent volume + healthcheck
 ├── README.md                 # Tài liệu giới thiệu & hướng dẫn khởi chạy nhanh
 └── ruff.toml                 # Cấu hình lint & format Python bằng Ruff
 ```
@@ -75,17 +75,18 @@ Script sẽ tự động:
 
 ### Trạng thái Full-Stack Docker Compose (`SQL Server + Backend + Frontend`)
 
-- **Hiện tại (chưa có code Backend/Frontend):** `backend` và `frontend` đang để ở `profiles` chưa kích hoạt (`BLOCKED` chờ TV1 và TV3). Chạy riêng SQL Server cho local dev bằng:
+- **3 services chạy mặc định (không dùng `profiles:`):** `sqlserver` (`1433`), `backend` (`8080`, `.NET 10` non-root `USER app`), và `frontend` (`3000`, `.NET 8` non-root `USER app`) đều được kích hoạt sẵn trong [docker-compose.yml](docker-compose.yml):
   ```bash
-  docker compose up -d sqlserver
-  # hoặc
-  docker compose up -d --wait
+  cp .env.example .env   # Bắt buộc có JWT_SECRET (>= 32 ký tự) và MSSQL_SA_PASSWORD
+  docker compose up -d --build --wait
   ```
-- **Sau khi TV1 & TV3 đẩy code và kích hoạt 2 Dockerfile (`docker/backend.Dockerfile`, `docker/frontend.Dockerfile`):** Bỏ 2 dòng `profiles:` trong [docker-compose.yml](docker-compose.yml) để chạy toàn bộ 3 services chỉ bằng một lệnh:
+- **Chạy riêng SQL Server cho local dev (`dotnet run`):**
   ```bash
-  docker compose up -d --build
+  docker compose up -d --wait sqlserver
   ```
-  *(Hoặc dùng ngay `docker compose --profile full up -d --build` mà không cần sửa `docker-compose.yml`.)*
+- **Các biến môi trường quan trọng trong Compose:**
+  - `JWT_SECRET:?` (bắt buộc trong `.env`, fail-fast nếu thiếu hoặc `< 32` ký tự, truyền vào cả `Jwt__Secret` và `Jwt__SecretKey`).
+  - `SEED_DEMO_DATA` (mặc định `true`, truyền vào `Seed__DemoData` để seed tài khoản demo và dữ liệu mẫu ngoài 7.300 sách CSV của TV1).
 
 > [!NOTE]
 > Với kiến trúc ASP.NET Core MVC, container `frontend` chạy tại `http://localhost:3000` (port `8080` trong container) và gọi Backend API qua mạng nội bộ Docker bằng biến môi trường `ApiSettings__BaseUrl=http://backend:8080/api`.

@@ -1,11 +1,20 @@
-# 03 — Complete Prompt Log — Phần đóng góp của TV1
+# 03 — Complete Prompt Log
 
-Lưu trữ **complete prompt log** (nguyên văn các prompt **TV1** đã sử dụng với **Claude Sonnet 5.5** và **Antigravity / Gemini 4.0 Hydrogen** theo Mục III tài liệu môn học, phục vụ Pull Request gộp vào `AI-Usage/03-prompt-log.md`). **Tuyệt đối không ghi mật khẩu thật, token, API key hoặc dữ liệu nhạy cảm (thay bằng `<REDACTED>` nếu có).**
+Lưu trữ **complete prompt log** (nguyên văn các prompt đã sử dụng với AI của **TV1**, **TV2**, **TV3** theo Mục III tài liệu môn học, phân tách bằng ID duy nhất `AI-TV1-*`, `AI-TV2-*`, `AI-TV3-*`). **Tuyệt đối không ghi mật khẩu thật, token, API key hoặc dữ liệu nhạy cảm (thay bằng `<REDACTED>` nếu có).**
 
 ---
 
-## `AI-002`
-- **Ngày & Thành viên:** `2026-12-04` — `TV1`
+## `AI-TV2-001`
+- **Ngày & Thành viên:** `2026-12-03` — `TV2` *(trước đây `AI-001`)*
+- **Phase:** `TV2 Phase 1, 2, 3` (Repo & Dev Environment, Docker & SQL Server, CI/CD Foundation)
+- **Complete Prompt:**
+  > Đóng vai TV2 – Integration, Data & DevOps cho bài tập lớn nhóm 4 sinh viên môn Software Systems Integration (đề tài SSI-02: Library Lending and Resource Management System). Dựa trên tài liệu `Software Systems Integration Final Test Requirements.docx`, hãy: (1) Thiết kế bộ tài liệu kỹ thuật trong `docs/` (`requirements.md`, `architecture.md`, `api-contract.md`, `integration.md`, `deployment.md`); (2) Tạo `plans/MASTER-ROADMAP.md` và 4 file Plan chi tiết cho TV1–TV4 (mỗi Phase đủ 10 mục chuẩn); (3) Khởi tạo cấu trúc repo (`README.md`, `CHANGELOG.md`, `AGENTS.md`, `.gitignore`, `.dockerignore`, `.env.example`, `AI-Usage/`); (4) Triển khai Docker Compose chạy SQL Server 2022 có persistent volume, health check, không hardcode mật khẩu và kiểm thử thực tế; (5) Thiết lập GitHub Actions CI cho hạ tầng và chuẩn bị CD template. Giữ kiến trúc đơn giản (ASP.NET Core Web API + EF Core + SQL Server + Web SPA, không Microservices/Redis/Kafka/CQRS), không tạo code BE/FE giả, không tự ý commit/push.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV2-001`, `04-output-evaluation.md#AI-TV2-001`, `05-human-verification.md#AI-TV2-001`
+
+---
+
+## `AI-TV1-002`
+- **Ngày & Thành viên:** `2026-12-04` — `TV1` *(trước đây `AI-002` TV1)*
 - **AI Tool & Model:** Claude — `Claude Sonnet 5.5` (nguồn: `prompt log.docx`, `PromptID = 1`)
 - **Phase:** `TV1 Phase 1, 2` (`Database design`)
 - **Complete Prompt:**
@@ -25,26 +34,12 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt **TV1** đã sử d
   > The table contains field name, description, data type, based on constraints.
   > Relationship between tables.
   > Any assumptions you made.
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-002`, `04-output-evaluation.md#AI-002`, `05-human-verification.md#AI-002`
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV1-002`, `04-output-evaluation.md#AI-TV1-002`, `05-human-verification.md#AI-TV1-002`
 
 ---
 
-## `AI-002`
-- **Ngày & Thành viên:** `2026-12-11` — `TV3`
-- **Phase:** `TV3 Phase 1, 2` (Frontend Setup, Authentication & Role-based UI)
-- **Complete Prompt:**
-  > Đóng vai TV3 – Frontend Lead cho hệ thống SSI-02 (`Group05-SSI-02-Library-Lending-and-Resource-Management-System`). Dựa trên `docs/requirements.md`, `docs/api-contract.md` và `AGENTS.md`: (1) Liệt kê toàn bộ đầu việc Frontend và chia lộ trình theo 4 tuần; (2) Chuyển đổi kế hoạch và tài liệu Frontend (`plans/TV3-FRONTEND.md`, `src/Frontend/README.md`, `docs/architecture.md`, `docs/api-contract.md`, `docs/deployment.md`) sang **ASP.NET Core MVC / Razor Pages (.NET 8)**, không dùng Node.js/React/Vite và không sửa các file CI/Docker thuộc phạm vi TV2; (3) Triển khai từng bước khung Tuần 1 tại `src/Frontend/LibraryManagement.Web/` gồm: cấu hình `ApiSettings__BaseUrl`, `ApiClient` + `AuthHeaderHandler` + `UnauthorizedExceptionFilter` (xử lý `401` tập trung và parse error envelope `camelCase`), layout `_Layout.cshtml` responsive tới `390px`, `AuthService` lưu Session, `AccountController` (`Login`/`Register`/`Logout`/`AccessDenied`) và `RequireRoleAttribute` cho 4 roles (`Administrator`, `Librarian`, `Reader`, `LibraryManager`); (4) Kiểm chứng bằng `dotnet build --configuration Release` đạt 0 lỗi, không hardcode secrets và commit tách bạch từng bước trên nhánh tính năng `feat/tv3-mvc-setup` (tách từ `develop`, không commit thẳng lên `main`).
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-002`, `04-output-evaluation.md#AI-002`, `05-human-verification.md#AI-002`
-
----
-
-## `AI-003`
-- **Ngày & Thành viên:** `2026-12-14` — `TV3`
-- **Phase:** `TV3 Phase 3, 4, 5, 6, 7` (Catalogue, Lending, XML UI, Dashboard & Deployment Prep)
-- **Complete Prompt:**
-  > Dựa trên `docs/api-contract.md` và `docs/integration.md`, triển khai tiếp toàn bộ phần còn lại của TV3 trong `src/Frontend/LibraryManagement.Web/` (không dùng mock data, viết comment tiếng Anh): (1) Phase 3–4: `BooksController`, `CatalogMetaController`, `ReadersController`, `LoansController`, `ReservationsController`, `PenaltiesController` và Views; (2) Mở rộng `IApiClient`/`ApiClient.cs` với `PostMultipartAsync` và `GetBytesAsync`; (3) Phase 5: `XmlCatalogController` + View (upload `.xml`, bảng lỗi XSD 4 cột `camelCase`, `409` rollback, Export XML); (4) Phase 6: `DashboardController` + View + `_DrillDownPartial` (4 KPIs, 2 biểu đồ `Chart.js` CDN, 2 bảng, filter chặn `fromDate > toDate`, modal drill-down đúng ngữ cảnh và Export CSV/JSON/XML); (5) Phase 7 Prep: kiểm tra `appsettings.Production.json`, `ForwardedHeaders` trong `Program.cs`, cập nhật `docs/deployment.md`, `AI-Usage/` và chạy `dotnet publish -c Release`.
-## `AI-003`
-- **Ngày & Thành viên:** `2026-12-04` — `TV1`
+## `AI-TV1-003`
+- **Ngày & Thành viên:** `2026-12-04` — `TV1` *(trước đây `AI-003` TV1)*
 - **AI Tool & Model:** Antigravity Coding Agent — `Gemini 4.0 Hydrogen` (nguồn: `prompt log.docx`, `PromptID = 2`)
 - **Phase:** `TV1 Phase 2` (`Database Implementation`)
 - **Complete Prompt:**
@@ -74,27 +69,22 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt **TV1** đã sử d
   > Based on requirements above, implement into C# class.
   > Return:
   *(Ghi chú: Toàn văn bảng chi tiết từng cột/kiểu dữ liệu/ràng buộc giống hệt tài liệu `Database Design.docx` mục `1.1`–`1.17` và `2. Relationships` trong `prompt log.docx`; không chứa secrets.)*
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-003`, `04-output-evaluation.md#AI-003`, `05-human-verification.md#AI-003`
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV1-003`, `04-output-evaluation.md#AI-TV1-003`, `05-human-verification.md#AI-TV1-003`
 
 ---
 
-## `AI-004`
-- **Ngày & Thành viên:** `2026-12-15` — `TV3`
-- **Phase:** `TV3 Runtime QA Prep` (Chuẩn bị kiểm thử tích hợp Frontend `LibraryManagement.Web`)
-- **Complete Prompt:**
-  > Tạo một kịch bản kiểm thử thủ công ngắn gọn dạng checklist theo đúng trình tự thực thi để test runtime toàn bộ Frontend (`LibraryManagement.Web`) khi nối với Backend API: (1) Kiểm tra `401 Unauthorized` (token hết hạn/sai tự xóa session và redirect `/Account/Login`); (2) Kiểm tra RBAC & 4 Demo Accounts (`Administrator`, `Librarian`, `Reader`, `LibraryManager`) — menu hiển thị và trang `403`; (3) Kiểm tra CRUD & Workflow cốt lõi (`Books`, `Copies`, `Readers`, `Loans` → `Renew` → `Return` → `Penalties` `Pay`/`Waive`, hiển thị lỗi `400`/`409`); (4) Kiểm tra Phase 5 XML Import (`catalog-valid.xml`, `catalog-invalid-schema.xml` đủ 4 cột lỗi, `catalog-invalid-business.xml` báo `409`) và XML Export UTF-8; (5) Kiểm tra Phase 6 Dashboard (filter ngày/thể loại, chặn `fromDate > toDate`, khớp số dòng Drill-down từng KPI/chart, `Availability Rate` sang `/Books?availableOnly=true`, Export đủ `CSV`/`JSON`/`XML`); (6) Kiểm tra Responsive `390x844` (`scrollWidth <= innerWidth`) trên tất cả các trang.
-- **Ngày & Thành viên:** `2026-12-04` — `TV1`
+## `AI-TV1-004`
+- **Ngày & Thành viên:** `2026-12-04` — `TV1` *(trước đây `AI-004` TV1)*
 - **AI Tool & Model:** Claude — `Claude Sonnet 5.5` (nguồn: `prompt log.docx`, `PromptID = 3`)
 - **Phase:** `TV1 Phase 3` (`DTO design`)
 - **Complete Prompt:**
-  > *(Ghi chú trung thực: Trong file `prompt log.docx`, dòng `PromptID = 3` ghi nhận `Model = Claude Sonnet 5.5`, `Phrase = DTO design`, nhưng ô `Content` chưa được dán nguyên văn prompt gốc. Output từ lượt Claude này là tài liệu `DTO Design: Library Lending and Resource Management System` Sections `0`–`14` được dùng trực tiếp làm đầu vào cho lượt `AI-005`. Cần TV1 dán bổ sung nguyên văn prompt từ lịch sử chat Claude nếu còn lưu trước khi nộp Final Report.)*
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-004`, `04-output-evaluation.md#AI-004`, `05-human-verification.md#AI-004`
+  > *(Ghi chú trung thực: Trong file `prompt log.docx`, dòng `PromptID = 3` ghi nhận `Model = Claude Sonnet 5.5`, `Phrase = DTO design`, nhưng ô `Content` chưa được dán nguyên văn prompt gốc. Output từ lượt Claude này là tài liệu `DTO Design: Library Lending and Resource Management System` Sections `0`–`14` được dùng trực tiếp làm đầu vào cho lượt `AI-TV1-005`. Cần TV1 dán bổ sung nguyên văn prompt từ lịch sử chat Claude nếu còn lưu trước khi nộp Final Report.)*
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV1-004`, `04-output-evaluation.md#AI-TV1-004`, `05-human-verification.md#AI-TV1-004`
 
 ---
 
-## Template cho các lượt tiếp theo (`AI-XXX`)
-## `AI-005`
-- **Ngày & Thành viên:** `2026-12-04` — `TV1`
+## `AI-TV1-005`
+- **Ngày & Thành viên:** `2026-12-04` — `TV1` *(trước đây `AI-005` TV1)*
 - **AI Tool & Model:** Antigravity Coding Agent — `Gemini 4.0 Hydrogen` (nguồn: `prompt log.docx`, `PromptID = 4`)
 - **Phase:** `TV1 Phase 3` (`DTO implementation`)
 - **Complete Prompt:**
@@ -114,12 +104,12 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt **TV1** đã sử d
   > 14. Assumptions
   > Based on DTO design, implement DTO in C# class
   *(Ghi chú: Prompt gốc gửi cho Gemini đính kèm đầy đủ bảng mô tả từng field, kiểu dữ liệu và validation của các mục `0`–`14`; không chứa secrets.)*
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-005`, `04-output-evaluation.md#AI-005`, `05-human-verification.md#AI-005`
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV1-005`, `04-output-evaluation.md#AI-TV1-005`, `05-human-verification.md#AI-TV1-005`
 
 ---
 
-## `AI-006`
-- **Ngày & Thành viên:** `2026-12-04` — `TV1`
+## `AI-TV1-006`
+- **Ngày & Thành viên:** `2026-12-04` — `TV1` *(trước đây `AI-006` TV1)*
 - **AI Tool & Model:** Antigravity Coding Agent — `Gemini 4.0 Hydrogen`
 - **Phase:** `TV1 Phase 4, 5, 6, 7` (CRUD & Workflow REST API, Validation, Exception Handling)
 - **Complete Prompt:**
@@ -134,26 +124,80 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt **TV1** đã sử d
   > Based on requirements above, implement CRUD API for each data entities. The constraints are:
   > •	Server-side validation for input data 
   > •	If invalid data input occurs, exception handling and appropriate HTTP status codes.
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-006`, `04-output-evaluation.md#AI-006`, `05-human-verification.md#AI-006`
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV1-006`, `04-output-evaluation.md#AI-TV1-006`, `05-human-verification.md#AI-TV1-006`
 
 ---
 
-## `AI-007`
-- **Ngày & Thành viên:** `2026-12-05` — `TV1`
+## `AI-TV1-007`
+- **Ngày & Thành viên:** `2026-12-05` — `TV1` *(trước đây `AI-007` TV1)*
 - **AI Tool & Model:** Antigravity Coding Agent — `Gemini 4.0 Hydrogen`
 - **Phase:** `TV1 Phase 4` (Authentication — Public Account Registration)
 - **Complete Prompt:**
   > add register account api
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-007`, `04-output-evaluation.md#AI-007`, `05-human-verification.md#AI-007`
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV1-007`, `04-output-evaluation.md#AI-TV1-007`, `05-human-verification.md#AI-TV1-007`
 
 ---
 
-## `AI-008`
-- **Ngày & Thành viên:** `2026-12-15` — `TV1`
+## `AI-TV2-002`
+- **Ngày & Thành viên:** `2026-12-09` — `TV2` *(trước đây `AI-004` TV2)*
+- **Phase:** `TV2 Phase 4` (XML Data Contract & XSD)
+- **Complete Prompt:**
+  > Đóng vai TV2 – Integration, Data & DevOps thực hiện Phase 4 (`plans/TV2-INTEGRATION-DEVOPS.md`) theo `docs/integration.md`: (1) Tạo `schemas/library-catalog.xsd` chuẩn W3C XSD 1.0 (`urn:ssi02:library-catalog:v1`) kiểm tra `ISBN` (10/13 chữ số, từ chối chuỗi ngắn như `1234`), `Title`, `Authors/Author` (`minOccurs="1"`), `Category`, `Publisher`, `Year` (`1450..2100`), `Copy/@code` và `Copy/@status`; (2) Tạo 3 file XML mẫu: `samples/xml/catalog-valid.xml` (>= 3 đầu sách hợp lệ), `samples/xml/catalog-invalid-schema.xml` (lỗi cấu trúc/kiểu XSD), và `samples/xml/catalog-invalid-business.xml` (hợp lệ XSD nhưng trùng `CopyCode` để kiểm thử rollback); (3) Kiểm thử thực tế cả 3 file và các biên regex bằng W3C XSD 1.0 validator, không chỉnh sửa code TV1/TV3 và không tự ý commit/push.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV2-002`, `04-output-evaluation.md#AI-TV2-002`, `05-human-verification.md#AI-TV2-002`
+
+---
+
+## `AI-TV3-002`
+- **Ngày & Thành viên:** `2026-12-11` — `TV3` *(trước đây `AI-002` TV3)*
+- **Phase:** `TV3 Phase 1, 2` (Frontend Setup, Authentication & Role-based UI)
+- **Complete Prompt:**
+  > Đóng vai TV3 – Frontend Lead cho hệ thống SSI-02 (`Group05-SSI-02-Library-Lending-and-Resource-Management-System`). Dựa trên `docs/requirements.md`, `docs/api-contract.md` và `AGENTS.md`: (1) Liệt kê toàn bộ đầu việc Frontend và chia lộ trình theo 4 tuần; (2) Chuyển đổi kế hoạch và tài liệu Frontend (`plans/TV3-FRONTEND.md`, `src/Frontend/README.md`, `docs/architecture.md`, `docs/api-contract.md`, `docs/deployment.md`) sang **ASP.NET Core MVC / Razor Pages (.NET 8)**, không dùng Node.js/React/Vite và không sửa các file CI/Docker thuộc phạm vi TV2; (3) Triển khai từng bước khung Tuần 1 tại `src/Frontend/LibraryManagement.Web/` gồm: cấu hình `ApiSettings__BaseUrl`, `ApiClient` + `AuthHeaderHandler` + `UnauthorizedExceptionFilter` (xử lý `401` tập trung và parse error envelope `camelCase`), layout `_Layout.cshtml` responsive tới `390px`, `AuthService` lưu Session, `AccountController` (`Login`/`Register`/`Logout`/`AccessDenied`) và `RequireRoleAttribute` cho 4 roles (`Administrator`, `Librarian`, `Reader`, `LibraryManager`); (4) Kiểm chứng bằng `dotnet build --configuration Release` đạt 0 lỗi, không hardcode secrets và commit tách bạch từng bước trên nhánh tính năng `feat/tv3-mvc-setup` (tách từ `develop`, không commit thẳng lên `main`).
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV3-002`, `04-output-evaluation.md#AI-TV3-002`, `05-human-verification.md#AI-TV3-002`
+
+---
+
+## `AI-TV2-003`
+- **Ngày & Thành viên:** `2026-12-12` — `TV2` *(trước đây `AI-005` TV2)*
+- **Phase:** `TV2 Phase 2, 5, 6` (Docker Compose 3 services, XML Import/Export API, Reporting & Export APIs trên `origin/develop`)
+- **Complete Prompt:**
+  > Đóng vai TV2 – Integration, Data & DevOps đồng bộ nhánh `backend` với `origin/develop` và triển khai TV2 Phase 2, 5, 6: (1) Đưa project Backend của TV1 vào `src/Backend/LibraryManagement.Api/`, chuẩn hóa `/api/...`, `/health`, fail-fast `Jwt:Secret`, `Cors__AllowedOrigins`, DTO `camelCase` và `DbSeeder` (4 demo accounts); (2) Hoàn thiện `docker/backend.Dockerfile` (`.NET 10`), `docker/frontend.Dockerfile` (`.NET 8`), bỏ `profiles:` khỏi `docker-compose.yml` và cập nhật `.github/workflows/ci.yml` + `scripts/up.sh`; (3) Cài đặt `XmlCatalogService` & `XmlCatalogController` (`POST /api/xml/catalog/import` validate XSD trước khi mở transaction & rollback `409` khi trùng `CopyCode`, `GET /api/xml/catalog/export` xuất UTF-8 chuẩn round-trip); (4) Cài đặt `ReportService` & `ReportsController` (`/api/reports/dashboard`, `popular-titles`, `inactive-items`, `drill-down`, `export` `csv|json|xml`, chặn `fromDate > toDate` `400`); (5) Kiểm thử full-stack bằng `docker compose up -d --build --wait` với dữ liệu thực tế.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV2-003`, `04-output-evaluation.md#AI-TV2-003`, `05-human-verification.md#AI-TV2-003`
+
+---
+
+## `AI-TV3-003`
+- **Ngày & Thành viên:** `2026-12-14` — `TV3` *(trước đây `AI-003` TV3)*
+- **Phase:** `TV3 Phase 3, 4, 5, 6, 7` (Catalogue, Lending, XML UI, Dashboard & Deployment Prep)
+- **Complete Prompt:**
+  > Dựa trên `docs/api-contract.md` và `docs/integration.md`, triển khai tiếp toàn bộ phần còn lại của TV3 trong `src/Frontend/LibraryManagement.Web/` (không dùng mock data, viết comment tiếng Anh): (1) Phase 3–4: `BooksController`, `CatalogMetaController`, `ReadersController`, `LoansController`, `ReservationsController`, `PenaltiesController` và Views; (2) Mở rộng `IApiClient`/`ApiClient.cs` với `PostMultipartAsync` và `GetBytesAsync`; (3) Phase 5: `XmlCatalogController` + View (upload `.xml`, bảng lỗi XSD 4 cột `camelCase`, `409` rollback, Export XML); (4) Phase 6: `DashboardController` + View + `_DrillDownPartial` (4 KPIs, 2 biểu đồ `Chart.js` CDN, 2 bảng, filter chặn `fromDate > toDate`, modal drill-down đúng ngữ cảnh và Export CSV/JSON/XML); (5) Phase 7 Prep: kiểm tra `appsettings.Production.json`, `ForwardedHeaders` trong `Program.cs`, cập nhật `docs/deployment.md`, `AI-Usage/` và chạy `dotnet publish -c Release`.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV3-003`, `04-output-evaluation.md#AI-TV3-003`, `05-human-verification.md#AI-TV3-003`
+
+---
+
+## `AI-TV1-008`
+- **Ngày & Thành viên:** `2026-12-15` — `TV1` *(trước đây `AI-008` TV1)*
 - **AI Tool & Model:** Antigravity Coding Agent — `Gemini 4.0 Hydrogen`
 - **Phase:** `TV1 Phase 4` (`Seed Data & CSV Filtering`)
 - **Complete Prompt:**
   > tôi đang làm việc với dự án quản lý thư viện và tôi cần feed dữ liệu từ 1 file csv vào cơ sở dữ liệu. 1 số yêu cầu:
   > Đối chiếu các trường trong @[d:\Code\SoftwareIntegration\LibraryManagement\Models\Book.cs] và lọc bỏ những trường không cần thiết trong @[d:\Code\SoftwareIntegration\LibraryManagement\google_books_dataset.csv]. Đầu ra:
   > Dữ liệu đc khởi tạo và khi chạy api getbook có hiển thị các cuốn sách
-- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-008`, `04-output-evaluation.md#AI-008`, `05-human-verification.md#AI-008`
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV1-008`, `04-output-evaluation.md#AI-TV1-008`, `05-human-verification.md#AI-TV1-008`
+
+---
+
+## `AI-TV3-004`
+- **Ngày & Thành viên:** `2026-12-15` — `TV3` *(trước đây `AI-004` TV3)*
+- **Phase:** `TV3 Runtime QA Prep` (Chuẩn bị kiểm thử tích hợp Frontend `LibraryManagement.Web`)
+- **Complete Prompt:**
+  > Tạo một kịch bản kiểm thử thủ công ngắn gọn dạng checklist theo đúng trình tự thực thi để test runtime toàn bộ Frontend (`LibraryManagement.Web`) khi nối với Backend API: (1) Kiểm tra `401 Unauthorized` (token hết hạn/sai tự xóa session và redirect `/Account/Login`); (2) Kiểm tra RBAC & 4 Demo Accounts (`Administrator`, `Librarian`, `Reader`, `LibraryManager`) — menu hiển thị và trang `403`; (3) Kiểm tra CRUD & Workflow cốt lõi (`Books`, `Copies`, `Readers`, `Loans` → `Renew` → `Return` → `Penalties` `Pay`/`Waive`, hiển thị lỗi `400`/`409`); (4) Kiểm tra Phase 5 XML Import (`catalog-valid.xml`, `catalog-invalid-schema.xml` đủ 4 cột lỗi, `catalog-invalid-business.xml` báo `409`) và XML Export UTF-8; (5) Kiểm tra Phase 6 Dashboard (filter ngày/thể loại, chặn `fromDate > toDate`, khớp số dòng Drill-down từng KPI/chart, `Availability Rate` sang `/Books?availableOnly=true`, Export đủ `CSV`/`JSON`/`XML`); (6) Kiểm tra Responsive `390x844` (`scrollWidth <= innerWidth`) trên tất cả các trang.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV3-004`, `04-output-evaluation.md#AI-TV3-004`, `05-human-verification.md#AI-TV3-004`
+
+---
+
+## `AI-TV2-004`
+- **Ngày & Thành viên:** `2026-12-15` — `TV2` (Multi-Agent Swarm)
+- **Phase:** `TV2 Phase 2–7` (`main` Baseline Integration trên `feat/tv2-main-integration`)
+- **Complete Prompt:**
+  > Tích hợp toàn bộ phần việc TV2 (Phases 2–7: XML/XSD, Reporting/Dashboard APIs, Docker Compose 3 services, CI/CD, integration glue và xUnit tests) lên baseline `origin/main` (`feat/tv2-main-integration`) mà **tuyệt đối không sửa đè mã nguồn sở hữu của TV1 (`Models/`, `LibraryDbContext.cs`, `Migrations/`, `CirculationService.cs`, `google_books_dataset.csv`) và TV3 (`src/Frontend/LibraryManagement.Web/` trừ phần tối thiểu `UseHttpsRedirection` & `DashboardController.LoadCategoriesAsync`)**: (1) Đồng bộ `schemas/library-catalog.xsd` (`CopyCodeType` `[A-Za-z0-9\-]{4,30}`, `Publication minOccurs="0"`) và cài đặt `XmlCatalogController`/`XmlCatalogService` (`DtdProcessing.Prohibit`, `XmlResolver=null`, `IsolationLevel.Serializable`, UTF-8 no-BOM export bỏ qua sách CSV chưa có bản sao); (2) Cài đặt `ReportsController`/`ReportService` khớp `LoanStatus` của `main` và flat `ReportDrillDownLoanDto` khớp TV3 `LoanDto`, chống CSV CWE-1236; (3) Thêm `ApiRoutePrefixConvention` (`/api`), `/health` & `/api/health`, `DefaultCors`, `JwtTokenService.ResolveSecret`, `OnTokenValidated`, DTO aliases (`LoginResponse.Token`, `UserResponse.Id`/`Role`/`ReaderId`, `CategoryResponse.Id`), `DbSeeder` `Seed:DemoData`; (4) Tạo non-root `docker/backend.Dockerfile` (`.NET 10`) & `docker/frontend.Dockerfile` (`.NET 8`), bỏ `profiles:`, bắt buộc `JWT_SECRET:?`, cập nhật `ci.yml` và viết hermetic xUnit tests tại `tests/LibraryManagement.Tests/`; (5) Hợp nhất `AI-Usage/`, cập nhật `docs/*`, `plans/*`, `README.md`, `CHANGELOG.md` và xác minh bằng Docker Compose E2E thật.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV2-004`, `04-output-evaluation.md#AI-TV2-004`, `05-human-verification.md#AI-TV2-004`

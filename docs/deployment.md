@@ -10,21 +10,29 @@
 Cài đặt các công cụ tối thiểu sau trên máy phát triển:
 - **Git** (`>= 2.40`)
 - **Docker** & **Docker Compose** (v2+)
-- **.NET SDK** (dùng cho Backend của TV1, tích hợp của TV2 và Web Frontend ASP.NET Core MVC/Razor của TV3; không yêu cầu Node.js)
+- **.NET SDK** (`.NET 10` SDK cho Backend Web API & xUnit tests; `.NET 8 LTS` SDK cho Web Frontend ASP.NET Core MVC; không yêu cầu Node.js)
 
 ---
 
 ## 2. Cấu hình Docker Compose & SQL Server
 
-File [docker-compose.yml](../docker-compose.yml) đã chuẩn bị cấu hình cho cả 3 services thông qua Docker Compose `profiles`:
-- **`sqlserver`** *(mặc định luôn chạy)*: `mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04` (`ssi02-sqlserver`), persistent volume `sqlserver_data:/var/opt/mssql`, port `${SQLSERVER_PORT:-1433}:1433`, healthcheck bằng `/opt/mssql-tools18/bin/sqlcmd`. Dùng `docker compose up -d sqlserver` hoặc `docker compose up -d --wait` để phát triển local.
-- **`backend`** *(profile `backend` / `full` — đang `BLOCKED` chờ TV1)*: Build từ `docker/backend.Dockerfile`, chờ `sqlserver` healthy, chạy ở port `${BACKEND_PORT:-8080}:8080`, healthcheck `/health`.
-- **`frontend`** *(profile `frontend` / `full` — đang `BLOCKED` chờ TV3)*: Build từ `docker/frontend.Dockerfile` (.NET 8 SDK + ASP.NET Core MVC), chờ `backend` healthy, chạy ở port `${FRONTEND_PORT:-3000}:8080` và gọi Backend qua `ApiSettings__BaseUrl=${DOCKER_API_BASE_URL:-http://backend:8080/api}`.
+File [docker-compose.yml](../docker-compose.yml) cấu hình sẵn cả 3 services chạy mặc định (không dùng `profiles:`):
+- **`sqlserver`**: `mcr.microsoft.com/mssql/server:2022-CU16-ubuntu-22.04` (`ssi02-sqlserver`), persistent volume `sqlserver_data:/var/opt/mssql`, port `${SQLSERVER_PORT:-1433}:1433`, healthcheck bằng `/opt/mssql-tools18/bin/sqlcmd`.
+- **`backend`**: Build từ `docker/backend.Dockerfile` (`.NET 10` SDK/Runtime, chạy dưới non-root `USER app`, cài `curl`, copy `Schemas/library-catalog.xsd` & `google_books_dataset.csv`), chờ `sqlserver` healthy, chạy ở port `${BACKEND_PORT:-8080}:8080`, healthcheck `/health` (cũng có `/api/health`).
+- **`frontend`**: Build từ `docker/frontend.Dockerfile` (`.NET 8` SDK/Runtime, chạy dưới non-root `USER app`, cài `curl`), chờ `backend` healthy, chạy ở port `${FRONTEND_PORT:-3000}:8080` và gọi Backend qua `ApiSettings__BaseUrl=${DOCKER_API_BASE_URL:-http://backend:8080/api}`.
 
-### Cách kích hoạt chạy toàn bộ bằng một lệnh `docker compose up -d --build`
-1. **Hiện tại (chưa có source code BE/FE):** `backend` và `frontend` chưa được kích hoạt mặc định để không làm lỗi `docker compose up` và CI. Dùng `./scripts/up.sh` hoặc `docker compose up -d sqlserver`.
-2. **Khi TV1 và TV3 hoàn thành source code và copy `docker/*.Dockerfile.template` -> `docker/*.Dockerfile`:**
-   - Có thể chạy ngay `docker compose --profile full up -d --build` hoặc `./scripts/up.sh`, hoặc bỏ 2 dòng `profiles:` trong `docker-compose.yml` để `docker compose up -d --build` tự động khởi chạy toàn bộ 3 services (trong khi `docker compose up -d sqlserver` vẫn chạy riêng được DB).
+### Khởi chạy toàn bộ hoặc riêng SQL Server
+1. Tạo `.env` từ `.env.example` (bắt buộc cung cấp `MSSQL_SA_PASSWORD` và `JWT_SECRET` >= 32 ký tự — `docker-compose.yml` dùng `${JWT_SECRET:?Set JWT_SECRET in .env}` để fail-fast nếu thiếu và truyền cho cả `Jwt__Secret` lẫn `Jwt__SecretKey`).
+2. Khởi chạy toàn bộ 3 services bằng một lệnh:
+   ```bash
+   docker compose up -d --build --wait
+   # hoặc qua script tự động:
+   ./scripts/up.sh
+   ```
+3. Khởi chạy riêng SQL Server khi phát triển local với `dotnet run`:
+   ```bash
+   docker compose up -d --wait sqlserver
+   ```
 
 ---
 
@@ -49,10 +57,11 @@ Các biến chính trong `.env.example`:
 | `FRONTEND_PORT` | Port Frontend MVC container map ra host | Mặc định `3000` (map tới container port `8080`) |
 | `API_BASE_URL` | API URL khi chạy Frontend MVC local (`dotnet run`) | Mặc định `http://localhost:8080/api` (truyền cho `ApiSettings__BaseUrl`) |
 | `DOCKER_API_BASE_URL` | API URL cho Frontend MVC trong Docker Compose | Mặc định `http://backend:8080/api` |
-| `JWT_SECRET` | Khóa ký JWT token (>=32 ký tự) | Đọc bắt buộc từ env (không fallback cứng); **tuyệt đối không deploy bằng key mẫu** |
+| `JWT_SECRET` | Khóa ký JWT token (>=32 ký tự) | Bắt buộc (`${JWT_SECRET:?}`) trong Compose; truyền vào cả `Jwt__Secret` và `Jwt__SecretKey`; **tuyệt đối không deploy bằng key mẫu** |
 | `JWT_ISSUER` | `Jwt:Issuer` hợp lệ cho token | Mặc định `LibraryManagementApi` |
 | `JWT_AUDIENCE` | `Jwt:Audience` hợp lệ cho token | Mặc định `LibraryManagementClient` |
-| `CORS_ALLOWED_ORIGINS` | Các origin Frontend được phép gọi API | Mặc định `http://localhost:3000,http://localhost:5000,http://localhost:5200` + URL deployed FE |
+| `CORS_ALLOWED_ORIGINS` | Các origin Frontend được phép gọi API | Mặc định `http://localhost:3000,http://localhost:3001,http://localhost:5000,http://localhost:5113,http://localhost:5200,https://localhost:7125` + URL deployed FE |
+| `SEED_DEMO_DATA` | Bật/tắt seed dữ liệu demo (`Seed__DemoData`) | Mặc định `true` (tài khoản `librarian`/`manager`/`reader`, 12 sách, 24 bản sao, 11 phiếu mượn mẫu) |
 
 ---
 
@@ -118,14 +127,14 @@ dotnet ef database update
 ## 6. Quy trình CI/CD (GitHub Actions)
 
 ### CI hiện tại (`.github/workflows/ci.yml`)
-1. `code-quality`: Kiểm tra sự tồn tại của `.editorconfig` và `ruff.toml`, validate cú pháp các file YAML (`docker-compose.yml`, `.github/workflows/*.yml`), và tự động chạy `ruff check .` + `ruff format --check .` khi repository có file `*.py`.
-2. `infrastructure-check`: Kiểm tra cấu trúc repository bắt buộc, đảm bảo không commit file `.env`, kiểm tra cú pháp `docker-compose.yml`, tự động nhận diện dự án Backend/Frontend (`has_backend`, `has_frontend`), và chạy `xmllint` kiểm tra XML/XSD ngay khi có thư mục `schemas/` và `samples/xml/`.
-3. `sqlserver-smoke-test`: Khởi động container SQL Server trên GitHub runner, chờ healthcheck xanh, thực thi truy vấn `SELECT @@VERSION` và dọn dẹp container.
-4. `backend-ci` *(tự động kích hoạt khi TV1 push `*.sln` hoặc `src/Backend/**/*.csproj`)*: Chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build --configuration Release`, `dotnet test` (khi có test project), và `docker build` (khi có `docker/backend.Dockerfile`).
-5. `frontend-ci` *(tự động kích hoạt khi TV3 push `src/Frontend/**/*.csproj`)*: Chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build --configuration Release`, và `docker build` (khi có `docker/frontend.Dockerfile`).
+1. `code-quality`: Kiểm tra `.editorconfig` và `ruff.toml`, validate YAML (`docker-compose.yml`, `.github/workflows/*.yml`), và tự động chạy `ruff check .` + `ruff format --check .` khi repository có file `*.py`.
+2. `infrastructure-check`: Kiểm tra cấu trúc repository bắt buộc, đảm bảo `.env` không bị tracked trong Git, kiểm tra `docker compose config` với `JWT_SECRET` và xác nhận `JWT_SECRET=""` fail-fast, đối chiếu byte-identity giữa `schemas/library-catalog.xsd` và `src/Backend/LibraryManagement/Schemas/library-catalog.xsd`, và chạy `xmllint` kiểm tra `samples/xml/*.xml`.
+3. `sqlserver-smoke-test`: Khởi động container `sqlserver` (`docker compose up -d --wait sqlserver`), thực thi truy vấn `SELECT @@VERSION` và dọn dẹp container.
+4. `backend-ci`: Cài `.NET 8.0.x` + `.NET 10.0.x` SDK, nhận diện `src/Backend/LibraryManagement/LibraryManagement.slnx`, chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release`, **bắt buộc chạy `dotnet test tests/LibraryManagement.Tests/LibraryManagement.Tests.csproj -c Release`**, và build `docker/backend.Dockerfile`.
+5. `frontend-ci`: Cài `.NET 8.0.x` SDK, nhận diện `src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj`, chạy `dotnet restore`, `dotnet format --verify-no-changes`, `dotnet build -c Release`, và build `docker/frontend.Dockerfile`.
 
 ### CD Templates (chưa kích hoạt cho tới giai đoạn Deploy)
-- `.github/workflows/cd-backend.yml.template`: Mẫu deploy Backend ASP.NET Core, chạy EF Core migration, kiểm tra `/health` và smoke test (TV2 Phase 8).
+- `.github/workflows/cd-backend.yml.template`: Mẫu deploy Backend ASP.NET Core (`.NET 10`, `src/Backend/LibraryManagement/`), kiểm tra `/health` và smoke test (TV2 Phase 8).
 - `.github/workflows/cd-frontend.yml.template`: Mẫu build (`dotnet publish -c Release`) và deploy Web Frontend ASP.NET Core MVC lên Render / Railway / Azure App Service / Docker kèm biến `ApiSettings__BaseUrl` (TV3 Phase 7).
 
 ---

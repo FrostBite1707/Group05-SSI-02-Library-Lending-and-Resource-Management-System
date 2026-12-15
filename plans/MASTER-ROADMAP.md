@@ -65,8 +65,8 @@ flowchart LR
 | Milestone | Mô tả mục tiêu | Điều kiện đạt | Dự kiến |
 |---|---|---|---|
 | **M1 — Foundation & Infra** | Repo, Docs, Plans, Docker SQL Server, Full-Stack Compose prep, Infra CI sẵn sàng | SQL Server chạy healthy qua Docker Compose, GitHub Actions CI xanh | Tuần 1 (`DONE` — xác minh local & GitHub Actions `#47155567411` `2026-12-03`/`04`) |
-| **M2 — Core Backend & DB** | Entities, Migrations, Auth, CRUD, Lending, Penalty & Seed Data | Swagger đầy đủ, pass API & rule cơ bản | Tuần 2 |
-| **M3 — Integration & FE** | XML/XSD Import/Export, Aggregation APIs, toàn bộ UI & Dashboard | FE gọi được BE local, XML rollback hoạt động | Tuần 3 |
+| **M2 — Core Backend & DB** | Entities, Migrations, Auth, CRUD, Lending, Penalty & CSV Seed Data (`src/Backend/LibraryManagement/`) | Swagger đầy đủ, CSV 7.300 sách seed thành công | Tuần 2 (`DONE` trên `main` qua PR #5; giữ nguyên sở hữu TV1) |
+| **M3 — Integration & FE** | XML/XSD Import/Export, Aggregation APIs, toàn bộ UI & Dashboard, Docker Compose 3 services & 34 xUnit tests | FE `/XmlCatalog` & `/Dashboard` gọi BE qua Docker Compose, XML rollback & 7 KPIs hoạt động | Tuần 3 (`IN PROGRESS` — TV2 Phases 1,2,4,5,6 `DONE` & verified E2E trên `feat/tv2-main-integration`; Phase 3 & Phase 7 `IN PROGRESS` do còn chênh lệch contract liên nhóm TV1 BE <-> TV3 FE ngoài phạm vi TV2) |
 | **M4 — Deployment & QA** | Deploy 2 tiers (BE+DB & FE), E2E Verification, Boundary test | FE gọi được Deployed BE, TV4 xác nhận báo cáo | Tuần 4 |
 | **M5 — Submission** | Final Report (20–30 trang), AI-Usage, Slides, Video 7–10 phút | Đủ 14 deliverables trong checklist | Trước hạn nộp |
 
@@ -95,10 +95,10 @@ flowchart LR
 
 | Thành viên | Trạng thái tổng thể | Phase đang mở / Tiếp theo | Blockers hiện tại |
 |---|---|---|---|
-| **TV1** | `TODO` | Phase 1: Backend Setup & Architecture | Chờ chốt phiên bản .NET 8 LTS & tham số nghiệp vụ |
-| **TV2** | `IN PROGRESS` | Đã xong Foundation (Phase 1, SQL Server & Compose prep, Infra CI) và **Phase 4 (XML/XSD + 3 mẫu XML)**; đã đồng bộ Compose/CI sang ASP.NET Core MVC; tiếp theo chờ **Phase 5–6** | Kích hoạt full-stack `docker/backend.Dockerfile`, `docker/frontend.Dockerfile`, `backend-ci`/`frontend-ci` & Phase 5–6 chờ TV1 (`src/Backend/`) và TV3 (`src/Frontend/`) |
-| **TV3** | `TODO` | Phase 1: Frontend Setup (ASP.NET Core MVC) | Đã chốt **ASP.NET Core MVC / Razor Pages (.NET 8 LTS)**; chờ TV1 hoàn thành API Auth/CRUD để tích hợp |
-| **TV4** | `TODO` | Phase 1: Test Planning & AI-Usage Setup | Có thể bắt đầu Phase 1 ngay dựa trên `docs/` |
+| **TV1** | `DONE` (Core `main`) | Đã hoàn tất 17 Entities, `FirstMigration`, 14 Controllers, Auth/RBAC, CSV `7.300` books (`PR #5`) | Còn chênh lệch DTO/pagination/route với Frontend TV3 (xem `docs/api-contract.md` mục 5.1) cần rà soát cùng TV3 |
+| **TV2** | `IN PROGRESS` | Đã hoàn tất **Phases 1, 2, 4, 5, 6** (`Docker Compose` 3 services non-root, `schemas/library-catalog.xsd`, `XmlCatalogController`/`Service`, `ReportsController`/`Service`, `34/34` xUnit tests & Live E2E); **Phase 3 & 7 `IN PROGRESS`** | `TV2-P3-T4` chờ chạy GitHub Actions sau khi push; Phase 7 đã thông suốt `/XmlCatalog` & `/Dashboard` (các màn hình TV1–TV3 lõi ngoài phạm vi TV2); Phase 8–9 chờ deploy |
+| **TV3** | `IN PROGRESS` | Đã hoàn tất MVC Phase 1–6 & Production Prep (`PR #6`); đã kiểm chứng `/XmlCatalog` & `/Dashboard` qua Docker Compose | Chờ đồng bộ contract lõi với TV1 (mục 5.1 `docs/api-contract.md`) và chờ Deployed Backend URL (TV2 Phase 8) để chạy TV3 Phase 7 |
+| **TV4** | `TODO` | Phase 1–5: Test Plan, Boundary & Business Rule Testing, E2E & Final Report | Bắt đầu kiểm thử nghiệm thu & tổng hợp `AI-Usage/` trên nền `feat/tv2-main-integration` |
 
 ---
 

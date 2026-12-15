@@ -9,7 +9,7 @@
 
   <xs:complexType name="LibraryCatalogType">
     <xs:sequence>
-      <xs:element name="Publication" type="PublicationType" minOccurs="1" maxOccurs="unbounded" />
+      <xs:element name="Publication" type="PublicationType" minOccurs="0" maxOccurs="unbounded" />
     </xs:sequence>
     <xs:attribute name="exportedAt" type="xs:dateTime" use="optional" />
   </xs:complexType>
@@ -93,7 +93,7 @@
 
   <xs:simpleType name="CopyCodeType">
     <xs:restriction base="xs:string">
-      <xs:pattern value="[A-Za-z0-9\-_]{3,50}" />
+      <xs:pattern value="[A-Za-z0-9\-]{4,30}" />
     </xs:restriction>
   </xs:simpleType>
 

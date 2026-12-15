@@ -19,17 +19,12 @@ services:
       start_period: 30s
 
   # ---------------------------------------------------------------------------
-  # Backend Service (Inactive via `profiles` while src/Backend has no .csproj)
+  # Backend Service (ASP.NET Core .NET 10)
   # ---------------------------------------------------------------------------
-  # - Now (local DB only): `docker compose up -d sqlserver` (or `docker compose up -d --wait`)
-  # - Once TV1 pushes src/Backend/*.csproj and activates `docker/backend.Dockerfile`:
-  #   run `./scripts/up.sh` or `docker compose --profile full up -d --build`.
-  # - Once BOTH Backend & Frontend code and Dockerfiles are active, remove the
-  #   `profiles:` lines below so a plain `docker compose up -d --build` starts
-  #   all 3 services (while `docker compose up -d sqlserver` still runs DB alone).
+  # `docker compose up -d --build` starts sqlserver + backend + frontend.
+  # `docker compose up -d sqlserver` still runs SQL Server alone for local dev.
   # ---------------------------------------------------------------------------
   backend:
-    profiles: ["backend", "full"]
     build:
       context: .
       dockerfile: docker/backend.Dockerfile
@@ -42,27 +37,28 @@ services:
       ASPNETCORE_ENVIRONMENT: "${ASPNETCORE_ENVIRONMENT:-Development}"
       ASPNETCORE_URLS: "http://+:8080"
       ConnectionStrings__DefaultConnection: "Server=sqlserver,1433;Database=${SQLSERVER_DB:-LibraryManagementDb};User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True;Encrypt=False;"
-      Jwt__Secret: "${JWT_SECRET:-ChangeMe_DevOnly_AtLeast32CharsSecretKey!}"
+      Jwt__Secret: "${JWT_SECRET:?Set JWT_SECRET in .env}"
+      Jwt__SecretKey: "${JWT_SECRET:?Set JWT_SECRET in .env}"
       Jwt__Issuer: "${JWT_ISSUER:-LibraryManagementApi}"
       Jwt__Audience: "${JWT_AUDIENCE:-LibraryManagementClient}"
-      Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:5000,http://localhost:5200}"
+      Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-http://localhost:3000,http://localhost:3001,http://localhost:5000,http://localhost:5113,http://localhost:5200,https://localhost:7125}"
+      Seed__DemoData: "${SEED_DEMO_DATA:-true}"
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://localhost:8080/health || exit 1"]
       interval: 15s
       timeout: 5s
-      retries: 5
-      start_period: 20s
+      retries: 8
+      start_period: 30s
 
   # ---------------------------------------------------------------------------
-  # Frontend Service (Inactive via `profiles` while src/Frontend has no .csproj)
+  # Frontend Service (ASP.NET Core MVC .NET 8)
   # ---------------------------------------------------------------------------
   # ASP.NET Core MVC Web Frontend listens on container port 8080 (mapped to
   # FRONTEND_PORT) and calls Backend API via `ApiSettings__BaseUrl`.
   # ---------------------------------------------------------------------------
   frontend:
-    profiles: ["frontend", "full"]
     build:
       context: .
       dockerfile: docker/frontend.Dockerfile
