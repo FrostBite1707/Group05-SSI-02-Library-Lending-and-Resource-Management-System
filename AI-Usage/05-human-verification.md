@@ -41,6 +41,14 @@ Lưu bằng chứng kiểm chứng thực tế do con người (thành viên nh�
 
 ---
 
+## `AI-004` — Kiểm chứng Kịch bản Kiểm thử Thủ công Runtime (`2026-12-15`, `TV3`)
+
+- **Trạng thái hiện tại:** `Pending` *(Đã hoàn tất kịch bản checklist; chờ Backend API chạy để thực thi và điền kết quả thực tế)*
+- **Lệnh / Thao tác dự kiến chạy:**
+  - Khởi chạy `LibraryManagement.Web` với `ApiSettings__BaseUrl` trỏ tới Backend API và thực thi lần lượt 6 nhóm kiểm thử (`401`, RBAC 4 roles, CRUD & Workflow, XML Import/Export, Dashboard/Drill-down/Export, Responsive `390x844`).
+
+---
+
 ## Template kiểm chứng cho các lượt tiếp theo
 
 ```markdown

@@ -43,6 +43,19 @@ Mỗi mục sử dụng AI đáng kể được ghi theo **đúng 8 trường ch
 
 ---
 
+## `AI-004` — Xây dựng Kịch bản Kiểm thử Thủ công Runtime cho Frontend (`2026-12-15`, `TV3`)
+
+- **Initial state:** Toàn bộ mã nguồn Frontend Phase 1–6 và cấu hình Production Phase 7 Prep đã biên dịch & publish sạch, cần kịch bản kiểm thử thủ công theo trình tự để thực thi ngay khi kết nối Backend API.
+- **AI action:** Tổng hợp và sắp xếp checklist kiểm thử thủ công 6 nhóm theo trình tự phụ thuộc thực tế (`401` → RBAC 4 roles → CRUD & Workflow → XML Import/Export → Dashboard/Drill-down/Export → Responsive `390x844`).
+- **AI output:** Kịch bản kiểm thử kèm lệnh khởi chạy `fish` (`ApiSettings__BaseUrl`) và biểu thức kiểm tra `document.documentElement.scrollWidth <= window.innerWidth` trên Console.
+- **Human evaluation:** TV3 rà soát đối chiếu với từng route/action thực tế đã cài đặt (`AccountController`, `XmlCatalogController`, `DashboardController`, `PenaltiesController`) và xác nhận đầy đủ các nhánh kiểm tra phân quyền & điều kiện biên.
+- **Decision:** `Accepted` — Checklist bao phủ đủ toàn bộ acceptance criteria của `plans/TV3-FRONTEND.md`.
+- **Implementation:** Sử dụng trực tiếp làm tài liệu chạy test thủ công khi Backend chạy cùng; cập nhật nhật ký vào `AI-Usage/`.
+- **Verification:** `Pending` — Chờ Backend API chạy local hoặc Deployed URL để thực thi và ghi nhận kết quả Pass/Fail thực tế.
+- **Reflection:** Chuẩn hóa sẵn kịch bản kiểm thử theo đúng thứ tự (`401` và RBAC trước nghiệp vụ) giúp phát hiện sớm lỗi phân quyền hoặc cấu hình session trước khi kiểm thử các luồng dữ liệu phức tạp.
+
+---
+
 ## Template cho các lượt tiếp theo (`AI-XXX`)
 
 ```markdown

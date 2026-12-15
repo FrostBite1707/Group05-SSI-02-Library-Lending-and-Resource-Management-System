@@ -42,6 +42,17 @@ Ghi nhận quá trình thành viên đánh giá phản biện kết quả do AI 
 
 ---
 
+## `AI-004` — Đánh giá Kịch bản Kiểm thử Thủ công Runtime (`2026-12-15`, `TV3`)
+
+- **Điểm đạt yêu cầu:**
+  - Trình tự kiểm thử hợp lý (xác thực `401` và phân quyền 4 roles trước khi đi vào CRUD, XML và Dashboard).
+  - Bám sát các route thực tế của `LibraryManagement.Web` (`/Account/Login`, `/Account/AccessDenied`, `/XmlCatalog`, `/Dashboard`, `/Books?availableOnly=true`) và lệnh chạy trên shell `fish`.
+- **Điểm cần lưu ý / tiếp tục xác minh:**
+  - Toàn bộ các mục trong checklist chỉ mới ở trạng thái chuẩn bị (`Pending`), kết quả Pass/Fail thực tế sẽ được ghi nhận vào `05-human-verification.md` sau khi chạy cùng Backend API.
+- **Kết luận đánh giá:** `Accepted` — Đủ điều kiện dùng cho kiểm thử thủ công Phase 1–6.
+
+---
+
 ## Template đánh giá cho các lượt tiếp theo
 
 ```markdown

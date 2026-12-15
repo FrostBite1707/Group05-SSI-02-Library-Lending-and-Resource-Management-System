@@ -31,6 +31,15 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt đã sử dụng v�
 
 ---
 
+## `AI-004`
+- **Ngày & Thành viên:** `2026-12-15` — `TV3`
+- **Phase:** `TV3 Runtime QA Prep` (Chuẩn bị kiểm thử tích hợp Frontend `LibraryManagement.Web`)
+- **Complete Prompt:**
+  > Tạo một kịch bản kiểm thử thủ công ngắn gọn dạng checklist theo đúng trình tự thực thi để test runtime toàn bộ Frontend (`LibraryManagement.Web`) khi nối với Backend API: (1) Kiểm tra `401 Unauthorized` (token hết hạn/sai tự xóa session và redirect `/Account/Login`); (2) Kiểm tra RBAC & 4 Demo Accounts (`Administrator`, `Librarian`, `Reader`, `LibraryManager`) — menu hiển thị và trang `403`; (3) Kiểm tra CRUD & Workflow cốt lõi (`Books`, `Copies`, `Readers`, `Loans` → `Renew` → `Return` → `Penalties` `Pay`/`Waive`, hiển thị lỗi `400`/`409`); (4) Kiểm tra Phase 5 XML Import (`catalog-valid.xml`, `catalog-invalid-schema.xml` đủ 4 cột lỗi, `catalog-invalid-business.xml` báo `409`) và XML Export UTF-8; (5) Kiểm tra Phase 6 Dashboard (filter ngày/thể loại, chặn `fromDate > toDate`, khớp số dòng Drill-down từng KPI/chart, `Availability Rate` sang `/Books?availableOnly=true`, Export đủ `CSV`/`JSON`/`XML`); (6) Kiểm tra Responsive `390x844` (`scrollWidth <= innerWidth`) trên tất cả các trang.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-004`, `04-output-evaluation.md#AI-004`, `05-human-verification.md#AI-004`
+
+---
+
 ## Template cho các lượt tiếp theo (`AI-XXX`)
 
 ```markdown
