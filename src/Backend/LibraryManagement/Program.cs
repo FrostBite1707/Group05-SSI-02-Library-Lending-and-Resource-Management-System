@@ -1,0 +1,175 @@
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using LibraryManagement.Data;
+using LibraryManagement.DTOs;
+using LibraryManagement.Middleware;
+using LibraryManagement.Models;
+using LibraryManagement.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+
+var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection")
+    ?? throw new InvalidOperationException("Connection string 'DefaultConnection' is not configured.");
+
+builder.Services.AddDbContext<LibraryDbContext>(options =>
+    options.UseSqlServer(connectionString));
+
+builder.Services.AddScoped<IPasswordHasher<User>, PasswordHasher<User>>();
+builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
+builder.Services.AddScoped<IReaderService, ReaderService>();
+builder.Services.AddScoped<ICirculationService, CirculationService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+
+var jwtSection = builder.Configuration.GetSection("Jwt");
+var secretKey = jwtSection["SecretKey"]
+    ?? throw new InvalidOperationException("JWT SecretKey is not configured.");
+
+var errorJsonOptions = new JsonSerializerOptions
+{
+    PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+};
+
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            ValidIssuer = jwtSection["Issuer"] ?? "LibraryManagement",
+            ValidAudience = jwtSection["Audience"] ?? "LibraryManagementClients",
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(secretKey))
+        };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnChallenge = async context =>
+            {
+                context.HandleResponse();
+                context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                context.Response.ContentType = "application/json";
+
+                var error = new ErrorResponse
+                {
+                    Timestamp = DateTime.UtcNow,
+                    Status = StatusCodes.Status401Unauthorized,
+                    Code = "UNAUTHORIZED",
+                    Message = "Authentication is required or the access token is invalid.",
+                    Path = context.Request.Path.Value ?? string.Empty
+                };
+
+                await context.Response.WriteAsync(JsonSerializer.Serialize(error, errorJsonOptions));
+            },
+            OnForbidden = async context =>
+            {
+                context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                context.Response.ContentType = "application/json";
+
+                var error = new ErrorResponse
+                {
+                    Timestamp = DateTime.UtcNow,
+                    Status = StatusCodes.Status403Forbidden,
+                    Code = "FORBIDDEN",
+                    Message = "You do not have permission to perform this action.",
+                    Path = context.Request.Path.Value ?? string.Empty
+                };
+
+                await context.Response.WriteAsync(JsonSerializer.Serialize(error, errorJsonOptions));
+            }
+        };
+    });
+
+builder.Services.AddAuthorization();
+
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    })
+    .ConfigureApiBehaviorOptions(options =>
+    {
+        options.InvalidModelStateResponseFactory = context =>
+        {
+            var fieldErrors = context.ModelState
+                .Where(kvp => kvp.Value?.Errors.Count > 0)
+                .SelectMany(kvp => kvp.Value!.Errors.Select(err => new FieldError
+                {
+                    Field = string.IsNullOrEmpty(kvp.Key)
+                        ? "request"
+                        : char.ToLowerInvariant(kvp.Key[0]) + kvp.Key[1..],
+                    Message = string.IsNullOrWhiteSpace(err.ErrorMessage)
+                        ? "Invalid value."
+                        : err.ErrorMessage
+                }))
+                .ToArray();
+
+            var errorResponse = new ErrorResponse
+            {
+                Timestamp = DateTime.UtcNow,
+                Status = StatusCodes.Status400BadRequest,
+                Code = "VALIDATION_FAILED",
+                Message = "One or more validation errors occurred.",
+                Path = context.HttpContext.Request.Path.Value ?? string.Empty,
+                FieldErrors = fieldErrors
+            };
+
+            return new BadRequestObjectResult(errorResponse);
+        };
+    });
+
+builder.Services.AddOpenApi();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Library Lending & Resource Management API",
+        Version = "v1"
+    });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Enter JWT Bearer token."
+    });
+
+    options.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
+});
+
+var app = builder.Build();
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI();
+}
+
+app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+
+await DbSeeder.SeedAsync(app.Services, app.Logger);
+
+app.Run();
