@@ -137,7 +137,7 @@
             let isPressing = false;
             links.forEach(function (link) {
                 link.addEventListener('pointerdown', function () {
-                    prevActive = document.querySelector('.navbar-warm .nav-link.active');
+                    prevActive = document.querySelector('.navbar-warm .nav-link.active, .navbar-warm .navbar-brand.active');
                     isPressing = true;
                     links.forEach(el => el.classList.remove('active'));
                     link.classList.add('active');

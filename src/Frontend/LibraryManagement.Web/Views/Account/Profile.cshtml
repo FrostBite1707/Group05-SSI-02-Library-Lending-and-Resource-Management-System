@@ -1,4 +1,5 @@
 @model ProfileViewModel
+@using LibraryManagement.Web.Services
 @{
     ViewData["Title"] = "My Profile";
     var user = Model.User;
@@ -8,7 +9,7 @@
         : (!string.IsNullOrWhiteSpace(Model.SessionUser.Username) ? Model.SessionUser.Username : "User");
     var displayUsername = !string.IsNullOrWhiteSpace(user?.Username) ? user.Username : Model.SessionUser.Username;
     var displayEmail = !string.IsNullOrWhiteSpace(user?.Email) ? user.Email : Model.SessionUser.Email;
-    var displayRole = !string.IsNullOrWhiteSpace(user?.Role) ? user.Role : Model.SessionUser.Role;
+    var displayRole = AuthService.NormalizeRole(!string.IsNullOrWhiteSpace(user?.Role) ? user.Role : Model.SessionUser.Role);
 }
 
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">

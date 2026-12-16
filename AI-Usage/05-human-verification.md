@@ -303,9 +303,11 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
 
 ---
 
-## `AI-TV3-006` — Kiểm chứng Preview Giao diện Warm Academic Library (`2026-12-16`, `TV3`)
+## `AI-TV3-006` — Kiểm chứng Giao diện Warm Academic Library & `LibraryManagement.Web` (`2026-12-16`, `TV3`)
 
-- **Trạng thái hiện tại:** `Passed` (Visual Browser Preview) / `Pending` (Áp dụng vào `LibraryManagement.Web` & Docker Build)
+- **Trạng thái hiện tại:** `Passed` *(Visual Browser Preview, `dotnet format --verify-no-changes` & `dotnet build -c Release` trên `feat/tv3-ui-redesign` / PR #12)*
 - **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
-  1. Mở trực tiếp 4 file preview HTML (`preview-warm-academic.html`, `preview-books.html`, `preview-loans.html`, `preview-login.html`) trên trình duyệt, kiểm tra chuyển trang qua lại, hiệu ứng nút nổi 3D, `pointerdown` trên menu, trạng thái nút Home khi ấn giữ, độ tương phản badge và error box đỏ.
-  2. Kiểm tra `git branch --show-current` (`feat/tv3-ui-redesign`) và đảm bảo `src/Frontend/LibraryManagement.Web/` chưa bị chỉnh sửa trước khi có xác nhận hoàn thành.
+  1. **Visual Browser Preview:** Mở trực tiếp 4 file preview HTML (`preview-warm-academic.html`, `preview-books.html`, `preview-loans.html`, `preview-login.html`) trên trình duyệt, kiểm tra chuyển trang qua lại, hiệu ứng nút nổi 3D, `pointerdown` trên menu, trạng thái nút Home khi ấn giữ, độ tương phản badge và error box đỏ.
+  2. **Áp dụng vào `LibraryManagement.Web` & sửa review PR #12 (`feat/tv3-ui-redesign`):** Cập nhật theme vào `wwwroot/css/site.css`, `_Layout.cshtml`, `Home/Index.cshtml`, `Account/Login.cshtml`, `Dashboard/Index.cshtml`, `Readers/Index.cshtml` và bổ sung `Account/Profile.cshtml`; chuẩn hóa `displayRole` qua `AuthService.NormalizeRole(...)` trong `Profile.cshtml` và truy vấn `.navbar-warm .nav-link.active, .navbar-warm .navbar-brand.active` trong handler `pointerdown` của `_Layout.cshtml`.
+  3. **Kiểm tra format (`docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet format src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --verify-no-changes`):** Exited `0` (sạch, không có lỗi format).
+  4. **Kiểm tra Release build (`docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release`):** Exited `0` — `Build succeeded. 0 Warning(s), 0 Error(s)`, xuất `LibraryManagement.Web -> /src/src/Frontend/LibraryManagement.Web/bin/Release/net10.0/LibraryManagement.Web.dll`.
