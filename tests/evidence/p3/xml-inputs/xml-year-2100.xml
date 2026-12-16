@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LibraryCatalog xmlns="urn:ssi02:library-catalog:v1">
+  <Publication>
+    <ISBN>9798477195800</ISBN>
+    <Title>QA Y2100 1215155428</Title>
+    <Authors><Author>QA Author</Author></Authors>
+    <Category>QA XML</Category>
+    <Publisher>QA XML Pub</Publisher>
+    <Year>2100</Year>
+    <Copies><Copy code="QAY1215155428" status="Available" /></Copies>
+  </Publication>
+</LibraryCatalog>

@@ -1,0 +1,217 @@
+{
+  "meta": {
+    "run": "1215155333",
+    "phase": "4",
+    "base": "http://localhost:5204",
+    "finishedUtc": "2026-12-15T15:53:51.820167+00:00",
+    "durationSec": 16.9,
+    "summary": {
+      "Pass": 14,
+      "Fail": 1,
+      "Blocked": 1
+    }
+  },
+  "results": [
+    {
+      "id": "TC-RPT-001",
+      "title": "Active loans: API vs SQL (mặc định 6 tháng)",
+      "expected": "{\"activeLoans\": 5}",
+      "actual": "{\"activeLoans\": 5}",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "api": {
+          "activeLoans": 5
+        },
+        "sql": {
+          "activeLoans": 5
+        },
+        "diff": {}
+      }
+    },
+    {
+      "id": "TC-RPT-002",
+      "title": "Overdue loans: API vs SQL (mặc định 6 tháng)",
+      "expected": "{\"overdueLoans\": 2}",
+      "actual": "{\"overdueLoans\": 2}",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "api": {
+          "overdueLoans": 2
+        },
+        "sql": {
+          "overdueLoans": 2
+        },
+        "diff": {}
+      }
+    },
+    {
+      "id": "TC-RPT-003",
+      "title": "Availability: API vs SQL (mặc định 6 tháng)",
+      "expected": "{\"availableCopies\": 12, \"activeInventoryCopies\": 21, \"availabilityRatePercent\": 57.14}",
+      "actual": "{\"availableCopies\": 12, \"activeInventoryCopies\": 21, \"availabilityRatePercent\": 57.14}",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "api": {
+          "availableCopies": 12,
+          "activeInventoryCopies": 21,
+          "availabilityRatePercent": 57.14
+        },
+        "sql": {
+          "availableCopies": 12,
+          "activeInventoryCopies": 21,
+          "availabilityRatePercent": 57.14
+        },
+        "diff": {}
+      }
+    },
+    {
+      "id": "TC-RPT-007",
+      "title": "Average loan duration: API vs SQL (mặc định 6 tháng)",
+      "expected": "{\"averageLoanDurationDays\": 17.0}",
+      "actual": "{\"averageLoanDurationDays\": 17}",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "api": {
+          "averageLoanDurationDays": 17
+        },
+        "sql": {
+          "averageLoanDurationDays": 17.0
+        },
+        "diff": {}
+      }
+    },
+    {
+      "id": "TC-RPT-004",
+      "title": "Monthly lending volume: API vs SQL",
+      "expected": "{\"2026-08\": 1, \"2026-09\": 1, \"2026-10\": 2, \"2026-11\": 5, \"2026-12\": 2}",
+      "actual": "{\"2026-08\": 1, \"2026-09\": 1, \"2026-10\": 2, \"2026-11\": 5, \"2026-12\": 2}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-005",
+      "title": "Popular titles top 5 (count desc, title asc)",
+      "expected": "[[7308, 2], [7306, 2], [7301, 1], [7303, 1], [7305, 1]]",
+      "actual": "[[7308, 2], [7306, 2], [7301, 1], [7303, 1], [7305, 1]]",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-006",
+      "title": "Inactive items (Book-level): số dòng API vs SQL",
+      "expected": "7307 dòng (đủ toàn bộ, hoặc có phân trang/tổng số)",
+      "actual": "5000 dòng",
+      "result": "Fail",
+      "note": "API cắt ở MaxReportRows=5000 không báo tổng/phân trang; SQL có 7307 sách",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-008",
+      "title": "Lọc categoryId=405 + 2 khoảng ngày; snapshot KPI không đổi theo ngày",
+      "expected": "KPI/monthly/popular khớp SQL ở cả 2 khoảng; snapshot giống nhau",
+      "actual": "[{\"window\": [\"2026-09-15\", \"2026-12-15\"], \"kpi\": true, \"monthly\": true, \"popular\": true, \"diff\": {}}, {\"window\": [\"2026-01-01\", \"2026-12-15\"], \"kpi\": true, \"monthly\": true, \"popular\": true, \"diff\": {}}]; snapshot equal=True",
+      "result": "Pass",
+      "note": "",
+      "evidence": [
+        {
+          "window": [
+            "2026-09-15",
+            "2026-12-15"
+          ],
+          "kpi": true,
+          "monthly": true,
+          "popular": true,
+          "diff": {}
+        },
+        {
+          "window": [
+            "2026-01-01",
+            "2026-12-15"
+          ],
+          "kpi": true,
+          "monthly": true,
+          "popular": true,
+          "diff": {}
+        }
+      ]
+    },
+    {
+      "id": "TC-RPT-009",
+      "title": "fromDate > toDate trên 5 endpoint",
+      "expected": "400 x5",
+      "actual": "{\"dashboard\": \"400 INVALID_DATE_RANGE\", \"popular-titles\": \"400 INVALID_DATE_RANGE\", \"inactive-items\": \"400 INVALID_DATE_RANGE\", \"drill-down\": \"400 INVALID_DATE_RANGE\", \"export\": \"400 INVALID_DATE_RANGE\"}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-010",
+      "title": "Drill-down active/overdue/returned khớp KPI",
+      "expected": "active=5, overdue=2, returned(SQL)=6",
+      "actual": "{\"active\": 5, \"overdue\": 2, \"returned\": 6}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-011",
+      "title": "Drill-down month=2026-12 giao một phần [2026-12-15, 2026-12-15]",
+      "expected": "số dòng = cột tháng trên chart = SQL (0)",
+      "actual": "drill=0, chart=0",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-012",
+      "title": "Drill-down category/book khớp groupedByCategory.loanCount / borrowCount",
+      "expected": "category=9, book=2",
+      "actual": "category=9, book=2",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-013",
+      "title": "Export csv/json/xml khớp dashboard",
+      "expected": "200 x3, Content-Type đúng, activeLoans=5 ở cả 3 file",
+      "actual": "{\"csv\": [200, \"text/csv; charset=utf-8\"], \"json\": [200, \"application/json; charset=utf-8\"], \"xml\": [200, \"application/xml; charset=utf-8\"]}; json=5 csv=5 xml=5",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-014",
+      "title": "Tạo 1 loan mới -> KPI cập nhật",
+      "expected": "activeLoans +1, availableCopies -1, monthly tháng hiện tại +1",
+      "actual": "loan 201; active 5->6; available 13->12; month 2->3",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-016",
+      "title": "Export CSV với tiêu đề bắt đầu bằng = + - @ (CWE-1236)",
+      "expected": "Mọi ô chứa các tiêu đề này được thêm tiền tố ' (không thực thi công thức)",
+      "actual": "200; {\"=SUM(A1)\": [\"'=SUM(A1) 1215155333-5\"], \"+1+1\": [\"'+1+1 1215155333-7\"], \"-2+3\": [\"'-2+3 1215155333-9\"], \"@cmd\": [\"'@cmd 1215155333-11\"]}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RPT-015",
+      "title": "Bộ dữ liệu mẫu integration.md §4",
+      "expected": "Seed tái tạo đúng bộ mẫu §4",
+      "actual": "Seed thật (DbSeeder) không tái tạo bộ mẫu §4; đã đối chiếu trực tiếp trên seed thật ở TC-RPT-001..014",
+      "result": "Blocked",
+      "note": "",
+      "evidence": null
+    }
+  ]
+}

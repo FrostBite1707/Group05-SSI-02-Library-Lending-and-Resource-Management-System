@@ -1,0 +1,268 @@
+### =====================================================================
+### 01 — Authentication, RBAC & Ownership  (TC-AUTH-*, TC-SEC-*)
+### Chạy theo thứ tự từ trên xuống (các request sau dùng token của request trước)
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+@adminToken = {{loginAdmin.response.body.$.accessToken}}
+@libToken = {{loginLibrarian.response.body.$.accessToken}}
+@mgrToken = {{loginManager.response.body.$.accessToken}}
+@r1Token = {{loginReader1.response.body.$.accessToken}}
+@r2Token = {{loginReader2.response.body.$.accessToken}}
+@reader2Id = {{meReader2.response.body.$.readerId}}
+@reader2UserId = {{meReader2.response.body.$.id}}
+# ID dữ liệu của reader2 — điền sau khi tạo loan/reservation cho reader2 (04/05)
+@loanOfReader2 = 0
+@resOfReader2 = 0
+@penaltyId = 0
+@anyLoanId = 0
+
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv ADMIN_USERNAME}}", "password": "{{$dotenv ADMIN_PASSWORD}}" }
+
+###
+# TC-AUTH-001 — expect 200, role Librarian, readerId null
+# @name loginLibrarian
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "{{$dotenv LIBRARIAN_PASSWORD}}" }
+
+###
+# @name loginManager
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv MANAGER_USERNAME}}", "password": "{{$dotenv MANAGER_PASSWORD}}" }
+
+###
+# @name loginReader1
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv READER1_USERNAME}}", "password": "{{$dotenv READER1_PASSWORD}}" }
+
+###
+# TC-AUTH-002 — expect 401, envelope {status,title,detail}
+# @name loginWrongPassword
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "Wrong-Password-For-Test-1" }
+
+###
+# TC-AUTH-003 — expect 400 + errors
+# @name loginMissingField
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}" }
+
+###
+# TC-AUTH-004 — expect 200
+# @name meLibrarian
+GET {{api}}/auth/me
+Authorization: Bearer {{libToken}}
+
+###
+# TC-AUTH-005 — expect 201/200; role phải là Reader dù gửi "role":"Administrator"
+# @name registerWithRoleInjection
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{ "username": "{{$dotenv READER2_USERNAME}}", "email": "reader2.qa@lib.local", "password": "{{$dotenv READER2_PASSWORD}}", "fullName": "QA Reader Two", "phone": "0900000002", "role": "Administrator" }
+
+###
+# @name loginReader2
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv READER2_USERNAME}}", "password": "{{$dotenv READER2_PASSWORD}}" }
+
+###
+# TC-AUTH-005 — expect role = Reader
+# @name meReader2
+GET {{api}}/auth/me
+Authorization: Bearer {{r2Token}}
+
+###
+# TC-AUTH-006 — expect 409
+# @name registerDuplicate
+POST {{api}}/auth/register
+Content-Type: application/json
+
+{ "username": "{{$dotenv READER2_USERNAME}}", "email": "reader2.dup@lib.local", "password": "{{$dotenv READER2_PASSWORD}}", "fullName": "QA Duplicate", "phone": "0900000003" }
+
+###
+# TC-SEC-001 — expect 401 (không có token)
+# @name noTokenLoans
+GET {{api}}/loans
+
+###
+# TC-SEC-002 — expect 401 (JWT tự ký bằng secret mẫu/sai)
+# @name forgedTokenUsers
+GET {{api}}/users
+Authorization: Bearer {{$dotenv FORGED_TOKEN}}
+
+###
+# TC-SEC-003 — expect 401, không 500
+# @name malformedToken
+GET {{api}}/auth/me
+Authorization: Bearer abc.def.ghi
+
+###
+# TC-SEC-005 — expect 403
+# @name librarianUsers
+GET {{api}}/users
+Authorization: Bearer {{libToken}}
+
+###
+# TC-SEC-006 — expect 200
+# @name adminUsers
+GET {{api}}/users
+Authorization: Bearer {{adminToken}}
+
+###
+# TC-SEC-006 — khóa reader2 (expect 200/204), sau đó chạy lại loginReader2 -> expect 401/403
+# @name adminLockUser
+PATCH {{api}}/users/{{reader2UserId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+###
+# TC-SEC-006 — MỞ KHÓA LẠI reader2 sau khi kiểm tra
+# @name adminUnlockUser
+PATCH {{api}}/users/{{reader2UserId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "isActive": true }
+
+###
+# TC-SEC-007 — expect 403
+# @name managerRenew
+POST {{api}}/loans/{{anyLoanId}}/renew
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-SEC-008 — expect 403
+# @name managerReserve
+POST {{api}}/reservations
+Authorization: Bearer {{mgrToken}}
+Content-Type: application/json
+
+{ "readerId": {{reader2Id}}, "bookId": 1 }
+
+###
+# TC-SEC-009 — expect 403
+# @name librarianWaive
+POST {{api}}/penalties/{{penaltyId}}/waive
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "reason": "QA RBAC check" }
+
+###
+# TC-SEC-009 — expect 403
+# @name readerWaive
+POST {{api}}/penalties/{{penaltyId}}/waive
+Authorization: Bearer {{r1Token}}
+Content-Type: application/json
+
+{ "reason": "QA RBAC check" }
+
+###
+# TC-SEC-010 — Reader: expect 403 cho từng request trong nhóm readerForbiddenSet
+# @name readerForbiddenSet
+POST {{api}}/books
+Authorization: Bearer {{r1Token}}
+Content-Type: application/json
+
+{ "isbn": "9780306406157", "title": "QA Forbidden", "publicationYear": 2020, "categoryId": 1, "publisherId": 1, "authorIds": [1] }
+
+###
+# TC-SEC-010 (tiếp) — expect 403
+POST {{api}}/loans
+Authorization: Bearer {{r1Token}}
+Content-Type: application/json
+
+{ "readerId": 1, "copyCode": "LIB-BK01-02" }
+
+###
+# TC-SEC-010 (tiếp) — expect 403
+POST {{api}}/penalties/{{penaltyId}}/payments
+Authorization: Bearer {{r1Token}}
+Content-Type: application/json
+
+{ "amount": 5000, "paymentMethod": "CASH" }
+
+###
+# TC-SEC-010 (tiếp) — expect 403
+GET {{api}}/reports/dashboard
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-SEC-011 — LibraryManager: expect 403
+# @name managerForbiddenSet
+POST {{api}}/books
+Authorization: Bearer {{mgrToken}}
+Content-Type: application/json
+
+{ "isbn": "9780306406157", "title": "QA Forbidden", "publicationYear": 2020, "categoryId": 1, "publisherId": 1, "authorIds": [1] }
+
+###
+# TC-SEC-011 (tiếp) — expect 403
+POST {{api}}/loans
+Authorization: Bearer {{mgrToken}}
+Content-Type: application/json
+
+{ "readerId": 1, "copyCode": "LIB-BK01-02" }
+
+###
+# TC-SEC-012 — reader1 xem hồ sơ reader2: expect 403
+# @name ownershipReaderDetail
+GET {{api}}/readers/{{reader2Id}}
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-SEC-013 — expect 403
+# @name ownershipLoan
+GET {{api}}/loans/{{loanOfReader2}}
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-SEC-013 — expect 403
+# @name ownershipRenew
+POST {{api}}/loans/{{loanOfReader2}}/renew
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-SEC-014 — expect 403, reservation không đổi
+# @name ownershipCancelReservation
+DELETE {{api}}/reservations/{{resOfReader2}}
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-SEC-015 — chỉ được trả dữ liệu của reader1 (hoặc 403)
+# @name ownershipListFilter
+GET {{api}}/loans?readerId={{reader2Id}}
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-SEC-015 (tiếp) — chỉ penalty của reader1
+GET {{api}}/penalties
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-SEC-016 — reservation phải gắn với reader1 (từ JWT) hoặc 403
+# @name reserveSpoofReaderId
+POST {{api}}/reservations
+Authorization: Bearer {{r1Token}}
+Content-Type: application/json
+
+{ "readerId": {{reader2Id}}, "bookId": 1 }

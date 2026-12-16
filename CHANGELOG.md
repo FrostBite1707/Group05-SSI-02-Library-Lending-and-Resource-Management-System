@@ -4,25 +4,62 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
-## [2026-12-16] — Security Hardening, Live Azure Admin Rotation & Azure CD Secrets Support (`feat/complete-ssi02`)
+## [2026-12-15] — TV4 (Regression sau PR #8 & hợp nhất tài liệu)
 
-- **Scope:** Production Security Hardening (`src/Backend/`, `tests/`, `.env.example`), Live Azure Admin Rotation & Port Check, Azure CD Workflow & Deployment Docs (`.github/workflows/cd-azure.yml`, `docs/deployment.md`)
+- **Member:** `TV4` (QA, AI Docs & Report Lead)
+- **Plan & Phase:** `plans/TV4-QA-DOCUMENTATION.md` — P1, P3, P5, P6 `DONE`; P2, P4 `IN PROGRESS` (chờ BUG-05, BUG-09, BUG-15); P7 `IN PROGRESS`
 - **Changes:**
-  - **`DbSeeder` Security Hardening (`src/Backend/LibraryManagement/Data/DbSeeder.cs`):**
-    - Loại bỏ việc seed mặc định tài khoản `admin` trước bước kiểm tra `SEED_DEMO_DATA`; biến `SEED_DEMO_DATA` / `Seed:DemoData` (case-insensitive) kiểm soát toàn bộ việc seed demo accounts (`admin`, `librarian`, `manager`, `reader*`), demo readers, demo catalog và dữ liệu mượn/trả mẫu.
-    - Khi `SEED_DEMO_DATA=false`, hệ thống vẫn khởi tạo dữ liệu tham chiếu (`4` Roles, `3` MembershipTypes, và tùy chọn catalog CSV khi có user `CreatedBy`) với `0` demo users mặc định.
-    - Bổ sung `SeedBootstrapAdminUserAsync`: khi `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (hoặc `BootstrapAdmin:*`) đều có giá trị và chưa tồn tại username/email trùng, khởi tạo tài khoản `ADMINISTRATOR` active bằng `IPasswordHasher<User>` (`PasswordHasher<User>`), không hardcode mật khẩu trong source code.
-  - **xUnit Tests (`tests/LibraryManagement.Tests/DbSeederTests.cs`):** Bổ sung `6` test cases kiểm tra `SEED_DEMO_DATA=false` (`0` demo users), `BOOTSTRAP_ADMIN_*` idempotency + `PasswordHasher` verification, `SEED_DEMO_DATA=true`, và `WebApplicationFactory` `/api/auth/login` + `/api/auth/me`.
-  - **Azure CD Workflow & Env Template (`.github/workflows/cd-azure.yml`, `.env.example`):**
-    - Cập nhật `.github/workflows/cd-azure.yml` hỗ trợ đầy đủ 5 GitHub Secrets (`AZURE_SSH_HOST`, `AZURE_SSH_USER`, `AZURE_SSH_PORT` mặc định `22`, `AZURE_APP_DIR` mặc định `~/app`, `AZURE_SSH_KEY`), SSH `-p "$SSH_PORT"`, `StrictHostKeyChecking=accept-new`, `BatchMode=yes`, giả định SSH user thuộc nhóm `docker` (không `sudo`), pull `main`, `docker compose up -d --build --wait`, và health check `/health`, `/swagger/index.html`, `/`.
-    - Cập nhật `.env.example`: đặt mặc định an toàn `SEED_DEMO_DATA=false` và thêm placeholder rỗng cho `BOOTSTRAP_ADMIN_USERNAME=`, `BOOTSTRAP_ADMIN_EMAIL=`, `BOOTSTRAP_ADMIN_PASSWORD=` (tuyệt đối không lưu mật khẩu thật).
-  - **Deployment Docs (`docs/deployment.md`):** Hướng dẫn chi tiết cấu hình 5 GitHub Secrets, thêm SSH deploy user vào nhóm `docker`, tạo dedicated CI SSH key, hardening Production (`SEED_DEMO_DATA=false`, `BOOTSTRAP_ADMIN_*`, NSG chỉ mở public `80`/`443` và chặn `1433`/`3000`/`8080`/`8081`), và ghi rõ CD GitHub Actions cần repository owner thêm secrets & chạy kiểm chứng thực tế.
-- **Verification (Observed `2026-12-16`):**
-  - **Live Azure Admin Rotation (`https://ssi02-group05.eastasia.cloudapp.azure.com`):** Tạo mới `group05admin` (`userId=9`, `group05admin@library.local`, `ADMINISTRATOR`, `POST /api/users` -> `201`), xác nhận `POST /api/auth/login` -> `200 OK` và `GET /api/auth/me` -> `200 OK`; vô hiệu hóa tài khoản `admin` mặc định (`PUT /api/users/1/status` `{"isActive":false}` -> `200 OK`); xác nhận đăng nhập `admin` mặc định bị chặn (`401 ACCOUNT_DISABLED`) trong khi `group05admin` vẫn đăng nhập `200 OK`.
-  - **Azure Public Port Check (`ssi02-group05.eastasia.cloudapp.azure.com`):** `80` & `443` `OPEN`; `1433`, `1434`, `3000`, `8080`, `8081` `CLOSED/FILTERED` (`TimeoutError: timed out`).
-  - **Backend Format, Release Build & xUnit (`mcr.microsoft.com/dotnet/sdk:10.0`):** `dotnet format --verify-no-changes` (LibraryManagement & LibraryManagement.Tests) PASS; `dotnet build -c Release` `0 Error(s)`; `dotnet test -c Release` **51/51 PASSED** (`0` failed, `0` skipped).
-  - **YAML & Compose Config:** `yaml.safe_load` trên `.github/workflows/cd-azure.yml` PASS; `docker compose --env-file .env.example config --quiet` PASS.
-  - **Pending Owner Action:** GitHub Actions CD workflow run chưa chạy live (chờ repository owner thêm 5 GitHub Secrets và kích hoạt run thật).
+  - Merge `origin/main` (`32412fc`, PR #8) vào `docs/tv4-test-plan`; gộp `tests/evidence/test-plan.md` thành v1.3 (183 case, kết quả chạy thật; §10 ánh xạ 38 ID của test plan PR #8), `AI-Usage/02, 03, 05, 07`, `plans/MASTER-ROADMAP.md`, `plans/TV4-QA-DOCUMENTATION.md`.
+  - Đánh số lại nhật ký TV4 của nhánh này `AI-TV4-001..003` → `AI-TV4-003..005` (giữ `AI-TV4-001/002` đã merge trên `main`); thêm `AI-TV4-006`.
+  - Runner: thêm `TC-AUTH-007` (register mượn ngay), `TC-SEC-019` (Admin role/status, chặn tự hạ quyền/tự khóa), `TC-XML-012` (XXE), `TC-RPT-016` (CSV formula injection); `TC-RET-004` kiểm chuỗi history; `TC-BND-018`, `TC-SEC-018`, `TC-PEN-002`, `TC-LOC-002/005` cập nhật theo rule/contract mới.
+  - `tests/evidence/bug-report-by-owner.md`: 11 bug đã đóng, 8 bug còn mở + OQ-07.
+- **Verification & Blockers:**
+  - `Passed (executed)` trên `main` `32412fc` (LocalDB, DB mới mỗi lượt): P2 **97 Pass / 3 Fail** (trước 86/12), P3 **30 / 6** (trước 29/6), P4 **14 / 1 / 1** (trước 13/1/1), P5 local qua Frontend **13 / 0 / 1** (trước 9/4/1); `dotnet test tests/LibraryManagement.Tests` **45/45**; `ruff check` + `ruff format --check` sạch.
+  - **Còn mở:** BUG-05 (gia hạn khi người khác có reservation `READY`), BUG-09, BUG-10 (TV1); BUG-11, BUG-15 (TV2); BUG-12, BUG-13 (TV1 + TV2); BUG-14, OQ-07 (nhóm chốt). `docs/requirements.md` bảng đề xuất còn ghi thanh toán toàn phần trong khi contract đã chọn trả từng phần.
+
+---
+
+## [2026-12-15] — TV4 (Phase 5 — tập dượt local)
+
+- **Member:** `TV4` (QA, AI Docs & Report Lead)
+- **Plan & Phase:** `plans/TV4-QA-DOCUMENTATION.md` — Phase 5 (`TODO` chờ deploy; đã tập dượt local)
+- **Changes:**
+  - Thêm `tests/api-collection/run_local_e2e.py`: đi qua Frontend MVC như người dùng (cookie session, antiforgery token) → Backend → DB; evidence `tests/evidence/p5-local/`.
+  - `tests/evidence/test-plan.md`: thêm §4.11 (14 case `TC-LOC-*`) và BUG-16..19.
+- **Verification & Blockers:**
+  - `Passed (executed)`: FE `http://localhost:5113` (`net8.0` chạy bằng `DOTNET_ROLL_FORWARD=Major` trên runtime ASP.NET Core 10, không sửa code) + BE `http://localhost:5204` (LocalDB mới) run `1215133721`: **9 Pass / 4 Fail / 1 Blocked**.
+  - **Chặn E2E:** 5 màn hình FE trả `500` do FE đọc `List<T>` còn BE trả object phân trang (BUG-16); tạo loan trên FE gửi `copyId` thay vì `copyCode` (BUG-17); thu phạt gọi `/pay` thay vì `/payments` (BUG-18); `401` bị controller nuốt (BUG-19).
+  - Lần chạy đầu tiên có kết quả nhiễu do runner lấy antiforgery token từ trang lỗi 500 và đếm nhầm alert ẩn của Dashboard → đã sửa runner và chạy lại trên DB mới; chỉ dùng kết quả lần chạy lại.
+
+---
+
+## [2026-12-15] — TV4 (Phase 3 & 4)
+
+- **Member:** `TV4` (QA, AI Docs & Report Lead)
+- **Plan & Phase:** `plans/TV4-QA-DOCUMENTATION.md` — Phase 3 (`IN PROGRESS`), Phase 4 (`IN PROGRESS`)
+- **Changes:**
+  - Thêm `tests/api-collection/run_phase34_tests.py`: Boundary (`TC-BND-*`), XML/XSD (`TC-XML-*`, validate độc lập bằng `xmllint`), đối chiếu Report với SQL tính tay (`TC-RPT-*`) + export csv/json/xml.
+  - `tests/evidence/test-plan.md` v1.2: 165 case (thêm `TC-BND-023/024/026`, `TC-XML-010/011`), Expected của nhóm Boundary theo giới hạn thật trong DTO/seed, kết luận giả thuyết `BH-01..06`, BUG-10..15.
+  - Cập nhật `07-boundary.http` theo giới hạn thật; evidence `tests/evidence/p3/` và `tests/evidence/p4/`.
+- **Verification & Blockers:**
+  - `Passed (executed)`: Phase 4 trên Seed Data gốc (DB `LibraryManagementDb_TV4QA_P34`) run `1215124434`: **13 Pass / 1 Fail / 1 Blocked** — 7 chỉ số, monthly, popular, drill-down, export khớp SQL 100%; lệch: `inactive-items` cắt 5000/7307 dòng (BUG-15).
+  - `Passed (executed)`: Phase 3 trên DB mới (`LibraryManagementDb_TV4QA_P3`) run `1215124606`: **29 Pass / 6 Fail** — 0 partial update XML, export UTF-8 round-trip + `xmllint` đạt; lỗi: không có hết hạn giữ chỗ (BUG-10), XML tạo bản sao `ON_LOAN` mồ côi (BUG-11), quy tắc năm xuất bản/ISBN không thống nhất (BUG-12/13), ngưỡng nợ phạt lệch requirements (BUG-14).
+  - `ruff check` + `ruff format --check` sạch trên `tests/api-collection/`.
+
+---
+
+## [2026-12-15] — TV4
+
+- **Member:** `TV4` (QA, AI Docs & Report Lead)
+- **Plan & Phase:** `plans/TV4-QA-DOCUMENTATION.md` — Phase 1 (`IN PROGRESS`: `TV4-P1-T1..T3` xong, chờ review chéo), Phase 2 (`IN PROGRESS`: đã chạy thật, chờ TV1 sửa bug + regression)
+- **Changes:**
+  - Thêm `tests/evidence/test-plan.md` v1.1: 160 test cases đủ 9 trường, ma trận Role × Endpoint, bảng đối chiếu contract ↔ implementation thật (§1.0), tham số seed thật, giả thuyết boundary `BH-01..05`, SQL đối soát, danh sách bug BUG-01..09 (§7).
+  - Thêm `tests/api-collection/`: runner `run_api_tests.py` (Python stdlib, tự tạo dữ liệu QA, request song song có barrier, kiểm tra DB qua SqlClient), `apply_results_to_plan.py`, 10 file `.http` (REST Client) đã chỉnh theo API thật, `.env.example`, `README.md`.
+  - Evidence Phase 2: `tests/evidence/p2/results.json`, `tests/evidence/p2/api-test-report.md`.
+  - `AI-Usage/`: hướng dẫn ghi nhật ký §3 (`README.md`), tracker 6 hạng mục & ứng viên boundary (`07-reflection.md` §3–§4), nhật ký `AI-TV4-003` (trước đây đánh số `AI-TV4-001`) trong `01`–`05`.
+- **Verification & Blockers:**
+  - `Passed (executed)`: Backend `main` `d69abd8` chạy local (LocalDB DB riêng `LibraryManagementDb_TV4QA`); runner run `1215123551` (3 lần chạy cùng kết quả): **86 Pass / 12 Fail / 0 Blocked**, 443 requests, 0 lỗi `500`, 0 response lộ stack trace; `ruff check` + `ruff format --check` sạch.
+  - **Bug chính cho TV1:** không có `LoanStatusHistory` (BUG-01); 2 request mượn song song vượt `MaxActiveLoans` (BUG-02, 4–5/5 lượt); thanh toán song song thu tiền 2 lần (BUG-03, 4–5/5); pay + waive cùng thành công (BUG-04); gia hạn khi người khác có reservation `READY` (BUG-05).
 
 ---
 

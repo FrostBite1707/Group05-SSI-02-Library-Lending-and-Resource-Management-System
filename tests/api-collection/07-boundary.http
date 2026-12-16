@@ -1,0 +1,341 @@
+### =====================================================================
+### 07 — Boundary Testing  (TC-BND-*) — TV4 Phase 3 (theo giới hạn THẬT trong DTO/seed)
+### Chuỗi dài được sinh chính xác độ dài. Case ngày (TC-BND-004..012) cần chỉnh
+### due_date / end_date / hold_expires_at bằng SQL trước khi gửi (xem test-plan §6.1).
+### Bản tự động: tests/api-collection/run_phase34_tests.py
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+@libToken = {{loginLibrarian.response.body.$.accessToken}}
+@mgrToken = {{loginManager.response.body.$.accessToken}}
+@bookId = 0
+@seedCategoryId = 1
+@seedPublisherId = 1
+@seedAuthorId = 1
+@stdReaderId = 0
+@premiumReaderId = 0
+@copyA = QA-COPY-A
+@copyB = QA-COPY-B
+@copyC = QA-COPY-C
+@loanId = 0
+@penaltyId = 0
+@penalty2Id = 0
+
+# @name loginLibrarian
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "{{$dotenv LIBRARIAN_PASSWORD}}" }
+
+###
+# @name loginManager
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv MANAGER_USERNAME}}", "password": "{{$dotenv MANAGER_PASSWORD}}" }
+
+###
+# TC-BND-001 — Standard (max 5) có 4 loan mở, mượn cuốn 5: expect 201
+# @name borrowAtLimit
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{stdReaderId}}, "copyCode": "{{copyA}}" }
+
+###
+# TC-BND-002 — mượn cuốn 6: expect 409 BORROW_LIMIT_EXCEEDED
+# @name borrowOverLimit
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{stdReaderId}}, "copyCode": "{{copyB}}" }
+
+###
+# TC-BND-003 — Premium (max 12) có 11 loan mở, cuốn 12: expect 201 (cuốn 13: 409)
+# @name borrowPremiumAtLimit
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{premiumReaderId}}, "copyCode": "{{copyC}}" }
+
+###
+# TC-BND-004/006 — SQL đặt due_date = hôm nay | hôm qua rồi trả. Expect: không phạt | phạt 1.00
+# @name returnBoundary
+POST {{api}}/loans/{{loanId}}/return
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "conditionOnReturn": "GOOD", "notes": "Boundary QA" }
+
+###
+# TC-BND-007/009 — SQL đặt due_date = hôm nay | hôm qua rồi gia hạn. Expect: 200 | 409 RENEWAL_BLOCKED_OVERDUE
+# @name renewBoundary
+POST {{api}}/loans/{{loanId}}/renew
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{}
+
+###
+# TC-BND-010/011 — SQL đặt memberships.end_date = hôm nay | hôm qua. Expect: 201 | 409 MEMBERSHIP_EXPIRED
+# @name borrowMembershipBoundary
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{stdReaderId}}, "copyCode": "{{copyC}}" }
+
+###
+# TC-BND-013 — fullName 120 ký tự: expect 201
+# @name readerName120
+POST {{api}}/readers
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN", "email": "bnd120@qa.local", "phone": "0909000999", "membershipTypeId": 1 }
+
+###
+# TC-BND-013 — fullName 121 ký tự: expect 400 (không 500)
+# @name readerName121
+POST {{api}}/readers
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "NNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNNN", "email": "bnd121@qa.local", "phone": "0909000999", "membershipTypeId": 1 }
+
+###
+# TC-BND-014 — email 150 ký tự: expect 201
+# @name readerEmail150
+POST {{api}}/readers
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "QA Boundary", "email": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee@qa.local", "phone": "0909000999", "membershipTypeId": 1 }
+
+###
+# TC-BND-014 — email 151 ký tự: expect 400
+# @name readerEmail151
+POST {{api}}/readers
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "QA Boundary", "email": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeex@qa.local", "phone": "0909000999", "membershipTypeId": 1 }
+
+###
+# TC-BND-014 — phone 21 ký tự: expect 400
+# @name readerPhone21
+POST {{api}}/readers
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "QA Boundary", "email": "bndph@qa.local", "phone": "000000000000000000000", "membershipTypeId": 1 }
+
+###
+# TC-BND-015 — title 255 ký tự: expect 201
+# @name bookTitle255
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9790000000018", "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-015 — title 256 ký tự: expect 400
+# @name bookTitle256
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9790000000025", "title": "TTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTTT", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-016 — copyCode 3 ký tự: expect 400
+# @name copyCode3
+POST {{api}}/books/{{bookId}}/copies
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "copyCode": "CCC", "status": "AVAILABLE" }
+
+###
+# TC-BND-016 — copyCode 4 ký tự: expect 201
+# @name copyCode4
+POST {{api}}/books/{{bookId}}/copies
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "copyCode": "CCCC", "status": "AVAILABLE" }
+
+###
+# TC-BND-016 — copyCode 30 ký tự: expect 201
+# @name copyCode30
+POST {{api}}/books/{{bookId}}/copies
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "copyCode": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", "status": "AVAILABLE" }
+
+###
+# TC-BND-016 — copyCode 31 ký tự: expect 400
+# @name copyCode31
+POST {{api}}/books/{{bookId}}/copies
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "copyCode": "CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC", "status": "AVAILABLE" }
+
+###
+# TC-BND-017 — ISBN '1234': expect 400
+# @name isbn1234
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "1234", "title": "QA Boundary Book", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-017 — ISBN '9780306406157': expect 201
+# @name isbn13Valid
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9780306406157", "title": "QA Boundary Book", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-017 — ISBN '9780306406158': expect 400 (sai checksum)
+# @name isbn13BadChecksum
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9780306406158", "title": "QA Boundary Book", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-017 — ISBN '978-0306406157': expect chấp nhận như XML (thực tế 400)
+# @name isbnHyphen
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "978-0306406157", "title": "QA Boundary Book", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-017 — ISBN '0306406152': expect chấp nhận như XML (thực tế 400)
+# @name isbn10
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "0306406152", "title": "QA Boundary Book", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-020 — publicationYear 999: expect 400
+# @name year999
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9790000009998", "title": "QA Boundary Book", "publicationYear": 999, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-020 — publicationYear 1000: expect 201
+# @name year1000
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9790000010000", "title": "QA Boundary Book", "publicationYear": 1000, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-020 — publicationYear 1449: expect 201 (XSD không cho)
+# @name year1449
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9790000014497", "title": "QA Boundary Book", "publicationYear": 1449, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-020 — publicationYear 2100: expect 400 (XML lại cho)
+# @name year2100
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9790000021006", "title": "QA Boundary Book", "publicationYear": 2100, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-BND-018 — waive reason 4 ký tự: expect 400
+# @name waiveReason4
+POST {{api}}/penalties/{{penaltyId}}/waive
+Authorization: Bearer {{mgrToken}}
+Content-Type: application/json
+
+{ "reason": "WWWW" }
+
+###
+# TC-BND-018 — waive reason 256 ký tự: expect 400
+# @name waiveReason256
+POST {{api}}/penalties/{{penaltyId}}/waive
+Authorization: Bearer {{mgrToken}}
+Content-Type: application/json
+
+{ "reason": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" }
+
+###
+# TC-BND-018 — waive reason 255 ký tự: expect 200
+# @name waiveReason255
+POST {{api}}/penalties/{{penaltyId}}/waive
+Authorization: Bearer {{mgrToken}}
+Content-Type: application/json
+
+{ "reason": "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW" }
+
+###
+# TC-BND-019 — amount 3.01 cho penalty 3.00: expect 400
+# @name payOverBalance
+POST {{api}}/penalties/{{penalty2Id}}/payments
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "amount": 3.01, "paymentMethod": "CASH" }
+
+###
+# TC-BND-019 — amount 0 cho penalty 3.00: expect 400
+# @name payZero
+POST {{api}}/penalties/{{penalty2Id}}/payments
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "amount": 0, "paymentMethod": "CASH" }
+
+###
+# TC-BND-019 — amount -1 cho penalty 3.00: expect 400
+# @name payNegative
+POST {{api}}/penalties/{{penalty2Id}}/payments
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "amount": -1, "paymentMethod": "CASH" }
+
+###
+# TC-BND-019 — amount 0.001 cho penalty 3.00: expect 400
+# @name paySubCent
+POST {{api}}/penalties/{{penalty2Id}}/payments
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "amount": 0.001, "paymentMethod": "CASH" }
+
+###
+# TC-BND-019 — amount đúng 3.00: expect 201 PAID
+# @name payExact
+POST {{api}}/penalties/{{penalty2Id}}/payments
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "amount": 3.00, "paymentMethod": "CASH" }

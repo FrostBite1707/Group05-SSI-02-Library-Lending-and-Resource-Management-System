@@ -270,3 +270,55 @@ Mỗi mục sử dụng AI đáng kể của các thành viên (**TV1**, **TV2**
 - **Implementation:** Tạo `.github/workflows/cd-azure.yml`, `tests/evidence/deployed-e2e-report.md`, `tests/evidence/screenshots/deployed/01..06*.png`, cập nhật docs/plans/report.
 - **Verification:** `Passed` — `37/37` Live Azure API/TLS checks + `29/29` Playwright real-browser checks + `yaml.safe_load` hợp lệ. Chi tiết tại `05-human-verification.md#AI-TV2-005`.
 - **Reflection:** Việc kiểm thử trực tiếp trên URL HTTPS thật sau reverse proxy Caddy xác nhận `ForwardedHeaders` và TLS Let's Encrypt hoạt động đồng bộ, không gặp lỗi Mixed Content hay tràn ngang trên mobile.
+
+---
+
+## `AI-TV4-003` — Test Plan, API Collection & chạy thật Phase 2 (API, Business Rule, Concurrency) (`2026-12-14`..`15`, `TV4`)
+
+- **Initial state:** `2026-12-14`: chỉ có `docs/` Baseline v1.0, chưa có code. `2026-12-15`: `main` (`d69abd8`) đã có Backend TV1 (`src/Backend/LibraryManagement`, .NET 10), Frontend MVC TV3, XML/Reports TV2; `tests/` chưa có Test Plan, API collection hay evidence của TV4.
+- **AI action:** (1) Soạn Test Plan từ `docs/` (ma trận Role × Endpoint, 5 giả thuyết boundary `BH-01..05`, SQL đối soát); (2) dựng collection `.http`; (3) sau khi đồng bộ `main`, đọc code Backend thật (controllers, DTO, `CirculationService`, `DbSeeder`, `LibraryDbContext`), lập bảng đối chiếu contract ↔ implementation, viết runner `run_api_tests.py` (stdlib, tự tạo dữ liệu, request song song có barrier, kiểm tra DB qua SqlClient) và `apply_results_to_plan.py`; (4) chạy Backend trên LocalDB riêng `LibraryManagementDb_TV4QA` và thực thi Phase 2.
+- **AI output:** `tests/evidence/test-plan.md` v1.1 (160 test cases, §1.0 đối chiếu contract, §7 BUG-01..09), `tests/api-collection/` (10 file `.http` đã chỉnh theo API thật, runner, README), evidence `tests/evidence/p2/results.json` + `api-test-report.md`.
+- **Human evaluation:** `Pending` — TV4 cần đọc lại Expected Result và 9 bug; TV1 xác nhận BUG-01..05/07..09, nhóm chốt BUG-06 (full vs partial payment).
+- **Decision:** `Pending`
+- **Implementation:** Các file nêu trên; cập nhật `plans/TV4-QA-DOCUMENTATION.md` (P1, P2), `plans/MASTER-ROADMAP.md`, `CHANGELOG.md`, `AI-Usage/README.md` §3 (hướng dẫn ghi nhật ký), `07-reflection.md` §4–§5.
+- **Verification:** Runner chạy thật 3 lần (`1215122911`, `1215123128`, `1215123551` — cả 3 cùng tổng 86/12; các test đồng thời sai 4–5/5 lượt mỗi lần), lần chính thức `1215123551` (sau khi thêm che token trong evidence): **86 Pass / 12 Fail / 0 Blocked**, 443 HTTP requests; `ruff check`/`ruff format --check` sạch; `00-smoke.http` & `08-reports.http` chạy trên Backend trả đúng mã mong đợi.
+- **Reflection:** Test plan viết trước theo contract lệch khá nhiều so với code thật (role, route, enum, phân trang) — phải đọc code và đối chiếu trước khi chạy, và ghi rõ lệch nào là bug nghiệp vụ, lệch nào chỉ là cú pháp contract. Test đồng thời là nhóm phát hiện lỗi nghiêm trọng nhất (vượt hạn mức, thu phạt 2 lần) mà test tuần tự không thấy.
+
+---
+
+## `AI-TV4-004` — Boundary, XML/XSD & đối chiếu Report (Phase 3–4) (`2026-12-15`, `TV4`)
+
+- **Initial state:** Phase 2 đã chạy (86/12). Có `schemas/library-catalog.xsd`, 3 file XML mẫu, `XmlCatalogService`, `ReportService` (TV2 P4–P6 `DONE`); test plan nhóm Boundary còn viết theo contract v1.0.
+- **AI action:** Đọc `XmlCatalogService`, `ReportService`, `ValidationAttributes`, `CirculationService` để lấy giới hạn thật; viết `run_phase34_tests.py` (SQL tính tay 7 chỉ số, drill-down, export; import XML + đếm 6 bảng trước/sau; `xmllint` validate độc lập; test biên ngày/hạn mức/độ dài/tiền/ngưỡng phạt/hết hạn giữ chỗ); chạy trên 2 DB QA mới; cập nhật test plan, `07-boundary.http`.
+- **AI output:** Evidence `tests/evidence/p3/`, `tests/evidence/p4/`; test plan v1.2 (165 case, BH-01..06 có kết luận, BUG-10..15).
+- **Human evaluation:** `Pending` — TV4 xác nhận Expected của `TC-BND-020/023` (phụ thuộc quyết định nhóm) và chọn rule sẽ chỉnh sau boundary testing.
+- **Decision:** `Pending`
+- **Implementation:** Như trên; plan TV4 P3/P4, `MASTER-ROADMAP.md`, `CHANGELOG.md`.
+- **Verification:** P4 run `1215124434` (Seed gốc): 13/1/1; P3 run `1215124606` (DB mới): 29/6/0. Lần chạy P3 đầu tiên bị ngắt giữa chừng do lỗi runner (2 phase dùng chung bộ đếm → trùng email) nên đã sửa runner và chạy lại trên DB mới, không dùng kết quả lần lỗi.
+- **Reflection:** Kiểm thử biên có giá trị nhất khi đối chiếu **nhiều lớp cùng một quy tắc** (DTO ↔ XSD ↔ export ↔ requirements): lỗi năm xuất bản, ISBN và trạng thái bản sao trong XML chỉ lộ ra khi so các lớp với nhau, không phải khi test từng endpoint riêng lẻ.
+
+---
+
+## `AI-TV4-005` — Tập dượt E2E local qua Frontend MVC (`2026-12-15`, `TV4`)
+
+- **Initial state:** P2–P4 đã chạy trên API. Chưa có bản deploy (TV2 P8, TV3 P7 `TODO`), nên Phase 5 chính thức chưa thể chạy.
+- **AI action:** Đọc Frontend MVC (`Program.cs`, controllers, `RequireRoleAttribute`, `UnauthorizedExceptionFilter`, views); viết `run_local_e2e.py` mô phỏng trình duyệt (cookie + antiforgery); chạy FE + BE local trên LocalDB mới.
+- **AI output:** Evidence `tests/evidence/p5-local/`, test plan §4.11, BUG-16..19.
+- **Human evaluation:** `Pending` — TV4 xác nhận lại bằng trình duyệt thật (đặc biệt 5 màn hình lỗi 500) trước khi gửi TV3.
+- **Decision:** `Pending`
+- **Implementation:** Như trên; plan TV4 P5, `MASTER-ROADMAP.md`, `CHANGELOG.md`.
+- **Verification:** Run `1215133721`: 9/4/1. Lần chạy đầu cho kết quả nhiễu (token antiforgery lấy từ trang 500, alert ẩn của Dashboard bị đếm) — AI tự phát hiện khi kiểm tra thủ công HTML, sửa runner, chạy lại trên DB mới.
+- **Reflection:** Kết quả "Fail" của test tự động phải được kiểm tra lại tận gốc (đọc HTML thật) trước khi báo bug: 2 trong 5 Fail của lần đầu là lỗi của chính runner.
+
+---
+
+## `AI-TV4-006` — Đối chiếu với PR #8, regression trên `main` `32412fc` & hợp nhất tài liệu (`2026-12-15`, `TV4`)
+
+- **Initial state:** PR #9 (`docs/tv4-test-plan`, dựa trên `d69abd8`) vừa mở thì PR #8 (`feat/complete-ssi02`) đã merge vào `main` (`32412fc`): sửa nhiều bug TV4 báo, thêm test plan và nhật ký `AI-TV4-001/002` khác. PR #9 xung đột 8 file tài liệu; hai bộ tài liệu có kết luận trái ngược (PR #8 ghi P1–P6 `DONE`, TV4 ghi 19 bug mở).
+- **AI action:** (1) Tạo worktree `main` mới, chạy Backend/Frontend thật trên LocalDB, mỗi phase một DB mới; (2) chạy lại `run_api_tests.py`, `run_phase34_tests.py --phase 3|4`, `run_local_e2e.py` và `dotnet test` bộ xUnit của nhóm; (3) so kết quả trước/sau từng case; (4) đọc diff code + contract mới để phân loại Fail còn lại là bug thật, rule đã đổi có chủ đích, hay runner lỗi thời; (5) thêm 4 case phủ phần PR #8 có mà runner chưa có (Admin role/status, register auto-membership, XXE, CSV injection); (6) merge `origin/main`, gộp `test-plan.md` (thêm §10 ánh xạ ID), `07-reflection.md`, plan, CHANGELOG; đánh số lại nhật ký TV4 cũ thành `AI-TV4-003..005`.
+- **AI output:** `tests/evidence/test-plan.md` v1.3, `bug-report-by-owner.md` (8 bug còn mở + OQ-07), evidence `p2|p3|p4|p5-local` chạy lại, runner cập nhật.
+- **Human evaluation:** `Pending` — TV4 xác nhận cách gộp (giữ test plan v1.3 làm bản chính, bản PR #8 tham chiếu qua git) và trạng thái phase trong plan.
+- **Decision:** `Pending`
+- **Implementation:** `tests/api-collection/run_api_tests.py`, `run_phase34_tests.py`, `run_local_e2e.py`; `tests/evidence/*`; `AI-Usage/01..07`; `plans/TV4-QA-DOCUMENTATION.md`, `plans/MASTER-ROADMAP.md`, `CHANGELOG.md`.
+- **Verification:** P2 run `1215155204` → 95/5, sau khi cập nhật expected theo contract mới run cuối 97/3; P3 run `1215155428` 30/6; P4 run `1215155333` 14/1/1; P5-local run `1215154544` 13/0/1; xUnit 45/45; `ruff check` + `ruff format --check` sạch.
+- **Reflection:** Một Fail sau khi code thay đổi có 3 nguồn khác nhau và phải tách bạch trước khi báo: bug thật (BUG-05), rule được đổi có chủ đích (waive reason `5→1`, Manager đọc `/users`, trả từng phần — cập nhật expected theo contract mới, ghi rõ lý do), và runner lỗi thời (marker màn hình phụ thuộc thứ tự sắp xếp). Ngược lại, bộ test xanh của nhóm chưa phủ `READY` nên không bắt được BUG-05.

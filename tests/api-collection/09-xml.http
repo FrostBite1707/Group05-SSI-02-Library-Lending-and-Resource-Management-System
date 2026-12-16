@@ -1,0 +1,141 @@
+### =====================================================================
+### 09 — XML Import / Export  (TC-XML-002..007, 009) — TV4 Phase 3
+### Cần: samples/xml/*.xml và schemas/library-catalog.xsd (TV2 Phase 4).
+### Chạy SQL Q-XML-1 TRƯỚC và SAU mỗi import để chứng minh 0 partial update.
+### Đường dẫn file tương đối với thư mục chứa file .http này.
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+@libToken = {{loginLibrarian.response.body.$.accessToken}}
+@mgrToken = {{loginManager.response.body.$.accessToken}}
+
+# @name loginLibrarian
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "{{$dotenv LIBRARIAN_PASSWORD}}" }
+
+###
+# @name loginManager
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv MANAGER_USERNAME}}", "password": "{{$dotenv MANAGER_PASSWORD}}" }
+
+###
+# TC-XML-002 — expect 200; booksCreated/copiesCreated khớp file
+# @name importValid
+POST {{api}}/xml/catalog/import
+Authorization: Bearer {{libToken}}
+Content-Type: multipart/form-data; boundary=----QaBoundary
+
+------QaBoundary
+Content-Disposition: form-data; name="file"; filename="catalog-valid.xml"
+Content-Type: application/xml
+
+< ../../samples/xml/catalog-valid.xml
+------QaBoundary--
+
+###
+# TC-XML-003 — expect 400, errors[] {line,column,severity,message}; row count không đổi
+# @name importInvalidSchema
+POST {{api}}/xml/catalog/import
+Authorization: Bearer {{libToken}}
+Content-Type: multipart/form-data; boundary=----QaBoundary
+
+------QaBoundary
+Content-Disposition: form-data; name="file"; filename="catalog-invalid-schema.xml"
+Content-Type: application/xml
+
+< ../../samples/xml/catalog-invalid-schema.xml
+------QaBoundary--
+
+###
+# TC-XML-004 — expect 409; rollback toàn bộ
+# @name importInvalidBusiness
+POST {{api}}/xml/catalog/import
+Authorization: Bearer {{libToken}}
+Content-Type: multipart/form-data; boundary=----QaBoundary
+
+------QaBoundary
+Content-Disposition: form-data; name="file"; filename="catalog-invalid-business.xml"
+Content-Type: application/xml
+
+< ../../samples/xml/catalog-invalid-business.xml
+------QaBoundary--
+
+###
+# TC-XML-005 — import lại file valid: expect 409, row count không đổi
+# @name importValidAgain
+POST {{api}}/xml/catalog/import
+Authorization: Bearer {{libToken}}
+Content-Type: multipart/form-data; boundary=----QaBoundary
+
+------QaBoundary
+Content-Disposition: form-data; name="file"; filename="catalog-valid.xml"
+Content-Type: application/xml
+
+< ../../samples/xml/catalog-valid.xml
+------QaBoundary--
+
+###
+# TC-XML-006 — nội dung không phải XML: expect 400
+# @name importNotXml
+POST {{api}}/xml/catalog/import
+Authorization: Bearer {{libToken}}
+Content-Type: multipart/form-data; boundary=----QaBoundary
+
+------QaBoundary
+Content-Disposition: form-data; name="file"; filename="not-xml.xml"
+Content-Type: application/xml
+
+this is not xml
+------QaBoundary--
+
+###
+# TC-XML-006 — file rỗng: expect 400
+# @name importEmpty
+POST {{api}}/xml/catalog/import
+Authorization: Bearer {{libToken}}
+Content-Type: multipart/form-data; boundary=----QaBoundary
+
+------QaBoundary
+Content-Disposition: form-data; name="file"; filename="empty.xml"
+Content-Type: application/xml
+
+
+------QaBoundary--
+
+###
+# TC-XML-006 — thiếu field file: expect 400
+# @name importNoFile
+POST {{api}}/xml/catalog/import
+Authorization: Bearer {{libToken}}
+Content-Type: multipart/form-data; boundary=----QaBoundary
+
+------QaBoundary
+Content-Disposition: form-data; name="other"
+
+x
+------QaBoundary--
+
+###
+# TC-XML-009 — LibraryManager import: expect 403
+# @name importForbidden
+POST {{api}}/xml/catalog/import
+Authorization: Bearer {{mgrToken}}
+Content-Type: multipart/form-data; boundary=----QaBoundary
+
+------QaBoundary
+Content-Disposition: form-data; name="file"; filename="catalog-valid.xml"
+Content-Type: application/xml
+
+< ../../samples/xml/catalog-valid.xml
+------QaBoundary--
+
+###
+# TC-XML-007 — expect Content-Type application/xml; charset=utf-8, declaration encoding="utf-8".
+# Lưu RAW BYTES bằng curl (test-plan §6.2) rồi xmllint --schema; request này để quan sát header.
+# @name exportXml
+GET {{api}}/xml/catalog/export
+Authorization: Bearer {{libToken}}

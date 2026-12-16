@@ -1,0 +1,226 @@
+{
+  "meta": {
+    "run": "1215154544",
+    "fe": "http://localhost:5113",
+    "be": "http://localhost:5204",
+    "durationSec": 21.5,
+    "finishedUtc": "2026-12-15T15:46:06.720829+00:00",
+    "summary": {
+      "Pass": 13,
+      "Fail": 0,
+      "Blocked": 1
+    },
+    "note": "Tập dượt local — KHÔNG thay thế E2E trên bản deployed (TC-E2E-*)"
+  },
+  "results": [
+    {
+      "id": "TC-LOC-001",
+      "title": "Đăng nhập Frontend bằng 4 demo accounts (≈TC-E2E-006)",
+      "expected": "4 x 302 về trang chủ",
+      "actual": "{\"admin\": \"302->/\", \"librarian\": \"302->/\", \"manager\": \"302->/\", \"reader\": \"302->/\"}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-002",
+      "title": "Menu theo vai trò (≈TC-UI-001)",
+      "expected": "{\"admin\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"Users\", \"XmlCatalog\"], \"librarian\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"XmlCatalog\"], \"manager\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"XmlCatalog\"], \"reader\": [\"Books\", \"Loans\", \"Penalties\", \"Reservations\"]}",
+      "actual": "{\"admin\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"Users\", \"XmlCatalog\"], \"librarian\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"Reservations\", \"XmlCatalog\"], \"manager\": [\"Books\", \"Dashboard\", \"Loans\", \"Penalties\", \"Readers\", \"XmlCatalog\"], \"reader\": [\"Books\", \"Loans\", \"Penalties\", \"Reservations\"]}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-003",
+      "title": "Truy cập URL trái quyền (≈TC-UI-001)",
+      "expected": "302 -> /Account/AccessDenied",
+      "actual": "{\"reader /Dashboard\": \"302->/Account/AccessDenied\", \"reader /Readers\": \"302->/Account/AccessDenied\", \"reader /CatalogMeta\": \"302->/Account/AccessDenied\", \"manager /CatalogMeta\": \"302->/Account/AccessDenied\", \"manager /Reservations\": \"302->/Account/AccessDenied\"}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-004",
+      "title": "Chưa đăng nhập vào /Loans",
+      "expected": "302 -> /Account/Login?returnUrl=/Loans",
+      "actual": "302->/Account/Login?returnUrl=%2FLoans",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-005",
+      "title": "9 màn hình nghiệp vụ hiển thị dữ liệu seed, không báo lỗi",
+      "expected": "200, có dữ liệu seed, 0 alert lỗi",
+      "actual": "9/9 đạt; lỗi: {}",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "librarian /Books?q=Clean%20Code": {
+          "status": 200,
+          "final": "/Books?q=Clean%20Code",
+          "hasData": true,
+          "errors": []
+        },
+        "librarian /Readers": {
+          "status": 200,
+          "final": "/Readers",
+          "hasData": true,
+          "errors": []
+        },
+        "librarian /Loans": {
+          "status": 200,
+          "final": "/Loans",
+          "hasData": true,
+          "errors": []
+        },
+        "librarian /Reservations": {
+          "status": 200,
+          "final": "/Reservations",
+          "hasData": true,
+          "errors": []
+        },
+        "librarian /Penalties": {
+          "status": 200,
+          "final": "/Penalties",
+          "hasData": true,
+          "errors": []
+        },
+        "librarian /CatalogMeta": {
+          "status": 200,
+          "final": "/CatalogMeta",
+          "hasData": true,
+          "errors": []
+        },
+        "manager /Dashboard": {
+          "status": 200,
+          "final": "/Dashboard",
+          "hasData": true,
+          "errors": []
+        },
+        "librarian /XmlCatalog": {
+          "status": 200,
+          "final": "/XmlCatalog",
+          "hasData": true,
+          "errors": []
+        },
+        "reader /Loans": {
+          "status": 200,
+          "final": "/Loans",
+          "hasData": true,
+          "errors": []
+        }
+      }
+    },
+    {
+      "id": "TC-LOC-006",
+      "title": "Thủ thư tạo phiếu mượn trên Frontend -> API -> DB -> Dashboard (≈TC-E2E-002/003)",
+      "expected": "Loan được tạo trong DB, activeLoans +1",
+      "actual": "POST 302->/Loans/Details/12; loan trong DB=1; activeLoans 5->6; thông báo=[]",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-007",
+      "title": "Trả sách trễ trên Frontend (≈TC-E2E-004)",
+      "expected": "Return được ghi, tạo penalty",
+      "actual": "POST 302->/Loans/Details/12; return trong DB=1; thông báo=[]",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-008",
+      "title": "Thu tiền phạt trên Frontend (≈TC-E2E-004)",
+      "expected": "Penalty -> PAID",
+      "actual": "POST 302->/Penalties; status=PAID; thông báo=[]",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-009",
+      "title": "LibraryManager miễn phạt trên Frontend",
+      "expected": "Penalty -> WAIVED",
+      "actual": "POST 302->/Penalties; status=WAIVED; thông báo=[]",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-010",
+      "title": "Upload 3 file XML trên Frontend (≈TC-E2E-005, TC-XML-008)",
+      "expected": "invalid-schema: bảng lỗi có số dòng, DB không đổi; invalid-business: báo xung đột, DB không đổi; valid: +6 bản sao",
+      "actual": "{\"catalog-invalid-schema.xml\": {\"status\": 200, \"copiesDelta\": 0, \"lines\": [\"4\", \"17\", \"6\", \"6\"]}, \"catalog-invalid-business.xml\": {\"status\": 200, \"copiesDelta\": 0, \"lines\": []}, \"catalog-valid.xml\": {\"status\": 200, \"copiesDelta\": 6, \"lines\": []}}",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "catalog-invalid-schema.xml": {
+          "status": 200,
+          "copiesDelta": 0,
+          "lineCells": [
+            "4",
+            "17",
+            "6",
+            "6"
+          ],
+          "alerts": [
+            "Import Failed: XML document failed XSD schema validation (no database changes were made)."
+          ]
+        },
+        "catalog-invalid-business.xml": {
+          "status": 200,
+          "copiesDelta": 0,
+          "lineCells": [],
+          "alerts": [
+            "Import Rolled Back (409 Conflict): Business conflict (transaction rolled back, no data changed): Duplicate copy code 'COPY-DUP-001' found in the XML payload. Transaction rolled back with no changes."
+          ]
+        },
+        "catalog-valid.xml": {
+          "status": 200,
+          "copiesDelta": 6,
+          "lineCells": [],
+          "alerts": []
+        }
+      }
+    },
+    {
+      "id": "TC-LOC-011",
+      "title": "Drill-down KPI Active trên Frontend (≈TC-UI-007)",
+      "expected": "số dòng = activeLoans (5)",
+      "actual": "200; 5 dòng",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-012",
+      "title": "Backend trả 401 (tài khoản bị khóa) -> Frontend xóa session, về /Account/Login (≈TC-UI-002)",
+      "expected": "trước khóa: session còn hiệu lực (không về Login); request đầu tiên sau khóa: 302 -> /Account/Login",
+      "actual": "trước 200->None; sau 302->/Account/Login (title ''); tiếp 302->/Account/Login?returnUrl=%2FBooks",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-013",
+      "title": "Form tạo độc giả sai dữ liệu (≈TC-UI-006)",
+      "expected": "Form có data-val (client validation); POST sai trả lại form 200 kèm lỗi, không 500",
+      "actual": "data-val=True; POST 200; có thông báo lỗi=True",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-LOC-014",
+      "title": "Viewport 390px / loading / unhandledrejection (≈TC-UI-003..005)",
+      "expected": "Kiểm tra trên trình duyệt thật",
+      "actual": "Chưa kiểm tra: cần trình duyệt (DevTools). Layout có meta viewport width=device-width",
+      "result": "Blocked",
+      "note": "",
+      "evidence": null
+    }
+  ]
+}

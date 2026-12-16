@@ -1,0 +1,11 @@
+== catalog-invalid-business.xml (exit 0)
+D:\SSI\Group05-SSI-02-Library-Lending-and-Resource-Management-System\samples\xml\catalog-invalid-business.xml validates
+
+== catalog-invalid-schema.xml (exit 3)
+D:\SSI\Group05-SSI-02-Library-Lending-and-Resource-Management-System\samples\xml\catalog-invalid-schema.xml:4: Schemas validity error : Element '{urn:ssi02:library-catalog:v1}ISBN': [facet 'minLength'] The value has a length of '4'; this underruns the allowed minimum length of '10'.
+D:\SSI\Group05-SSI-02-Library-Lending-and-Resource-Management-System\samples\xml\catalog-invalid-schema.xml:4: Schemas validity error : Element '{urn:ssi02:library-catalog:v1}ISBN': [facet 'pattern'] The value '1234' is not accepted by the pattern '97[89]([\- ]?[0-9]){10}|([0-9][\- ]?){9}[0-9Xx]'.
+D:\SSI\Group05-SSI-02-Library-Lending-and-Resource-Management-System\samples\xml\catalog-invalid-schema.xml:6: Schemas validity error : Element '{urn:ssi02:library-catalog:v1}Category': This element is not expected. Expected is ( {urn:ssi02:library-catalog:v1}Authors ).
+D:\SSI\Group05-SSI-02-Library-Lending-and-Resource-Management-System\samples\xml\catalog-invalid-schema.xml fails to validate
+
+== catalog-valid.xml (exit 0)
+D:\SSI\Group05-SSI-02-Library-Lending-and-Resource-Management-System\samples\xml\catalog-valid.xml validates
