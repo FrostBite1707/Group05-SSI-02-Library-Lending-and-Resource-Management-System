@@ -1,0 +1,119 @@
+### =====================================================================
+### 06 — Penalties, Payments & Waive  (TC-PEN-*)
+### @penaltyId: penalty Unpaid 15000 sinh ra từ TC-RET-003
+### @penalty2Id: một penalty Unpaid khác (dùng cho waive)
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+@libToken = {{loginLibrarian.response.body.$.accessToken}}
+@mgrToken = {{loginManager.response.body.$.accessToken}}
+@r1Token = {{loginReader1.response.body.$.accessToken}}
+@penaltyId = 0
+@penalty2Id = 0
+@penalty3Id = 0
+@settledReaderId = 0
+@availableCopyId = 0
+
+# @name loginLibrarian
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "{{$dotenv LIBRARIAN_PASSWORD}}" }
+
+###
+# @name loginManager
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv MANAGER_USERNAME}}", "password": "{{$dotenv MANAGER_PASSWORD}}" }
+
+###
+# @name loginReader1
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv READER1_USERNAME}}", "password": "{{$dotenv READER1_PASSWORD}}" }
+
+###
+# TC-PEN-001 — expect 200, có penalty Unpaid đúng amount
+# @name listPenalties
+GET {{api}}/penalties
+Authorization: Bearer {{libToken}}
+
+###
+# TC-PEN-001 — expect chỉ penalty của reader1
+# @name listPenaltiesReader
+GET {{api}}/penalties
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-PEN-002 — expect 400 (trả thiếu)
+# @name payPartial
+POST {{api}}/penalties/{{penaltyId}}/payments
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "amount": 10000, "paymentMethod": "CASH" }
+
+###
+# TC-PEN-002 — expect 400 (trả thừa)
+# @name payOver
+POST {{api}}/penalties/{{penaltyId}}/payments
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "amount": 20000, "paymentMethod": "CASH" }
+
+###
+# TC-PEN-003 — expect 200, Paid, đúng 1 Payment
+# @name payFull
+POST {{api}}/penalties/{{penaltyId}}/payments
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "amount": 15000, "paymentMethod": "CASH" }
+
+###
+# TC-PEN-004 — expect 409
+# @name payAgain
+POST {{api}}/penalties/{{penaltyId}}/payments
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "amount": 15000, "paymentMethod": "CASH" }
+
+###
+# TC-PEN-004 — expect 409
+# @name waivePaid
+POST {{api}}/penalties/{{penaltyId}}/waive
+Authorization: Bearer {{mgrToken}}
+Content-Type: application/json
+
+{ "reason": "QA: waive penalty already paid" }
+
+###
+# TC-PEN-006 — expect 400 (thiếu reason)
+# @name waiveNoReason
+POST {{api}}/penalties/{{penalty2Id}}/waive
+Authorization: Bearer {{mgrToken}}
+Content-Type: application/json
+
+{ "reason": "" }
+
+###
+# TC-PEN-005 — expect 200, Waived, waiveReason lưu đúng, 0 Payment
+# @name waiveByManager
+POST {{api}}/penalties/{{penalty2Id}}/waive
+Authorization: Bearer {{mgrToken}}
+Content-Type: application/json
+
+{ "reason": "Miễn phạt lần đầu (QA)" }
+
+###
+# TC-PEN-007 — reader vừa thanh toán/miễn phạt hết: expect 201
+# @name loanAfterPenaltySettled
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{settledReaderId}}, "copyCode": "{{availableCopyId}}" }

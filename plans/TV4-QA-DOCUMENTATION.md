@@ -3,7 +3,7 @@
 - **Owner:** TV4 (QA, AI Docs & Report Lead)
 - **Objective:** Xây dựng Test Plan, thực hiện kiểm thử API, Boundary testing, Business Rule testing, XML/XSD testing, đối chiếu số liệu Report & E2E trên bản deployed; quản lý hồ sơ `AI-Usage/`, biên soạn Báo cáo cuối kỳ (20–30 trang), Presentation Slides, Demo Video (7–10 phút), Contribution table và rà soát 14 deliverables.
 - **Dependencies:** `docs/` và `AI-Usage/` từ TV2; Backend APIs từ TV1 & TV2; Frontend & Deployed URLs từ TV2 & TV3.
-- **Current status:** `IN PROGRESS` *(Phases 1–6 `DONE` — `45/45` xUnit, `11/11` SQL reconciliation, Boundary rule revision, Local & Live Azure E2E `37/37` API + `29/29` Playwright, Final Report DOCX, AI-Usage hoàn tất; Phase 7 `IN PROGRESS` — Slides `DONE` & `demo-script.md` sẵn sàng quay trên Azure, còn ghi hình Demo Video MP4/link và rà soát `14/14` cuối cùng)*
+- **Current status:** `IN PROGRESS` *(P1, P3, P5, P6 `DONE`; **P2, P4 `IN PROGRESS`** — regression TV4 `2026-12-15` trên `main` `32412fc` (runner `tests/api-collection/`, DB LocalDB mới): P2 97/3, P3 30/6, P4 14/1/1, P5 local 13/0/1, xUnit 45/45; còn BUG-05/09 (P2) và BUG-15 (P4) chạm tiêu chí nghiệm thu — xem `tests/evidence/bug-report-by-owner.md`; P7 chờ Demo Video)*
 - **Danh sách Phase:**
   - Phase 1: Test Planning & AI-Usage Setup
   - Phase 2: API & Business Rule Testing
@@ -24,8 +24,8 @@
 1. **Mục tiêu:** Thiết kế Test Plan tổng thể bám sát 100% yêu cầu SSI-02 và thiết lập quy trình nhắc các thành viên ghi nhận `AI-Usage/` xuyên suốt dự án.
 2. **Điều kiện tiên quyết:** `docs/requirements.md`, `docs/api-contract.md`, `docs/integration.md` và `AI-Usage/` đã được TV2 khởi tạo.
 3. **Checklist nhiệm vụ:**
-   - [x] TV4-P1-T1: Lập danh sách Test Cases (`tests/evidence/test-plan.md`, đủ 9 trường) cho Positive, Negative, Boundary, Concurrency, State Invariants, Security/Ownership, UI Resilience & Responsive (`390x844`), XML/XSD, Report Reconciliation và E2E.
-   - [x] TV4-P1-T2: Tạo API Test Collection (`tests/api-collection/ssi02-library.http` và `tests/api-collection/ssi02-library.postman_collection.json`) bao phủ 10 nhóm API theo `docs/api-contract.md`.
+   - [x] TV4-P1-T1: Lập danh sách Test Cases (`tests/evidence/test-plan.md`, đủ 9 trường) cho Positive, Negative, Boundary, Concurrency, State Invariants, Security/Ownership, UI Resilience & Responsive (`390x844`), XML/XSD, Report Reconciliation và E2E. Bản chính v1.3: 183 case có kết quả chạy thật, §10 ánh xạ ID với bản PR #8.
+   - [x] TV4-P1-T2: Tạo API Test Collection (`tests/api-collection/ssi02-library.http` và `tests/api-collection/ssi02-library.postman_collection.json`) bao phủ 10 nhóm API theo `docs/api-contract.md`. Runner tự động `run_api_tests.py`, `run_phase34_tests.py`, `run_local_e2e.py` + 10 file `.http` theo API thật (`tests/api-collection/README.md`).
    - [x] TV4-P1-T3: Hoàn thiện nhật ký `AI-Usage/01..07.md` cho cả 4 thành viên, bao phủ đủ 6 hạng mục bắt buộc của SSI-02 (`catalogue`, `overdue logic`, `search`, `reports`, `tests`, `deployment`).
 4. **Files cần tạo hoặc chỉnh sửa:** `tests/api-collection/*`, `tests/evidence/test-plan.md`, cập nhật `AI-Usage/`.
 5. **Các bước thực hiện:** Đọc yêu cầu, viết test matrix (Input, Expected Status, Expected DB state), dựng collection mẫu.
@@ -46,18 +46,18 @@
 3. **Checklist nhiệm vụ:**
    - [x] TV4-P2-T1: Chạy test bảo mật JWT & phân quyền/ownership (`401`/`403`, `READER` cross-reader isolation, Admin `PUT /api/users/{id}/role` & `/status` + self-demotion/self-lockout `409`), kiểm tra CRUD & 2 EF Core Migrations (`__EFMigrationsHistory`).
    - [x] TV4-P2-T2: Test rule giới hạn mượn sách (`Borrowing Limit`), tự tạo `Standard` membership khi register, và hàng đợi đặt trước (`FIFO Reservation Queue`).
-   - [x] TV4-P2-T3: Test chặn gia hạn khi quá hạn, vượt giới hạn gia hạn, hoặc có độc giả khác đang đặt trước.
+   - [x] TV4-P2-T3: Test chặn gia hạn khi quá hạn, vượt giới hạn gia hạn, hoặc có độc giả khác đang đặt trước. *(regression TV4 `2026-12-15` trên `main` `32412fc`: chặn khi người khác `PENDING` Pass; khi `READY` **Fail** — BUG-05, `TC-REN-004`)*
    - [x] TV4-P2-T4: Test tính tiền phạt quá hạn/hư hỏng, thanh toán (`/pay` & `/payments`, `PARTIALLY_PAID`), miễn phạt (`/waive`), `LoanStatusHistory` (`GET /api/loans/{id}/history`), và Regression Testing.
    - [x] TV4-P2-T5: Chạy **Concurrency, State-Invariant & Seed Consistency Testing**: (a) 2 request song song `POST /api/loans` cùng 1 `Copy` -> `[201, 409]`; (b) 2 request song song tại hạn mức còn 1 slot -> `[201, 409]`; (c) 2 request song song `POST /api/penalties/{id}/pay` -> `[201, 409]`, `balance = 0`; (d) `PUT`/`PATCH /api/copies/{id}/status` trên bản sao `ON_LOAN` -> `409`; (e) hủy `Reservation` giải phóng bản sao; (f) Seed Data nhất quán (`7.312` books, `20` `loan_status_history`).
 4. **Files cần tạo hoặc chỉnh sửa:** Cập nhật `tests/api-collection/*` và lưu bằng chứng chạy test thật tại `tests/evidence/`.
 5. **Các bước thực hiện:** Chạy API collection qua Postman/Newman hoặc REST client và script gửi request đồng thời (parallel/barrier), ghi nhận bug cho TV1 sửa nếu fail.
 6. **Output:** Bằng chứng API, Business Rule, Concurrency & State-Invariant testing đạt 100%.
 7. **Acceptance criteria:**
-   - [x] Tất cả business rules trả đúng mã lỗi và thông báo; không phát sinh lỗi `500` (`45/45` xUnit PASSED, `27/27` Live API PASSED).
-   - [x] 0 trùng phiếu mượn mở, 0 vượt hạn mức mượn, 0 thu phạt 2 lần khi chạy đồng thời trên cả xUnit lẫn SQL Server thật; tồn tại `__EFMigrationsHistory`.
-8. **Cách kiểm thử:** Xem `tests/evidence/unit-integration-test-results.md` và `tests/evidence/e2e-verification-report.md`.
-9. **Dependencies hoặc blockers:** Không có.
-10. **Trạng thái hoàn thành:** `DONE`
+   - [ ] Tất cả business rules trả đúng mã lỗi và thông báo; không phát sinh lỗi `500`. *(0 lỗi `500`; regression TV4 `2026-12-15` trên `main` `32412fc`: còn BUG-05 — gia hạn khi có reservation `READY` (BR-04), BUG-09 — FK không tồn tại trả `404` thay vì `400` theo contract)*
+   - [x] 0 trùng phiếu mượn mở, 0 vượt hạn mức mượn, 0 thu phạt 2 lần khi chạy đồng thời trên cả xUnit lẫn SQL Server thật; tồn tại `__EFMigrationsHistory`. *(TV4 xác nhận độc lập: `TC-CONC-001..005` 5/5 lượt, `TC-INV-008` = 0 vi phạm)*
+8. **Cách kiểm thử:** `python tests/api-collection/run_api_tests.py --rounds 5` (evidence `tests/evidence/p2/`), cùng `tests/evidence/unit-integration-test-results.md` và `tests/evidence/e2e-verification-report.md`.
+9. **Dependencies hoặc blockers:** TV1 sửa BUG-05, BUG-09 rồi TV4 chạy regression.
+10. **Trạng thái hoàn thành:** `IN PROGRESS` — regression TV4 `2026-12-15` trên `main` `32412fc`: **97 Pass / 3 Fail** (trước `d69abd8`: 86/12). Đã đóng BUG-01..04, 06..08.
 
 ---
 
@@ -75,9 +75,9 @@
 7. **Acceptance criteria:**
    - [x] Có bằng chứng thật về hiệu chỉnh rule sau boundary testing (`tests/evidence/boundary-rule-revision.md`).
    - [x] 0 partial update khi import XML lỗi.
-8. **Cách kiểm thử:** Đã kiểm chứng qua xUnit (`45/45`) và Live Docker SQL Server (`27/27`).
+8. **Cách kiểm thử:** xUnit (`45/45`), Live Docker SQL Server (`27/27`) và `run_phase34_tests.py --phase 3` (row count 6 bảng trước/sau import, `xmllint` độc lập; evidence `tests/evidence/p3/`).
 9. **Dependencies hoặc blockers:** Không có.
-10. **Trạng thái hoàn thành:** `DONE`
+10. **Trạng thái hoàn thành:** `DONE` — rule chỉnh sau boundary testing có bằng chứng trước/sau (`TC-BND-018`: `5..255` → `1..255`); regression TV4 `2026-12-15` trên `main` `32412fc`: 30 Pass / 6 Fail — các Fail là bug biên còn mở ngoài tiêu chí nghiệm thu (BUG-10, 11, 12, 13, 14).
 
 ---
 
@@ -93,10 +93,10 @@
 5. **Các bước thực hiện:** Chạy SQL đối chiếu và gọi API với các tổ hợp filter biên ngày.
 6. **Output:** Bảng đối chứng số liệu Report khớp 100%.
 7. **Acceptance criteria:**
-   - [x] Không sai lệch số liệu giữa SQL, API và UI Dashboard (`11/11 MATCH`).
-8. **Cách kiểm thử:** Xem `tests/evidence/report-reconciliation.md`.
-9. **Dependencies hoặc blockers:** Không có.
-10. **Trạng thái hoàn thành:** `DONE`
+   - [ ] Không sai lệch số liệu giữa SQL, API và UI Dashboard. *(7 KPI, monthly, popular, drill-down, export khớp SQL tính tay; **lệch:** `inactive-items` API/Dashboard dừng ở 5000 dòng trong khi SQL có hơn 7300 — BUG-15, `TC-RPT-006`)*
+8. **Cách kiểm thử:** `tests/evidence/report-reconciliation.md` và `run_phase34_tests.py --phase 4` trên Seed gốc (SQL tính tay, tạo 1 loan mới kiểm KPI tăng đúng; evidence `tests/evidence/p4/`).
+9. **Dependencies hoặc blockers:** TV2 sửa BUG-15 (tổng số/phân trang `inactive-items`).
+10. **Trạng thái hoàn thành:** `IN PROGRESS` — regression TV4 `2026-12-15` trên `main` `32412fc`: 14 Pass / 1 Fail (BUG-15) / 1 Blocked (`TC-RPT-015`: seed không tái tạo bộ mẫu `integration.md` §4).
 
 ---
 
@@ -115,7 +115,7 @@
    - [x] Toàn bộ luồng E2E chạy thông suốt trên bản deploy public (`37/37` API/TLS + `29/29` Playwright PASS).
 8. **Cách kiểm thử:** Kiểm thử HTTP/TLS + Playwright Desktop `1440x900` & Mobile `390x844` kèm ảnh chụp màn hình thật.
 9. **Dependencies hoặc blockers:** Không có.
-10. **Trạng thái hoàn thành:** `DONE` *(Local Docker & Live Azure Deployed E2E `DONE` `2026-12-15`)*
+10. **Trạng thái hoàn thành:** `DONE` *(Local Docker & Live Azure Deployed E2E `DONE` `2026-12-15`)* TV4 tập dượt lại qua Frontend local trên `32412fc` (`run_local_e2e.py`): 13 Pass / 0 Fail / 1 Blocked (390px cần trình duyệt). E2E trên Azure dựa trên báo cáo `deployed-e2e-report.md` của nhóm; TV4 chưa tự chạy lại trên URL deploy.
 
 ---
 
@@ -161,9 +161,9 @@
 ## Overall Completion Checklist (TV4)
 
 - [x] Phase 1 – Test Planning & AI-Usage Setup (`DONE` — `test-plan.md`, `.http` & Postman collections)
-- [x] Phase 2 – API & Business Rule Testing (`DONE` — `45/45` xUnit, `27/27` Live API/RBAC/Concurrency)
+- [ ] Phase 2 – API & Business Rule Testing (`IN PROGRESS` — 97/3 trên `32412fc`; chờ BUG-05, BUG-09)
 - [x] Phase 3 – Boundary & XML/XSD Testing (`DONE` — `boundary-rule-revision.md` + XML rollback & UTF-8 round-trip)
-- [x] Phase 4 – Aggregation & Integration Testing (`DONE` — `11/11` SQL-vs-API reconciliation in `report-reconciliation.md`)
+- [ ] Phase 4 – Aggregation & Integration Testing (`IN PROGRESS` — 14/1/1 trên `32412fc`; chờ BUG-15)
 - [x] Phase 5 – End-to-End & Deployment Testing (`DONE` — Local Docker + Live Azure `37/37` API/TLS & `29/29` Playwright E2E + `tests/evidence/deployed-e2e-report.md`)
 - [x] Phase 6 – Final Report (`DONE` — `docs/report/SSI02-Group05-Final-Report.docx` & `AI-Usage/01..07.md`)
 - [ ] Phase 7 – Slides, Demo Video & Submission (`IN PROGRESS` — Slides `DONE`, `demo-script.md` ready; Demo Video recording pending)

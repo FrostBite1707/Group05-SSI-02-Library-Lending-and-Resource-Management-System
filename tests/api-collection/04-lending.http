@@ -1,0 +1,180 @@
+### =====================================================================
+### 04 — Lending, Return & Renewal  (TC-LOAN-*, TC-RET-*, TC-REN-*)
+### Chuẩn bị dữ liệu: điền ID từ Seed; với case quá hạn dùng SQL chỉnh DueDate
+### (xem tests/evidence/test-plan.md §6.1) trước khi gửi request.
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+@libToken = {{loginLibrarian.response.body.$.accessToken}}
+@r1Token = {{loginReader1.response.body.$.accessToken}}
+@newLoanId = {{createLoan.response.body.$.id}}
+@readerId = 0
+@availableCopyId = 0
+@loanedCopyId = 0
+@damagedCopyId = 0
+@readerAtLimitId = 0
+@readerExpiredMembershipId = 0
+@readerWithUnpaidId = 0
+@overdueLoanId = 0
+@lateLoanId = 0
+@loanWithQueueId = 0
+@loanWithReadyForPickupId = 0
+@loanAfterCancelledId = 0
+@loanMaxRenewedId = 0
+@reader1LoanId = 0
+
+# @name loginLibrarian
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "{{$dotenv LIBRARIAN_PASSWORD}}" }
+
+###
+# @name loginReader1
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv READER1_USERNAME}}", "password": "{{$dotenv READER1_PASSWORD}}" }
+
+###
+# TC-LOAN-001 — expect 201 + Location, status Active, dueDate = loanDate + 14d
+# @name createLoan
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{readerId}}, "copyCode": "{{availableCopyId}}", "note": "QA TC-LOAN-001" }
+
+###
+# TC-LOAN-001 — kiểm tra statusHistory
+# @name loanDetail
+GET {{api}}/loans/{{newLoanId}}
+Authorization: Bearer {{libToken}}
+
+###
+# TC-LOAN-002 — expect 409
+# @name loanCopyNotAvailable
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{readerId}}, "copyCode": "{{loanedCopyId}}" }
+
+###
+# TC-LOAN-003 — expect 409
+# @name loanOverLimit
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{readerAtLimitId}}, "copyCode": "{{availableCopyId}}" }
+
+###
+# TC-LOAN-004 — expect 409 (theo OQ-02)
+# @name loanExpiredMembership
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{readerExpiredMembershipId}}, "copyCode": "{{availableCopyId}}" }
+
+###
+# TC-LOAN-005 — expect 409
+# @name loanWithUnpaidPenalty
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{readerWithUnpaidId}}, "copyCode": "{{availableCopyId}}" }
+
+###
+# TC-LOAN-006 — expect 409
+# @name loanDamagedCopy
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": {{readerId}}, "copyCode": "{{damagedCopyId}}" }
+
+###
+# TC-LOAN-007 — expect 404/400, không 500
+# @name loanNotFoundRefs
+POST {{api}}/loans
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "readerId": 999999, "copyCode": "NOTEXIST-9999" }
+
+###
+# TC-REN-001 — expect 200, dueDate +7d, renewalCount 1, status Renewed
+# @name renewOk
+POST {{api}}/loans/{{newLoanId}}/renew
+Authorization: Bearer {{libToken}}
+
+###
+# TC-REN-006 — expect 409 (vượt MAX_RENEW)
+# @name renewOverMax
+POST {{api}}/loans/{{loanMaxRenewedId}}/renew
+Authorization: Bearer {{libToken}}
+
+###
+# TC-REN-002 — expect 409
+# @name renewOverdue
+POST {{api}}/loans/{{overdueLoanId}}/renew
+Authorization: Bearer {{libToken}}
+
+###
+# TC-REN-003 — expect 409
+# @name renewWithQueue
+POST {{api}}/loans/{{loanWithQueueId}}/renew
+Authorization: Bearer {{libToken}}
+
+###
+# TC-REN-004 — expect 409
+# @name renewWithReadyForPickup
+POST {{api}}/loans/{{loanWithReadyForPickupId}}/renew
+Authorization: Bearer {{libToken}}
+
+###
+# TC-REN-005 — expect 200
+# @name renewAfterCancelled
+POST {{api}}/loans/{{loanAfterCancelledId}}/renew
+Authorization: Bearer {{libToken}}
+
+###
+# TC-REN-007 — expect 200
+# @name renewSelf
+POST {{api}}/loans/{{reader1LoanId}}/renew
+Authorization: Bearer {{r1Token}}
+
+###
+# TC-RET-001 — expect 200, copyStatus Available, penaltyAmount 0
+# @name returnOnTime
+POST {{api}}/loans/{{newLoanId}}/return
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "conditionOnReturn": "GOOD", "notes": "Good" }
+
+###
+# TC-RET-002 — expect 409
+# @name returnTwice
+POST {{api}}/loans/{{newLoanId}}/return
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "conditionOnReturn": "GOOD", "notes": "Good" }
+
+###
+# TC-RET-003 — trễ 3 ngày lịch: expect 200, penaltyAmount 15000, history có đúng 1 "-> Overdue"
+# @name returnLate
+POST {{api}}/loans/{{lateLoanId}}/return
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "conditionOnReturn": "GOOD", "notes": "Late return QA" }
+
+###
+# @name listLoansOverdue
+GET {{api}}/loans?status=Overdue&page=0&size=20
+Authorization: Bearer {{libToken}}

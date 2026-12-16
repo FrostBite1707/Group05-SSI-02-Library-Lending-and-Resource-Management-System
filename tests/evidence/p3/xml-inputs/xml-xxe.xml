@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE LibraryCatalog [<!ENTITY xxe SYSTEM "file:///C:/Windows/win.ini">]>
+<LibraryCatalog xmlns="urn:ssi02:library-catalog:v1">
+  <Publication>
+    <ISBN>9799270198715</ISBN>
+    <Title>QA XXE 1215155428 &xxe;</Title>
+    <Authors><Author>QA Author</Author></Authors>
+    <Category>QA XML</Category>
+    <Publisher>QA XML Pub</Publisher>
+    <Year>2020</Year>
+    <Copies><Copy code="QAXXE1215155428" status="Available" /></Copies>
+  </Publication>
+</LibraryCatalog>

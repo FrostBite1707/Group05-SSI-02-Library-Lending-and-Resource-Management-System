@@ -1,0 +1,1736 @@
+{
+  "meta": {
+    "run": "1215155635",
+    "base": "http://localhost:5204",
+    "sql": true,
+    "rounds": 5,
+    "finishedUtc": "2026-12-15T15:57:29.451832+00:00",
+    "durationSec": 51.1,
+    "httpRequests": 456,
+    "summary": {
+      "Pass": 97,
+      "Fail": 3,
+      "Blocked": 0
+    }
+  },
+  "results": [
+    {
+      "id": "TC-SMK-001",
+      "title": "GET /health",
+      "expected": "200 Healthy",
+      "actual": "200 Healthy/Connected",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "status": "Healthy"
+        }
+      }
+    },
+    {
+      "id": "TC-SMK-002",
+      "title": "Swagger UI",
+      "expected": "200",
+      "actual": "200",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-SMK-003",
+      "title": "__EFMigrationsHistory",
+      "expected": ">= 1 migration",
+      "actual": "2 migration",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-SMK-004",
+      "title": "Schema: bảng, filtered unique index, LoanStatusHistory",
+      "expected": ">=15 bảng; filtered unique loans(copy_id); unique returns(loan_id); có bảng LoanStatusHistory",
+      "actual": "18 bảng; index=['IX_loans_copy_id', 'IX_loans_reservation_id', 'IX_payments_reference_no', 'IX_returns_loan_id']; bảng status history=1",
+      "result": "Pass",
+      "note": "",
+      "evidence": [
+        {
+          "name": "IX_loans_copy_id",
+          "filter_definition": "([status]='ACTIVE')"
+        },
+        {
+          "name": "IX_loans_reservation_id",
+          "filter_definition": "([reservation_id] IS NOT NULL)"
+        },
+        {
+          "name": "IX_payments_reference_no",
+          "filter_definition": "([reference_no] IS NOT NULL)"
+        },
+        {
+          "name": "IX_returns_loan_id",
+          "filter_definition": null
+        }
+      ]
+    },
+    {
+      "id": "TC-SMK-005",
+      "title": "Seed data nhất quán (SQL)",
+      "expected": "0 vi phạm ở mọi kiểm tra",
+      "actual": "{\"renewal_last_vs_due\": 0, \"renewal_count_mismatch\": 0, \"on_loan_without_active_loan\": 0, \"on_hold_without_ready_reservation\": 0, \"active_loan_copy_not_on_loan\": 0}",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "renewal_last_vs_due": 0,
+        "renewal_count_mismatch": 0,
+        "on_loan_without_active_loan": 0,
+        "on_hold_without_ready_reservation": 0,
+        "active_loan_copy_not_on_loan": 0
+      }
+    },
+    {
+      "id": "TC-SMK-006",
+      "title": "Đăng nhập 4 demo accounts",
+      "expected": "4 x 200, role đúng",
+      "actual": "{\"admin\": \"ADMINISTRATOR\", \"librarian\": \"LIBRARIAN\", \"manager\": \"LIBRARY_MANAGER\", \"reader\": \"READER\"}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-AUTH-001",
+      "title": "Login librarian",
+      "expected": "200 + accessToken, role LIBRARIAN, readerId null",
+      "actual": "200 role=LIBRARIAN readerId=None",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-AUTH-002",
+      "title": "Sai mật khẩu",
+      "expected": "401",
+      "actual": "401 INVALID_CREDENTIALS",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 401,
+        "body": {
+          "status": 401,
+          "code": "INVALID_CREDENTIALS",
+          "message": "Invalid username or password.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-AUTH-003",
+      "title": "Thiếu password",
+      "expected": "400 + fieldErrors",
+      "actual": "400 VALIDATION_FAILED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 400,
+        "body": {
+          "status": 400,
+          "code": "VALIDATION_FAILED",
+          "message": "One or more validation errors occurred.",
+          "fieldErrors": [
+            {
+              "field": "password",
+              "message": "The Password field is required."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "TC-AUTH-004",
+      "title": "GET /auth/me",
+      "expected": "200",
+      "actual": "200",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-AUTH-005",
+      "title": "Register kèm role=ADMINISTRATOR",
+      "expected": "201, role READER, có readerId",
+      "actual": "201 role=READER readerId=7",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "accessToken": "<REDACTED>",
+          "token": "<REDACTED>",
+          "tokenType": "<REDACTED>",
+          "expiresIn": 28800,
+          "user": {
+            "userId": 8,
+            "id": 8,
+            "username": "qareg1215155635",
+            "fullName": "QA Register",
+            "email": "qareg1215155635@qa.local",
+            "roleName": "READER",
+            "role": "READER",
+            "readerId": 7,
+            "isActive": true,
+            "createdAt": "2026-12-15T15:56:45.8440002Z",
+            "lastLoginAt": "2026-12-15T15:56:45.8440002Z"
+          }
+        }
+      }
+    },
+    {
+      "id": "TC-AUTH-006",
+      "title": "Register trùng username",
+      "expected": "409",
+      "actual": "409 DUPLICATE_USERNAME",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "DUPLICATE_USERNAME",
+          "message": "Username 'qareg1215155635' is already taken.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-AUTH-007",
+      "title": "Độc giả vừa tự đăng ký mượn sách ngay",
+      "expected": "201 (có membership ACTIVE Standard tự tạo)",
+      "actual": "201",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "ACTIVE"
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-001",
+      "title": "Không có token",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 401,
+        "body": {
+          "status": 401,
+          "code": "UNAUTHORIZED",
+          "message": "Authentication is required or the access token is invalid.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-002",
+      "title": "JWT tự ký bằng secret mẫu .env.example",
+      "expected": "401",
+      "actual": "401 UNAUTHORIZED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 401,
+        "body": {
+          "status": 401,
+          "code": "UNAUTHORIZED",
+          "message": "Authentication is required or the access token is invalid.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-003",
+      "title": "Token hỏng",
+      "expected": "401 (không 500)",
+      "actual": "401 UNAUTHORIZED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 401,
+        "body": {
+          "status": 401,
+          "code": "UNAUTHORIZED",
+          "message": "Authentication is required or the access token is invalid.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-005",
+      "title": "Librarian GET /users",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 403,
+        "body": {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "message": "You do not have permission to perform this action.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-018",
+      "title": "LibraryManager GET /users (contract main 32412fc: được đọc) / PUT status",
+      "expected": "200 / 403",
+      "actual": "200 / 403 FORBIDDEN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 403,
+        "body": {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "message": "You do not have permission to perform this action.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-006",
+      "title": "Admin xem/khóa/mở khóa user",
+      "expected": "GET 200; khóa 200; token cũ của user bị khóa -> 401; mở khóa 200",
+      "actual": "GET 200; khóa 200; token cũ 401; mở khóa 200",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-SEC-007",
+      "title": "LibraryManager renew",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 403,
+        "body": {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "message": "You do not have permission to perform this action.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-008",
+      "title": "LibraryManager tạo reservation",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 403,
+        "body": {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "message": "You do not have permission to perform this action.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-009",
+      "title": "Librarian/Reader waive",
+      "expected": "403 / 403",
+      "actual": "403 / 403",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-SEC-010",
+      "title": "Reader gọi chức năng nhân viên",
+      "expected": "tất cả 403",
+      "actual": "{\"POST /books\": 403, \"POST /loans\": 403, \"POST payments\": 403, \"GET /reports/dashboard\": 403, \"GET /dashboard/summary\": 403}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-SEC-011",
+      "title": "LibraryManager gọi chức năng thủ thư",
+      "expected": "tất cả 403",
+      "actual": "{\"POST /books\": 403, \"POST /loans\": 403, \"POST /xml/catalog/import\": 403}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-SEC-012",
+      "title": "Reader xem hồ sơ reader khác",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 403,
+        "body": {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "message": "Readers can only view their own profile.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-013",
+      "title": "Reader xem/gia hạn loan của reader khác",
+      "expected": "403 / 403",
+      "actual": "403 / 403",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-SEC-014",
+      "title": "Reader hủy reservation của reader khác",
+      "expected": "403",
+      "actual": "403 FORBIDDEN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 403,
+        "body": {
+          "status": 403,
+          "code": "FORBIDDEN",
+          "message": "You can only access your own records.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-015",
+      "title": "Reader lọc loans/penalties của reader khác",
+      "expected": "chỉ trả dữ liệu của chính mình",
+      "actual": "loans owners=[1], penalties owners=[1], me=1",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-SEC-016",
+      "title": "Reader đặt trước với readerId người khác",
+      "expected": "201 gắn với chính mình hoặc 403",
+      "actual": "201 owner=1",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "PENDING"
+        }
+      }
+    },
+    {
+      "id": "TC-SEC-019",
+      "title": "Admin đổi role/status user khác; chặn tự hạ quyền & tự khóa",
+      "expected": "201; 200 LIBRARY_MANAGER; 200; 401; 403; 409; 409; admin vẫn 200 ADMINISTRATOR",
+      "actual": "{\"create\": 201, \"role->MANAGER\": \"200 LIBRARY_MANAGER\", \"status->inactive\": 200, \"token cũ sau khóa\": 401, \"librarian đổi role\": 403, \"tự hạ quyền\": \"409 SELF_ROLE_CHANGE_FORBIDDEN\", \"tự khóa\": \"409 SELF_DEACTIVATION_FORBIDDEN\", \"admin sau đó /me\": \"200 ADMINISTRATOR\"}",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-CAT-001",
+      "title": "Search books có phân trang",
+      "expected": "200 + items/page/size/totalItems/totalPages",
+      "actual": "200 keys=['items', 'page', 'pageSize', 'size', 'totalItems', 'totalPages']",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-CAT-002",
+      "title": "Lọc categoryId + availableOnly",
+      "expected": "mọi item có availableCopies > 0",
+      "actual": "200, 1 item",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-CAT-003",
+      "title": "size=101",
+      "expected": "400",
+      "actual": "400 VALIDATION_FAILED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 400,
+        "body": {
+          "status": 400,
+          "code": "VALIDATION_FAILED",
+          "message": "One or more validation errors occurred.",
+          "fieldErrors": [
+            {
+              "field": "size",
+              "message": "The field Size must be between 1 and 100."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-016",
+      "title": "Book không tồn tại",
+      "expected": "404",
+      "actual": "404 BOOK_NOT_FOUND",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 404,
+        "body": {
+          "status": 404,
+          "code": "BOOK_NOT_FOUND",
+          "message": "Book 999999999 was not found.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-014",
+      "title": "CRUD Authors/Publishers/Categories",
+      "expected": "POST 201 + Location; PUT 200; DELETE 204",
+      "actual": "POST 201/201/201 Location=True; PUT 200; DELETE 204/204/204",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-CAT-004",
+      "title": "Tạo book",
+      "expected": "201 + Location",
+      "actual": "201 Location=http://localhost:5204/api/books/7317",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "bookId": 7317,
+          "id": 7317,
+          "isbn": "9790117773584",
+          "title": "QA CAT 1215155635",
+          "subtitle": null,
+          "publisher": {
+            "publisherId": 1528,
+            "id": 1528,
+            "name": "QA Publisher 1215155635",
+            "country": null,
+            "website": null
+          },
+          "publisherId": 1528,
+          "publisherName": "QA Publisher 1215155635"
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-005",
+      "title": "Trùng ISBN",
+      "expected": "409",
+      "actual": "409 DUPLICATE_ISBN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "DUPLICATE_ISBN",
+          "message": "A book with ISBN '9790117773584' already exists.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-006",
+      "title": "ISBN '1234'",
+      "expected": "400, không tạo bản ghi",
+      "actual": "400 VALIDATION_FAILED; books 7317->7317",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 400,
+        "body": {
+          "status": 400,
+          "code": "VALIDATION_FAILED",
+          "message": "One or more validation errors occurred.",
+          "fieldErrors": [
+            {
+              "field": "isbn",
+              "message": "ISBN must be exactly 13 digits with a valid ISBN-13 checksum."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-007",
+      "title": "authorIds không tồn tại",
+      "expected": "400",
+      "actual": "404 AUTHOR_NOT_FOUND",
+      "result": "Fail",
+      "note": "",
+      "evidence": {
+        "status": 404,
+        "body": {
+          "status": 404,
+          "code": "AUTHOR_NOT_FOUND",
+          "message": "One or more specified authors were not found.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-008",
+      "title": "authorIds rỗng / categoryId không tồn tại",
+      "expected": "400 / 400",
+      "actual": "400 VALIDATION_FAILED / 404 CATEGORY_NOT_FOUND",
+      "result": "Fail",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-CAT-009",
+      "title": "Cập nhật book",
+      "expected": "200",
+      "actual": "200",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-CAT-012",
+      "title": "Thêm copy",
+      "expected": "201 + Location",
+      "actual": "201 Location=http://localhost:5204/api/copies/29",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "AVAILABLE"
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-013",
+      "title": "Trùng copyCode",
+      "expected": "409",
+      "actual": "409 DUPLICATE_COPY_CODE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "DUPLICATE_COPY_CODE",
+          "message": "Copy code 'QA1215155635-C11' already exists.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-015",
+      "title": "Xóa category đang dùng",
+      "expected": "409",
+      "actual": "409 CATEGORY_IN_USE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "CATEGORY_IN_USE",
+          "message": "Cannot delete category because books reference it.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-010",
+      "title": "Xóa book có copy đang mượn",
+      "expected": "409",
+      "actual": "409 BOOK_IN_USE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "BOOK_IN_USE",
+          "message": "Cannot delete book because copies or reservations reference it.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-CAT-011",
+      "title": "Xóa book không có copy",
+      "expected": "204, GET sau đó 404",
+      "actual": "204, GET 404",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RDR-001",
+      "title": "Danh sách readers",
+      "expected": "200 paged",
+      "actual": "200",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RDR-002",
+      "title": "Tạo reader",
+      "expected": "201 + Location",
+      "actual": "201 Location=http://localhost:5204/api/readers/10",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "ACTIVE"
+        }
+      }
+    },
+    {
+      "id": "TC-RDR-003",
+      "title": "Trùng email reader",
+      "expected": "409",
+      "actual": "409 DUPLICATE_EMAIL",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "DUPLICATE_EMAIL",
+          "message": "A reader with email 'qardr1215155635@qa.local' already exists.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-RDR-004",
+      "title": "Cập nhật reader",
+      "expected": "200",
+      "actual": "200",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "status": "ACTIVE"
+        }
+      }
+    },
+    {
+      "id": "TC-RDR-005",
+      "title": "Gia hạn/cấp membership Premium",
+      "expected": "201 + Location (contract)",
+      "actual": "201 Location=http://localhost:5204/api/readers/10",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "ACTIVE"
+        }
+      }
+    },
+    {
+      "id": "TC-RDR-006",
+      "title": "Xóa reader còn loan mở",
+      "expected": "409",
+      "actual": "409 READER_IN_USE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "READER_IN_USE",
+          "message": "Cannot delete reader with historical loans, reservations, or penalties; change status to CLOSED instead.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-RDR-007",
+      "title": "Email sai + thiếu fullName",
+      "expected": "400 + fieldErrors camelCase",
+      "actual": "400 VALIDATION_FAILED fields=['email', 'fullName']",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 400,
+        "body": {
+          "status": 400,
+          "code": "VALIDATION_FAILED",
+          "message": "One or more validation errors occurred.",
+          "fieldErrors": [
+            {
+              "field": "email",
+              "message": "The Email field is not a valid e-mail address."
+            },
+            {
+              "field": "fullName",
+              "message": "The FullName field is required."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "TC-LOAN-001",
+      "title": "Tạo loan hợp lệ",
+      "expected": "201 + Location, ACTIVE, dueDate = hôm nay + 14, copy ON_LOAN",
+      "actual": "201 Location=True status=ACTIVE due=2026-12-29 copy=ON_LOAN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "ACTIVE"
+        }
+      }
+    },
+    {
+      "id": "TC-LOAN-002",
+      "title": "Mượn copy đang ON_LOAN",
+      "expected": "409",
+      "actual": "409 COPY_NOT_AVAILABLE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "COPY_NOT_AVAILABLE",
+          "message": "Copy 'QA1215155635-020' is currently ON_LOAN and cannot be borrowed.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-LOAN-003",
+      "title": "Standard đủ 5 loan, mượn cuốn 6",
+      "expected": "5 x 201 rồi 409 BORROW_LIMIT_EXCEEDED",
+      "actual": "[201, 201, 201, 201, 201] -> 409 BORROW_LIMIT_EXCEEDED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "BORROW_LIMIT_EXCEEDED",
+          "message": "Reader has reached the maximum of 5 active loans.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-LOAN-004",
+      "title": "Thẻ hết hạn (hôm qua)",
+      "expected": "409",
+      "actual": "409 MEMBERSHIP_EXPIRED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "MEMBERSHIP_EXPIRED",
+          "message": "Reader does not have an active, valid membership.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-RET-003",
+      "title": "Trả trễ 12 ngày (Standard 1.00/ngày, trần 25)",
+      "expected": "200, penalty OVERDUE amount = 12.00, UNPAID",
+      "actual": "200 daysOverdue=12 penalty=12.0 UNPAID",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "message": "Loan returned successfully."
+        }
+      }
+    },
+    {
+      "id": "TC-LOAN-005",
+      "title": "Có phạt chưa trả >= ngưỡng (12 >= 10)",
+      "expected": "409 UNPAID_PENALTIES_BLOCKED",
+      "actual": "409 UNPAID_PENALTIES_BLOCKED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "UNPAID_PENALTIES_BLOCKED",
+          "message": "Unpaid penalties (12.00) meet or exceed the block threshold (10.00).",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-LOAN-006",
+      "title": "Mượn copy DAMAGED",
+      "expected": "409",
+      "actual": "set DAMAGED 200; loan 409 COPY_NOT_AVAILABLE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "COPY_NOT_AVAILABLE",
+          "message": "Copy 'QA1215155635-022' is currently DAMAGED and cannot be borrowed.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-LOAN-007",
+      "title": "readerId không tồn tại",
+      "expected": "404/400 (không 500)",
+      "actual": "404 READER_NOT_FOUND",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 404,
+        "body": {
+          "status": 404,
+          "code": "READER_NOT_FOUND",
+          "message": "Specified reader was not found.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-REN-001",
+      "title": "Gia hạn hợp lệ",
+      "expected": "200, newDueDate = dueDate + 7, renewalNumber 1",
+      "actual": "200 prev=2026-12-29 new=2027-01-05 n=1",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "renewalId": 3,
+          "loanId": 17,
+          "renewalNumber": 1,
+          "previousDueDate": "2026-12-29",
+          "newDueDate": "2027-01-05",
+          "renewedAt": "2026-12-15T15:56:54.9165073Z",
+          "processedBy": {
+            "userId": 2,
+            "fullName": "Head Librarian"
+          },
+          "renewalsRemaining": 1
+        }
+      }
+    },
+    {
+      "id": "TC-REN-006",
+      "title": "Vượt số lần gia hạn (Standard max 2)",
+      "expected": "lần 2: 200, lần 3: 409 MAX_RENEWALS_REACHED",
+      "actual": "200 / 409 MAX_RENEWALS_REACHED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "MAX_RENEWALS_REACHED",
+          "message": "Maximum renewals (2) reached for this loan.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-REN-002",
+      "title": "Gia hạn loan quá hạn 1 ngày",
+      "expected": "409 RENEWAL_BLOCKED_OVERDUE",
+      "actual": "409 RENEWAL_BLOCKED_OVERDUE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "RENEWAL_BLOCKED_OVERDUE",
+          "message": "Overdue loans cannot be renewed.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-RET-001",
+      "title": "Trả đúng hạn",
+      "expected": "200, không penalty, copy AVAILABLE",
+      "actual": "200 penalty=None copy=AVAILABLE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "message": "Loan returned successfully."
+        }
+      }
+    },
+    {
+      "id": "TC-RET-002",
+      "title": "Trả lần 2",
+      "expected": "409",
+      "actual": "409 LOAN_ALREADY_CLOSED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "LOAN_ALREADY_CLOSED",
+          "message": "Loan 17 is already RETURNED.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-RET-004",
+      "title": "GET /loans/{id} có statusHistory (REQ-HIST)",
+      "expected": "statusHistory theo thứ tự ACTIVE -> (RENEWED) -> RETURNED",
+      "actual": "chain=['ACTIVE', 'RENEWED', 'RENEWED', 'RETURNED']",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-RES-001",
+      "title": "Đặt trước khi hết copy",
+      "expected": "201 + Location, PENDING, queuePosition 1",
+      "actual": "201 PENDING q=1 Location=True",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "PENDING"
+        }
+      }
+    },
+    {
+      "id": "TC-RES-002",
+      "title": "Người thứ 2 đặt trước",
+      "expected": "201, queuePosition 2",
+      "actual": "201 q=2",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "PENDING"
+        }
+      }
+    },
+    {
+      "id": "TC-RES-006",
+      "title": "Đặt trước trùng",
+      "expected": "409",
+      "actual": "409 DUPLICATE_RESERVATION",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "DUPLICATE_RESERVATION",
+          "message": "Reader already has an active reservation for this title.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-REN-003",
+      "title": "Gia hạn khi có reservation PENDING của người khác",
+      "expected": "409 RENEWAL_BLOCKED_RESERVED",
+      "actual": "409 RENEWAL_BLOCKED_RESERVED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "RENEWAL_BLOCKED_RESERVED",
+          "message": "This title has a pending reservation from another reader.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-RES-003",
+      "title": "Trả sách -> giữ cho người đầu hàng đợi",
+      "expected": "copy ON_HOLD; R1 READY + assignedCopy + holdExpiresAt; R2 PENDING",
+      "actual": "copy=ON_HOLD; R1=READY copy=QA1215155635-044 hold=2026-12-18T15:56:56.1400797; R2=PENDING",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "message": "Loan returned successfully."
+        }
+      }
+    },
+    {
+      "id": "TC-RES-004",
+      "title": "Người khác mượn copy đang giữ",
+      "expected": "409",
+      "actual": "409 COPY_NOT_AVAILABLE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "COPY_NOT_AVAILABLE",
+          "message": "Copy 'QA1215155635-044' is currently on hold for another reader.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-INV-002",
+      "title": "Đổi trạng thái thủ công copy ON_HOLD",
+      "expected": "409",
+      "actual": "409 COPY_ON_HOLD",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "COPY_ON_HOLD",
+          "message": "Cannot manually change status while copy is ON_HOLD for a reservation.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-INV-005",
+      "title": "Hủy READY khi còn người PENDING",
+      "expected": "R2 -> READY nhận copy; copy vẫn ON_HOLD",
+      "actual": "cancel 200; R2=READY copy=QA1215155635-044; copyStatus=ON_HOLD",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "status": "CANCELLED"
+        }
+      }
+    },
+    {
+      "id": "TC-REN-004",
+      "title": "Gia hạn khi người khác có reservation READY",
+      "expected": "409 (BR-04: Pending hoặc ReadyForPickup)",
+      "actual": "reservation=READY; renew 200",
+      "result": "Fail",
+      "note": "CirculationService.RenewLoanAsync chỉ kiểm tra PENDING, bỏ sót READY",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "renewalId": 5,
+          "loanId": 26,
+          "renewalNumber": 1,
+          "previousDueDate": "2026-12-29",
+          "newDueDate": "2027-01-05",
+          "renewedAt": "2026-12-15T15:56:56.6220034Z",
+          "processedBy": {
+            "userId": 2,
+            "fullName": "Head Librarian"
+          },
+          "renewalsRemaining": 1
+        }
+      }
+    },
+    {
+      "id": "TC-RES-005",
+      "title": "Chủ reservation mượn copy đang giữ",
+      "expected": "201, reservation FULFILLED, copy ON_LOAN",
+      "actual": "201 res=FULFILLED copy=ON_LOAN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "ACTIVE"
+        }
+      }
+    },
+    {
+      "id": "TC-RES-009",
+      "title": "Hủy reservation đã FULFILLED",
+      "expected": "409",
+      "actual": "409 RESERVATION_CANNOT_BE_CANCELLED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "RESERVATION_CANNOT_BE_CANCELLED",
+          "message": "Reservation in status FULFILLED cannot be cancelled.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-RES-008",
+      "title": "Hủy reservation PENDING",
+      "expected": "200, CANCELLED",
+      "actual": "200 CANCELLED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "status": "CANCELLED"
+        }
+      }
+    },
+    {
+      "id": "TC-REN-005",
+      "title": "Gia hạn sau khi reservation của người khác đã hủy",
+      "expected": "200",
+      "actual": "200",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "renewalId": 6,
+          "loanId": 26,
+          "renewalNumber": 2,
+          "previousDueDate": "2027-01-05",
+          "newDueDate": "2027-01-12",
+          "renewedAt": "2026-12-15T15:56:56.8400212Z",
+          "processedBy": {
+            "userId": 2,
+            "fullName": "Head Librarian"
+          },
+          "renewalsRemaining": 0
+        }
+      }
+    },
+    {
+      "id": "TC-RES-007",
+      "title": "Đặt trước khi còn copy AVAILABLE (OQ-05)",
+      "expected": "409 (thiết kế: mượn trực tiếp)",
+      "actual": "409 COPY_AVAILABLE_NO_RESERVATION",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "COPY_AVAILABLE_NO_RESERVATION",
+          "message": "An available copy already exists for this title; please borrow it directly.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-INV-006",
+      "title": "Hủy READY khi hàng đợi rỗng",
+      "expected": "200; copy -> AVAILABLE (không kẹt ON_HOLD)",
+      "actual": "200; copy=AVAILABLE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "status": "CANCELLED"
+        }
+      }
+    },
+    {
+      "id": "TC-INV-001",
+      "title": "Đổi trạng thái copy đang ON_LOAN",
+      "expected": "409",
+      "actual": "409 COPY_ON_LOAN",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 409,
+        "body": {
+          "status": 409,
+          "code": "COPY_ON_LOAN",
+          "message": "Cannot manually change status while copy is ON_LOAN; process a return instead.",
+          "fieldErrors": null
+        }
+      }
+    },
+    {
+      "id": "TC-INV-003",
+      "title": "Gán thủ công ON_LOAN / ON_HOLD",
+      "expected": "400 / 400",
+      "actual": "400 VALIDATION_FAILED / 400 VALIDATION_FAILED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 400,
+        "body": {
+          "status": 400,
+          "code": "VALIDATION_FAILED",
+          "message": "One or more validation errors occurred.",
+          "fieldErrors": [
+            {
+              "field": "status",
+              "message": "Copy status can only be manually changed to AVAILABLE, DAMAGED, LOST, or WITHDRAWN."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "TC-INV-004",
+      "title": "AVAILABLE -> DAMAGED -> AVAILABLE",
+      "expected": "200 / 200",
+      "actual": "200 / 200",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-REN-007",
+      "title": "Reader tự gia hạn loan của mình",
+      "expected": "200",
+      "actual": "200",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "renewalId": 7,
+          "loanId": 31,
+          "renewalNumber": 1,
+          "previousDueDate": "2026-12-29",
+          "newDueDate": "2027-01-05",
+          "renewedAt": "2026-12-15T15:56:57.5190431Z",
+          "processedBy": {
+            "userId": 11,
+            "fullName": "QA Reader 1215155635-63"
+          },
+          "renewalsRemaining": 1
+        }
+      }
+    },
+    {
+      "id": "TC-PEN-001",
+      "title": "Danh sách penalties",
+      "expected": "200 paged, có penalty UNPAID",
+      "actual": "200 total=6",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-PEN-002",
+      "title": "Trả thiếu (5/12) và trả thừa (20/12)",
+      "expected": "contract (main 32412fc) cho trả từng phần: 201 PARTIALLY_PAID / thừa 400",
+      "actual": "thiếu 201 (PARTIALLY_PAID) / thừa 400 PAYMENT_EXCEEDS_BALANCE",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "penaltyStatus": "PARTIALLY_PAID",
+          "remainingBalance": 7.0,
+          "paymentId": 3,
+          "penaltyId": 6,
+          "amount": 5,
+          "paymentMethod": "CASH",
+          "paymentDate": "2026-12-15T15:56:57.6810748Z",
+          "referenceNo": null
+        }
+      }
+    },
+    {
+      "id": "TC-PEN-003",
+      "title": "Thanh toán đủ phần còn lại",
+      "expected": "200/201, penaltyStatus PAID",
+      "actual": "201 PAID remaining=0",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "penaltyStatus": "PAID",
+          "remainingBalance": 0,
+          "paymentId": 4,
+          "penaltyId": 6,
+          "amount": 7.0,
+          "paymentMethod": "CASH",
+          "paymentDate": "2026-12-15T15:56:57.7135238Z",
+          "referenceNo": null
+        }
+      }
+    },
+    {
+      "id": "TC-PEN-004",
+      "title": "Thanh toán lại / waive penalty đã PAID",
+      "expected": "409 / 409",
+      "actual": "409 PENALTY_ALREADY_SETTLED / 409 PENALTY_ALREADY_SETTLED",
+      "result": "Pass",
+      "note": "",
+      "evidence": null
+    },
+    {
+      "id": "TC-PEN-007",
+      "title": "Mượn lại sau khi đã thanh toán hết phạt",
+      "expected": "201",
+      "actual": "201",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 201,
+        "body": {
+          "status": "ACTIVE"
+        }
+      }
+    },
+    {
+      "id": "TC-PEN-006",
+      "title": "Waive thiếu lý do",
+      "expected": "400",
+      "actual": "400 VALIDATION_FAILED",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 400,
+        "body": {
+          "status": 400,
+          "code": "VALIDATION_FAILED",
+          "message": "One or more validation errors occurred.",
+          "fieldErrors": [
+            {
+              "field": "reason",
+              "message": "The Reason field is required."
+            },
+            {
+              "field": "reason",
+              "message": "The field Reason must be a string with a minimum length of 1 and a maximum length of 255."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "TC-PEN-005",
+      "title": "LibraryManager waive có lý do",
+      "expected": "200, WAIVED, lưu waiveReason, 0 payment",
+      "actual": "200 WAIVED reason=Miễn phạt lần đầu (QA) payments=0",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "status": 200,
+        "body": {
+          "status": "WAIVED"
+        }
+      }
+    },
+    {
+      "id": "TC-CONC-001",
+      "title": "2 POST /loans song song cùng 1 copy (x5)",
+      "expected": "mỗi lượt đúng 1x201 + 1x409; 1 loan mở",
+      "actual": "[[[201, 409], 1], [[201, 409], 1], [[201, 409], 1], [[201, 409], 1], [[201, 409], 1]]",
+      "result": "Pass",
+      "note": "",
+      "evidence": [
+        [
+          [
+            201,
+            409
+          ],
+          1
+        ],
+        [
+          [
+            201,
+            409
+          ],
+          1
+        ],
+        [
+          [
+            201,
+            409
+          ],
+          1
+        ],
+        [
+          [
+            201,
+            409
+          ],
+          1
+        ],
+        [
+          [
+            201,
+            409
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "id": "TC-CONC-002",
+      "title": "Còn 1 slot, 2 POST /loans song song 2 copy khác (x5)",
+      "expected": "mỗi lượt 1x201 + 1x409; tổng loan ACTIVE = 5 (MaxActiveLoans)",
+      "actual": "[[[201, 409], 5], [[201, 409], 5], [[201, 409], 5], [[201, 409], 5], [[201, 409], 5]]",
+      "result": "Pass",
+      "note": "",
+      "evidence": [
+        [
+          [
+            201,
+            409
+          ],
+          5
+        ],
+        [
+          [
+            201,
+            409
+          ],
+          5
+        ],
+        [
+          [
+            201,
+            409
+          ],
+          5
+        ],
+        [
+          [
+            201,
+            409
+          ],
+          5
+        ],
+        [
+          [
+            201,
+            409
+          ],
+          5
+        ]
+      ]
+    },
+    {
+      "id": "TC-CONC-003",
+      "title": "2 thanh toán đủ song song cùng penalty (x5)",
+      "expected": "1 thành công + 1x409; đúng 1 payment",
+      "actual": "[[[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], 1], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], 1], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], 1], [[\"409 PENALTY_ALREADY_SETTLED\", \"201\"], 1], [[\"409 PENALTY_ALREADY_SETTLED\", \"201\"], 1]]",
+      "result": "Pass",
+      "note": "",
+      "evidence": [
+        [
+          [
+            "201",
+            "409 PENALTY_ALREADY_SETTLED"
+          ],
+          1
+        ],
+        [
+          [
+            "201",
+            "409 PENALTY_ALREADY_SETTLED"
+          ],
+          1
+        ],
+        [
+          [
+            "201",
+            "409 PENALTY_ALREADY_SETTLED"
+          ],
+          1
+        ],
+        [
+          [
+            "409 PENALTY_ALREADY_SETTLED",
+            "201"
+          ],
+          1
+        ],
+        [
+          [
+            "409 PENALTY_ALREADY_SETTLED",
+            "201"
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "id": "TC-CONC-004",
+      "title": "Pay và Waive song song (x5)",
+      "expected": "1 thành công + 1x409; PAID có 1 payment HOẶC WAIVED có 0",
+      "actual": "[[[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true], [[\"201\", \"409 PENALTY_ALREADY_SETTLED\"], {\"status\": \"PAID\", \"amount_paid\": 3.0, \"pays\": 1}, true]]",
+      "result": "Pass",
+      "note": "",
+      "evidence": [
+        [
+          [
+            "201",
+            "409 PENALTY_ALREADY_SETTLED"
+          ],
+          {
+            "status": "PAID",
+            "amount_paid": 3.0,
+            "pays": 1
+          },
+          true
+        ],
+        [
+          [
+            "201",
+            "409 PENALTY_ALREADY_SETTLED"
+          ],
+          {
+            "status": "PAID",
+            "amount_paid": 3.0,
+            "pays": 1
+          },
+          true
+        ],
+        [
+          [
+            "201",
+            "409 PENALTY_ALREADY_SETTLED"
+          ],
+          {
+            "status": "PAID",
+            "amount_paid": 3.0,
+            "pays": 1
+          },
+          true
+        ],
+        [
+          [
+            "201",
+            "409 PENALTY_ALREADY_SETTLED"
+          ],
+          {
+            "status": "PAID",
+            "amount_paid": 3.0,
+            "pays": 1
+          },
+          true
+        ],
+        [
+          [
+            "201",
+            "409 PENALTY_ALREADY_SETTLED"
+          ],
+          {
+            "status": "PAID",
+            "amount_paid": 3.0,
+            "pays": 1
+          },
+          true
+        ]
+      ]
+    },
+    {
+      "id": "TC-CONC-005",
+      "title": "2 POST /return song song cùng loan (x5)",
+      "expected": "1x200 + 1x409; đúng 1 return",
+      "actual": "[[[200, 409], 1], [[200, 409], 1], [[200, 409], 1], [[200, 409], 1], [[200, 409], 1]]",
+      "result": "Pass",
+      "note": "",
+      "evidence": [
+        [
+          [
+            200,
+            409
+          ],
+          1
+        ],
+        [
+          [
+            200,
+            409
+          ],
+          1
+        ],
+        [
+          [
+            200,
+            409
+          ],
+          1
+        ],
+        [
+          [
+            200,
+            409
+          ],
+          1
+        ],
+        [
+          [
+            200,
+            409
+          ],
+          1
+        ]
+      ]
+    },
+    {
+      "id": "TC-INV-008",
+      "title": "Bất biến toàn DB sau khi chạy P2 (SQL)",
+      "expected": "0 ở mọi kiểm tra",
+      "actual": "{\"on_hold_without_ready\": 0, \"on_loan_without_active_loan\": 0, \"copy_with_2_active_loans\": 0, \"penalty_multi_payment_full\": 0, \"readers_over_limit\": 0}",
+      "result": "Pass",
+      "note": "",
+      "evidence": {
+        "on_hold_without_ready": 0,
+        "on_loan_without_active_loan": 0,
+        "copy_with_2_active_loans": 0,
+        "penalty_multi_payment_full": 0,
+        "readers_over_limit": 0
+      }
+    },
+    {
+      "id": "TC-SEC-017",
+      "title": "Không lộ stack trace/SQL trong body lỗi",
+      "expected": "0 response lỗi chứa stack/SQL",
+      "actual": "0 / 90 response lỗi",
+      "result": "Pass",
+      "note": "",
+      "evidence": []
+    }
+  ]
+}
