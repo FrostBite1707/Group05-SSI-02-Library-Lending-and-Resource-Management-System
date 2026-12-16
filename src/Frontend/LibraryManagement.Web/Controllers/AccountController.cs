@@ -1,3 +1,4 @@
+using LibraryManagement.Web.Filters;
 using LibraryManagement.Web.Models;
 using LibraryManagement.Web.Services;
 using Microsoft.AspNetCore.Mvc;
@@ -7,10 +8,12 @@ namespace LibraryManagement.Web.Controllers;
 public class AccountController : Controller
 {
     private readonly IAuthService _authService;
+    private readonly IApiClient _apiClient;
 
-    public AccountController(IAuthService authService)
+    public AccountController(IAuthService authService, IApiClient apiClient)
     {
         _authService = authService;
+        _apiClient = apiClient;
     }
 
     [HttpGet]
@@ -130,6 +133,49 @@ public class AccountController : Controller
         _authService.Logout();
         TempData["SuccessMessage"] = "You have been signed out.";
         return RedirectToAction(nameof(Login));
+    }
+
+    [HttpGet]
+    [RequireRole("Administrator", "Librarian", "LibraryManager", "Reader")]
+    public async Task<IActionResult> Profile(CancellationToken cancellationToken)
+    {
+        var sessionUser = _authService.GetCurrentUser();
+        var vm = new ProfileViewModel
+        {
+            SessionUser = sessionUser
+        };
+
+        try
+        {
+            vm.User = await _apiClient.GetAsync<UserDto>("auth/me", cancellationToken);
+
+            // Load linked reader profile when the account has a ReaderId.
+            if (vm.User?.ReaderId.HasValue == true || sessionUser.ReaderId.HasValue)
+            {
+                try
+                {
+                    vm.Reader = await _apiClient.GetAsync<ReaderDto>("readers/me", cancellationToken);
+                }
+                catch (ApiException)
+                {
+                    // Non-fatal if the account has no linked reader profile.
+                }
+            }
+        }
+        catch (ApiException ex)
+        {
+            vm.ErrorMessage = ex.Error.DisplayMessage;
+        }
+        catch (HttpRequestException)
+        {
+            vm.ErrorMessage = "Unable to reach the Backend API server. Please try again later.";
+        }
+        catch (TaskCanceledException)
+        {
+            vm.ErrorMessage = "The Backend API request timed out. Please try again.";
+        }
+
+        return View(vm);
     }
 
     [HttpGet]

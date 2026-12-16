@@ -77,7 +77,13 @@
                         <td>
                             @if (!string.IsNullOrWhiteSpace(reader.EffectiveTier))
                             {
-                                <span class="badge bg-info text-dark">@reader.EffectiveTier</span>
+                                var tierClass = reader.EffectiveTier.Trim().ToUpperInvariant() switch
+                                {
+                                    "PREMIUM" => "badge-tier-premium",
+                                    "STUDENT" => "badge-tier-student",
+                                    _ => "badge-tier-standard"
+                                };
+                                <span class="badge @tierClass">@reader.EffectiveTier</span>
                             }
                             else
                             {

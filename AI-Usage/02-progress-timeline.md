@@ -322,3 +322,16 @@ Mỗi mục sử dụng AI đáng kể của các thành viên (**TV1**, **TV2**
 - **Implementation:** `tests/api-collection/run_api_tests.py`, `run_phase34_tests.py`, `run_local_e2e.py`; `tests/evidence/*`; `AI-Usage/01..07`; `plans/TV4-QA-DOCUMENTATION.md`, `plans/MASTER-ROADMAP.md`, `CHANGELOG.md`.
 - **Verification:** P2 run `1215155204` → 95/5, sau khi cập nhật expected theo contract mới run cuối 97/3; P3 run `1215155428` 30/6; P4 run `1215155333` 14/1/1; P5-local run `1215154544` 13/0/1; xUnit 45/45; `ruff check` + `ruff format --check` sạch.
 - **Reflection:** Một Fail sau khi code thay đổi có 3 nguồn khác nhau và phải tách bạch trước khi báo: bug thật (BUG-05), rule được đổi có chủ đích (waive reason `5→1`, Manager đọc `/users`, trả từng phần — cập nhật expected theo contract mới, ghi rõ lý do), và runner lỗi thời (marker màn hình phụ thuộc thứ tự sắp xếp). Ngược lại, bộ test xanh của nhóm chưa phủ `READY` nên không bắt được BUG-05.
+
+---
+
+## `AI-TV3-006` — Thiết kế & Tinh chỉnh Preview Giao diện Warm Academic Library (`2026-12-16`, `TV3`)
+
+- **Initial state:** Frontend `LibraryManagement.Web` đang dùng giao diện Bootstrap mặc định (xanh dương); TV3 muốn thử nghiệm phong cách mới (**Warm Academic Library**) trên nhánh riêng `feat/tv3-ui-redesign` ở dạng các trang preview liên kết nhau trước khi áp dụng thật vào Razor Views.
+- **AI action:** Đề xuất 3 phương án theme, tạo 4 trang preview HTML liên kết nhau (`preview-warm-academic.html`, `preview-books.html`, `preview-loans.html`, `preview-login.html`) và tinh chỉnh chi tiết theo từng phản hồi trực quan của TV3.
+- **AI output:** Bộ 4 trang preview sử dụng bảng màu kem/xanh rêu/vàng đồng (`#FAF7F2`, `#1F4E46`, `#B45309`), font `Newsreader` + `Inter` (`17px`), nút nổi 3D (`.btn-3d`), menu `pointerdown` chuyển trạng thái ngay khi ấn (kèm hoàn tác `pointerleave`/`pointercancel`), nút Home icon+chữ đổi màu tạm khi ấn, SVG minh họa thư viện, và error box đỏ toàn khung.
+- **Human evaluation:** TV3 kiểm tra từng chi tiết trên trình duyệt thực tế và yêu cầu sửa: đồng bộ màu 4 KPI box cùng chức năng, không để chữ trùng màu nền box, bỏ khung bao quanh tên/role, tăng kích thước badge trạng thái, chuyển nút role thành nút nổi 3D, hạ chiều cao nút header giữ tỉ lệ thanh điều hướng, và giữ nguyên code Frontend thật cho tới khi chốt hoàn toàn.
+- **Decision:** `Modified` — Điều chỉnh nhiều vòng trên bản preview theo đánh giá trực quan của TV3, giữ `src/Frontend/LibraryManagement.Web/` nguyên vẹn.
+- **Implementation:** Cập nhật nhánh `feat/tv3-ui-redesign` và 4 file preview HTML trong thư mục scratch; ghi nhận nhật ký `AI-TV3-006` vào `AI-Usage/`.
+- **Verification:** `Passed (Visual Browser Preview)` — TV3 mở và kiểm tra trực tiếp trên trình duyệt; `Pending` áp dụng vào `_Layout.cshtml`/`site.css` và build Docker.
+- **Reflection:** Việc dựng bộ preview HTML độc lập giúp tinh chỉnh nhanh chi tiết UI/UX (màu sắc, tương phản badge, hiệu ứng nút 3D) mà không phải rebuild container Docker sau mỗi lần thử nghiệm nhỏ.
