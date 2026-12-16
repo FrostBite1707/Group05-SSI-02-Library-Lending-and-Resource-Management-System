@@ -6,15 +6,8 @@
 <div class="row justify-content-center mt-4">
     <div class="col-12 col-sm-10 col-md-6 col-lg-4">
         <div class="card shadow-sm">
-            <div class="card-body p-4 p-md-5">
-                <div class="text-center mb-3">
-                    <svg viewBox="0 0 80 60" width="72" height="54" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Library Emblem">
-                        <rect x="6" y="6" width="68" height="48" rx="12" fill="#FAF7F2" stroke="#E7E0D3" stroke-width="2"/>
-                        <path d="M22 40 V20 C22 18 24 16 27 16 H39 V40 H27 C24 40 22 41 22 40 Z" fill="#1F4E46"/>
-                        <path d="M58 40 V20 C58 18 56 16 53 16 H41 V40 H53 C56 40 58 41 58 40 Z" fill="#B45309"/>
-                    </svg>
-                </div>
-                <h2 class="h3 mb-3 text-center text-forest">Sign In</h2>
+            <div class="card-body p-4">
+                <h2 class="h4 mb-3 text-center">Sign In</h2>
 
                 <form asp-action="Login" method="post" novalidate>
                     @Html.AntiForgeryToken()
