@@ -1,0 +1,635 @@
+{
+  "info": {
+    "_postman_id": "a7f3c8e1-2d4b-4b1e-9c7f-1a2b3c4d5e6f",
+    "name": "SSI-02 Library Lending & Resource Management System (Group 05)",
+    "description": "Complete Postman v2.1 API test collection covering Health, Auth, Users/RBAC, Catalog, Readers/Memberships, Loans/Returns/Renewals/StatusHistory, Reservations, Penalties/Payments, XML Import/Export, and Reports/Export.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:8080/api" },
+    { "key": "healthUrl", "value": "http://localhost:8080/health" },
+    { "key": "adminUser", "value": "admin" },
+    { "key": "adminPass", "value": "Admin@123456" },
+    { "key": "librarianUser", "value": "librarian" },
+    { "key": "librarianPass", "value": "Librarian@123" },
+    { "key": "managerUser", "value": "manager" },
+    { "key": "managerPass", "value": "Manager@123" },
+    { "key": "readerUser", "value": "reader1" },
+    { "key": "readerPass", "value": "Reader@123" },
+    { "key": "adminToken", "value": "" },
+    { "key": "librarianToken", "value": "" },
+    { "key": "managerToken", "value": "" },
+    { "key": "readerToken", "value": "" },
+    { "key": "bookId", "value": "1" },
+    { "key": "copyId", "value": "1" },
+    { "key": "copyCode", "value": "COPY-001" },
+    { "key": "readerId", "value": "1" },
+    { "key": "loanId", "value": "1" },
+    { "key": "reservationId", "value": "1" },
+    { "key": "penaltyId", "value": "1" },
+    { "key": "userId", "value": "2" },
+    { "key": "categoryId", "value": "1" }
+  ],
+  "item": [
+    {
+      "name": "1. Health",
+      "item": [
+        {
+          "name": "GET /api/health",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status 200 Healthy', () => {",
+                  "  pm.response.to.have.status(200);",
+                  "  pm.expect(pm.response.json().status).to.eql('Healthy');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/health"
+          }
+        }
+      ]
+    },
+    {
+      "name": "2. Auth",
+      "item": [
+        {
+          "name": "POST /api/auth/register (Reader + Auto Standard Membership)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"postman_reader01\",\n  \"email\": \"postman_reader01@library.local\",\n  \"password\": \"Password123!\",\n  \"fullName\": \"Postman Reader\",\n  \"phone\": \"0901234567\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/register"
+          }
+        },
+        {
+          "name": "POST /api/auth/login (Administrator)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('adminToken', j.accessToken || j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{adminUser}}\",\n  \"password\": \"{{adminPass}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "POST /api/auth/login (Librarian)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('librarianToken', j.accessToken || j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{librarianUser}}\",\n  \"password\": \"{{librarianPass}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "POST /api/auth/login (LibraryManager)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('managerToken', j.accessToken || j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{managerUser}}\",\n  \"password\": \"{{managerPass}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "POST /api/auth/login (Reader)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login 200', () => pm.response.to.have.status(200));",
+                  "const j = pm.response.json();",
+                  "pm.collectionVariables.set('readerToken', j.accessToken || j.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"{{readerUser}}\",\n  \"password\": \"{{readerPass}}\"\n}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          }
+        },
+        {
+          "name": "GET /api/auth/me",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. Users & RBAC",
+      "item": [
+        {
+          "name": "GET /api/users (Admin)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{adminToken}}" }],
+            "url": "{{baseUrl}}/users?page=1&pageSize=20"
+          }
+        },
+        {
+          "name": "POST /api/users (Admin Create Staff)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"staff_postman\",\n  \"fullName\": \"Staff Postman\",\n  \"email\": \"staff_postman@library.local\",\n  \"password\": \"Password123!\",\n  \"roleName\": \"LIBRARIAN\"\n}"
+            },
+            "url": "{{baseUrl}}/users"
+          }
+        },
+        {
+          "name": "PUT /api/users/:id/role (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"roleName\": \"LIBRARY_MANAGER\"\n}"
+            },
+            "url": "{{baseUrl}}/users/{{userId}}/role"
+          }
+        },
+        {
+          "name": "PUT /api/users/:id/status (Admin)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{adminToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isActive\": true\n}"
+            },
+            "url": "{{baseUrl}}/users/{{userId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "4. Catalog & Copies",
+      "item": [
+        {
+          "name": "GET /api/categories",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/categories?page=1&pageSize=20"
+          }
+        },
+        {
+          "name": "GET /api/publishers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/publishers?page=1&pageSize=20"
+          }
+        },
+        {
+          "name": "GET /api/authors",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/authors?page=1&pageSize=20"
+          }
+        },
+        {
+          "name": "GET /api/books (Search & Pagination)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{readerToken}}" }],
+            "url": "{{baseUrl}}/books?q=Clean&page=1&pageSize=10"
+          }
+        },
+        {
+          "name": "POST /api/books (Create Book)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"isbn\": \"9780132350884\",\n  \"title\": \"Clean Code\",\n  \"publicationYear\": 2008,\n  \"categoryId\": 1,\n  \"publisherId\": 1,\n  \"authorIds\": [1]\n}"
+            },
+            "url": "{{baseUrl}}/books"
+          }
+        },
+        {
+          "name": "GET /api/books/:bookId/copies",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/books/{{bookId}}/copies"
+          }
+        },
+        {
+          "name": "POST /api/books/:bookId/copies",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"copyCode\": \"CP-PM-001\",\n  \"status\": \"AVAILABLE\"\n}"
+            },
+            "url": "{{baseUrl}}/books/{{bookId}}/copies"
+          }
+        },
+        {
+          "name": "PUT /api/copies/:copyId/status",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"DAMAGED\"\n}"
+            },
+            "url": "{{baseUrl}}/copies/{{copyId}}/status"
+          }
+        }
+      ]
+    },
+    {
+      "name": "5. Readers & Memberships",
+      "item": [
+        {
+          "name": "GET /api/readers",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/readers?page=1&pageSize=20"
+          }
+        },
+        {
+          "name": "GET /api/readers/:readerId",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/readers/{{readerId}}"
+          }
+        },
+        {
+          "name": "POST /api/readers",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Le Thi Reader\",\n  \"email\": \"lethi.reader@library.local\",\n  \"phone\": \"0901112233\",\n  \"membershipTypeId\": 1\n}"
+            },
+            "url": "{{baseUrl}}/readers"
+          }
+        },
+        {
+          "name": "POST /api/readers/:readerId/memberships",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"membershipTypeId\": 1\n}"
+            },
+            "url": "{{baseUrl}}/readers/{{readerId}}/memberships"
+          }
+        }
+      ]
+    },
+    {
+      "name": "6. Loans, Returns, Renewals & History",
+      "item": [
+        {
+          "name": "GET /api/loans",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/loans?page=1&pageSize=20"
+          }
+        },
+        {
+          "name": "POST /api/loans (Borrow Copy)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"readerId\": {{readerId}},\n  \"copyCode\": \"{{copyCode}}\"\n}"
+            },
+            "url": "{{baseUrl}}/loans"
+          }
+        },
+        {
+          "name": "GET /api/loans/:loanId",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/loans/{{loanId}}"
+          }
+        },
+        {
+          "name": "GET /api/loans/:loanId/history",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/loans/{{loanId}}/history"
+          }
+        },
+        {
+          "name": "POST /api/loans/:loanId/renew",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{readerToken}}" }],
+            "url": "{{baseUrl}}/loans/{{loanId}}/renew"
+          }
+        },
+        {
+          "name": "POST /api/loans/:loanId/return",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"conditionOnReturn\": \"GOOD\"\n}"
+            },
+            "url": "{{baseUrl}}/loans/{{loanId}}/return"
+          }
+        }
+      ]
+    },
+    {
+      "name": "7. Reservations",
+      "item": [
+        {
+          "name": "GET /api/reservations",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/reservations?page=1&pageSize=20"
+          }
+        },
+        {
+          "name": "POST /api/reservations",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{readerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"bookId\": {{bookId}}\n}"
+            },
+            "url": "{{baseUrl}}/reservations"
+          }
+        },
+        {
+          "name": "DELETE /api/reservations/:reservationId",
+          "request": {
+            "method": "DELETE",
+            "header": [{ "key": "Authorization", "value": "Bearer {{readerToken}}" }],
+            "url": "{{baseUrl}}/reservations/{{reservationId}}"
+          }
+        }
+      ]
+    },
+    {
+      "name": "8. Penalties & Payments",
+      "item": [
+        {
+          "name": "GET /api/penalties",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/penalties?page=1&pageSize=20"
+          }
+        },
+        {
+          "name": "POST /api/penalties/:penaltyId/pay",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paidAmount\": 15000,\n  \"method\": \"CASH\"\n}"
+            },
+            "url": "{{baseUrl}}/penalties/{{penaltyId}}/pay"
+          }
+        },
+        {
+          "name": "POST /api/penalties/:penaltyId/waive",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{managerToken}}" },
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"Approved first-time waiver by manager\"\n}"
+            },
+            "url": "{{baseUrl}}/penalties/{{penaltyId}}/waive"
+          }
+        }
+      ]
+    },
+    {
+      "name": "9. XML Catalog Import & Export",
+      "item": [
+        {
+          "name": "GET /api/xml/catalog/export",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{librarianToken}}" }],
+            "url": "{{baseUrl}}/xml/catalog/export"
+          }
+        },
+        {
+          "name": "POST /api/xml/catalog/import (Valid)",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/xml" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LibraryCatalog xmlns=\"urn:ssi02:library-catalog:v1\">\n  <Publication>\n    <ISBN>978-0132350884</ISBN>\n    <Title>Clean Code</Title>\n    <Authors><Author>Robert C. Martin</Author></Authors>\n    <Category>Software Engineering</Category>\n    <Publisher>Prentice Hall</Publisher>\n    <Year>2008</Year>\n    <Copies><Copy code=\"COPY-PM-001\" status=\"Available\" /></Copies>\n  </Publication>\n</LibraryCatalog>"
+            },
+            "url": "{{baseUrl}}/xml/catalog/import"
+          }
+        },
+        {
+          "name": "POST /api/xml/catalog/import (Invalid Schema -> 400)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 XML_VALIDATION_FAILED', () => {",
+                  "  pm.response.to.have.status(400);",
+                  "  const j = pm.response.json();",
+                  "  pm.expect(j.code).to.eql('XML_VALIDATION_FAILED');",
+                  "  pm.expect(j.errors.length).to.be.above(0);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Authorization", "value": "Bearer {{librarianToken}}" },
+              { "key": "Content-Type", "value": "application/xml" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<LibraryCatalog xmlns=\"urn:ssi02:library-catalog:v1\">\n  <Publication>\n    <ISBN>1234</ISBN>\n    <Title>Bad Schema</Title>\n    <Category>Software Engineering</Category>\n    <Publisher>Prentice Hall</Publisher>\n    <Year>1200</Year>\n    <Copies><Copy code=\"BAD\" status=\"Broken\" /></Copies>\n  </Publication>\n</LibraryCatalog>"
+            },
+            "url": "{{baseUrl}}/xml/catalog/import"
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Reports, Drill-Down & Export",
+      "item": [
+        {
+          "name": "GET /api/reports/dashboard",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+            "url": "{{baseUrl}}/reports/dashboard?fromDate=2026-06-01&toDate=2026-12-31"
+          }
+        },
+        {
+          "name": "GET /api/reports/popular-titles",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+            "url": "{{baseUrl}}/reports/popular-titles?top=5&fromDate=2026-06-01&toDate=2026-12-31"
+          }
+        },
+        {
+          "name": "GET /api/reports/inactive-items",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+            "url": "{{baseUrl}}/reports/inactive-items?fromDate=2026-06-01&toDate=2026-12-31"
+          }
+        },
+        {
+          "name": "GET /api/reports/drill-down (active)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+            "url": "{{baseUrl}}/reports/drill-down?dimension=active"
+          }
+        },
+        {
+          "name": "GET /api/reports/export (CSV)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{managerToken}}" }],
+            "url": "{{baseUrl}}/reports/export?format=csv&fromDate=2026-06-01&toDate=2026-12-31"
+          }
+        }
+      ]
+    }
+  ]
+}

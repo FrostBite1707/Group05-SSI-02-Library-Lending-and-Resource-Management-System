@@ -1,0 +1,246 @@
+### =====================================================================
+### 02 — Catalogue, Copies & Reference CRUD  (TC-CAT-*, TC-INV-001..004)
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+@libToken = {{loginLibrarian.response.body.$.accessToken}}
+@newBookId = {{createBook.response.body.$.id}}
+@newCopyId = {{createCopy.response.body.$.id}}
+@authorId = {{createAuthor.response.body.$.id}}
+@publisherId = {{createPublisher.response.body.$.id}}
+@categoryId = {{createCategory.response.body.$.id}}
+# Điền từ Seed/DB trước khi chạy:
+@seedCategoryId = 1
+@seedPublisherId = 1
+@seedAuthorId = 1
+@bookInUseId = 0
+@categoryInUseId = 0
+@loanedCopyId = 0
+@heldCopyId = 0
+
+# @name loginLibrarian
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "{{$dotenv LIBRARIAN_PASSWORD}}" }
+
+###
+# TC-CAT-001 — expect 200 PagedResult {items,page,size,totalItems,totalPages}
+# @name searchBooks
+GET {{api}}/books?q=clean&page=0&size=5&sort=title
+Authorization: Bearer {{libToken}}
+
+###
+# TC-CAT-002 — expect mọi item khớp filter
+# @name filterBooks
+GET {{api}}/books?categoryId={{seedCategoryId}}&publisherId={{seedPublisherId}}&availableOnly=true
+Authorization: Bearer {{libToken}}
+
+###
+# TC-CAT-003 — expect 400 (hoặc clamp — ghi nhận theo OQ-06)
+# @name pagingOutOfRange
+GET {{api}}/books?page=0&size=101
+Authorization: Bearer {{libToken}}
+
+###
+# TC-CAT-016 — expect 404
+# @name bookNotFound
+GET {{api}}/books/999999
+Authorization: Bearer {{libToken}}
+
+###
+# TC-CAT-014 — expect 201 + Location
+# @name createAuthor
+POST {{api}}/authors
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "QA Author" }
+
+###
+# @name updateAuthor
+PUT {{api}}/authors/{{authorId}}
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "fullName": "QA Author Updated" }
+
+###
+# @name createPublisher
+POST {{api}}/publishers
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "name": "QA Publisher" }
+
+###
+# @name createCategory
+POST {{api}}/categories
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "name": "QA Category" }
+
+###
+# TC-CAT-004 — expect 201 + Location /api/books/{id}
+# @name createBook
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9780306406157", "title": "QA Book", "publicationYear": 2020, "categoryId": {{categoryId}}, "publisherId": {{publisherId}}, "authorIds": [{{authorId}}] }
+
+###
+# TC-CAT-005 — expect 409 (trùng ISBN)
+# @name createBookDuplicateIsbn
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9780306406157", "title": "QA Book Duplicate", "publicationYear": 2020, "categoryId": {{categoryId}}, "publisherId": {{publisherId}}, "authorIds": [{{authorId}}] }
+
+###
+# TC-CAT-006 — expect 400, không tạo bản ghi
+# @name createBookShortIsbn
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "1234", "title": "QA Short ISBN", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-CAT-007 — expect 400
+# @name createBookUnknownAuthor
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "0306406152", "title": "QA Unknown Author", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [999999] }
+
+###
+# TC-CAT-008 — expect 400
+# @name createBookEmptyAuthors
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "0306406152", "title": "QA Empty Authors", "publicationYear": 2020, "categoryId": {{seedCategoryId}}, "publisherId": {{seedPublisherId}}, "authorIds": [] }
+
+###
+# TC-CAT-008 — expect 400
+# @name createBookUnknownCategory
+POST {{api}}/books
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "0306406152", "title": "QA Unknown Category", "publicationYear": 2020, "categoryId": 999999, "publisherId": {{seedPublisherId}}, "authorIds": [{{seedAuthorId}}] }
+
+###
+# TC-CAT-009 — expect 200/204
+# @name updateBook
+PUT {{api}}/books/{{newBookId}}
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "isbn": "9780306406157", "title": "QA Book Updated", "publicationYear": 2021, "categoryId": {{categoryId}}, "publisherId": {{publisherId}}, "authorIds": [{{authorId}}] }
+
+###
+# TC-CAT-012 — expect 201 + Location
+# @name createCopy
+POST {{api}}/books/{{newBookId}}/copies
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "copyCode": "CP-QA-001", "status": "Available" }
+
+###
+# TC-CAT-013 — expect 409
+# @name createCopyDuplicate
+POST {{api}}/books/{{newBookId}}/copies
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "copyCode": "CP-QA-001", "status": "Available" }
+
+###
+# @name listCopies
+GET {{api}}/books/{{newBookId}}/copies
+Authorization: Bearer {{libToken}}
+
+###
+# TC-INV-004 — expect 200
+# @name copyStatusValid
+PATCH {{api}}/copies/{{newCopyId}}/status
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "status": "DAMAGED", "reason": "QA" }
+
+###
+# TC-INV-004 (tiếp) — expect 200
+PATCH {{api}}/copies/{{newCopyId}}/status
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "status": "AVAILABLE", "reason": "QA" }
+
+###
+# TC-INV-003 — expect 400 (cấm gán thủ công Loaned/Reserved)
+# @name copyStatusManualLoaned
+PATCH {{api}}/copies/{{newCopyId}}/status
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "status": "ON_LOAN", "reason": "QA" }
+
+###
+# TC-INV-001 — expect 409
+# @name copyStatusWhileLoaned
+PATCH {{api}}/copies/{{loanedCopyId}}/status
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "status": "DAMAGED", "reason": "QA" }
+
+###
+# TC-INV-002 — expect 409
+# @name copyStatusWhileHeld
+PATCH {{api}}/copies/{{heldCopyId}}/status
+Authorization: Bearer {{libToken}}
+Content-Type: application/json
+
+{ "status": "AVAILABLE", "reason": "QA" }
+
+###
+# TC-CAT-010 — expect 409
+# @name deleteBookInUse
+DELETE {{api}}/books/{{bookInUseId}}
+Authorization: Bearer {{libToken}}
+
+###
+# TC-CAT-015 — expect 409
+# @name deleteCategoryInUse
+DELETE {{api}}/categories/{{categoryInUseId}}
+Authorization: Bearer {{libToken}}
+
+###
+# TC-CAT-011 — expect 204 (dọn dữ liệu QA; xóa copy trước nếu thiết kế yêu cầu)
+# @name deleteBook
+DELETE {{api}}/books/{{newBookId}}
+Authorization: Bearer {{libToken}}
+
+###
+# TC-CAT-014 (dọn dẹp) — expect 204
+# @name deleteAuthor
+DELETE {{api}}/authors/{{authorId}}
+Authorization: Bearer {{libToken}}
+
+###
+# @name deletePublisher
+DELETE {{api}}/publishers/{{publisherId}}
+Authorization: Bearer {{libToken}}
+
+###
+# @name deleteCategory
+DELETE {{api}}/categories/{{categoryId}}
+Authorization: Bearer {{libToken}}

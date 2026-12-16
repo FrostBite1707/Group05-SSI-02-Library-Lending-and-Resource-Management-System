@@ -1,0 +1,126 @@
+@model LibraryManagement.Web.Models.BookDetailDto
+@using LibraryManagement.Web.Services
+@{
+    ViewData["Title"] = Model.Title;
+    var role = Context.Session.GetString(AuthSessionKeys.Role);
+    var canManage = role is "Administrator" or "Librarian";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a class="text-decoration-none small" asp-action="Index">&larr; Back to Books</a>
+        <h1 class="h3 mb-0 mt-1">@Model.Title</h1>
+    </div>
+    @if (canManage)
+    {
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit Book</a>
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Delete or deactivate this book?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+            </form>
+        </div>
+    }
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-12 col-md-4"><strong>ISBN:</strong> <code>@Model.Isbn</code></div>
+            <div class="col-6 col-md-4"><strong>Year:</strong> @Model.PublicationYear</div>
+            <div class="col-6 col-md-4"><strong>Category:</strong> @Model.CategoryName</div>
+            <div class="col-12 col-md-4"><strong>Publisher:</strong> @Model.PublisherName</div>
+            <div class="col-12 col-md-8">
+                <strong>Authors:</strong>
+                @string.Join(", ", Model.Authors.Select(a => a.Name))
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+    <h2 class="h5 mb-0">Physical Copies (@Model.Copies.Count)</h2>
+</div>
+
+<div class="table-responsive shadow-sm rounded border mb-3">
+    <table class="table table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr>
+                <th>Copy Code</th>
+                <th>Status</th>
+                @if (canManage)
+                {
+                    <th class="text-end">Update Status</th>
+                }
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Copies.Count == 0)
+            {
+                <tr>
+                    <td colspan="@(canManage ? 3 : 2)" class="text-center text-muted py-3">No copies available.</td>
+                </tr>
+            }
+            else
+            {
+                @foreach (var copy in Model.Copies)
+                {
+                    var normalizedStatus = (copy.Status ?? string.Empty).ToUpperInvariant();
+                    var badgeClass = normalizedStatus switch
+                    {
+                        "AVAILABLE" => "bg-success",
+                        "ON_LOAN" or "LOANED" => "bg-warning text-dark",
+                        "ON_HOLD" or "RESERVED" => "bg-info text-dark",
+                        "DAMAGED" => "bg-danger",
+                        "LOST" => "bg-dark",
+                        _ => "bg-secondary"
+                    };
+                    <tr>
+                        <td><code>@copy.CopyCode</code></td>
+                        <td><span class="badge @badgeClass">@copy.Status</span></td>
+                        @if (canManage)
+                        {
+                            <td class="text-end">
+                                <form asp-action="UpdateCopyStatus" asp-route-bookId="@Model.Id" asp-route-copyId="@copy.Id" method="post" class="d-inline-flex flex-wrap gap-1 align-items-center justify-content-end">
+                                    @Html.AntiForgeryToken()
+                                    <select name="status" class="form-select form-select-sm" style="width: auto;">
+                                        @foreach (var status in new[] { "AVAILABLE", "DAMAGED", "LOST", "WITHDRAWN" })
+                                        {
+                                            <option value="@status" selected="@(normalizedStatus == status)">@status</option>
+                                        }
+                                    </select>
+                                    <input name="reason" maxlength="255" class="form-control form-control-sm" style="width: 140px;" placeholder="Reason (optional)" />
+                                    <button type="submit" class="btn btn-outline-primary btn-sm">Save</button>
+                                </form>
+                            </td>
+                        }
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (canManage)
+{
+    <div class="card card-body bg-light shadow-sm">
+        <h3 class="h6 mb-2">Add New Copy</h3>
+        <form asp-action="AddCopy" asp-route-bookId="@Model.Id" method="post" class="row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-12 col-sm-5">
+                <label class="form-label small mb-1" for="copyCode">Copy Code</label>
+                <input id="copyCode" name="copyCode" class="form-control form-control-sm" minlength="4" maxlength="30" required placeholder="CP-XXX-001" />
+            </div>
+            <div class="col-8 col-sm-4">
+                <label class="form-label small mb-1" for="copyStatus">Status</label>
+                <select id="copyStatus" name="status" class="form-select form-select-sm">
+                    <option value="AVAILABLE">AVAILABLE</option>
+                    <option value="DAMAGED">DAMAGED</option>
+                </select>
+            </div>
+            <div class="col-4 col-sm-3">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Add Copy</button>
+            </div>
+        </form>
+    </div>
+}

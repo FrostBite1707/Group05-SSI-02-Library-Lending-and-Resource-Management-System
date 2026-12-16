@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LibraryCatalog xmlns="urn:ssi02:library-catalog:v1">
+  <Publication>
+    <ISBN>9799595254011</ISBN>
+    <Title>QA XML Loaned 1215155428</Title>
+    <Authors><Author>QA Author</Author></Authors>
+    <Category>QA XML</Category>
+    <Publisher>QA XML Pub</Publisher>
+    <Year>2020</Year>
+    <Copies><Copy code="QAXL1215155428" status="Loaned" /><Copy code="QAXR1215155428" status="Reserved" /></Copies>
+  </Publication>
+</LibraryCatalog>

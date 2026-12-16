@@ -1,0 +1,84 @@
+@model LibraryManagement.Web.Models.BookFormViewModel
+@{
+    var isEdit = Model.Form.Id.HasValue;
+    ViewData["Title"] = isEdit ? "Edit Book" : "Add Book";
+}
+
+<div class="mb-3">
+    <a class="text-decoration-none small" asp-action="Index">&larr; Back to Books</a>
+    <h1 class="h3 mt-1">@ViewData["Title"]</h1>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+        <form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@Model.Form.Id" method="post" novalidate>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-4">
+                    <label asp-for="Form.Isbn" class="form-label">ISBN-13</label>
+                    <input asp-for="Form.Isbn" class="form-control" maxlength="17" placeholder="978-0132350884" readonly="@isEdit" />
+                    <div class="form-text">13-digit ISBN (hyphens optional).</div>
+                    <span asp-validation-for="Form.Isbn" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-8">
+                    <label asp-for="Form.Title" class="form-label">Title</label>
+                    <input asp-for="Form.Title" class="form-control" maxlength="255" />
+                    <span asp-validation-for="Form.Title" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label asp-for="Form.PublicationYear" class="form-label">Publication Year</label>
+                    <input asp-for="Form.PublicationYear" type="number" class="form-control" min="1450" max="2100" />
+                    <span asp-validation-for="Form.PublicationYear" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label asp-for="Form.CategoryId" class="form-label">Category</label>
+                    <select asp-for="Form.CategoryId" class="form-select">
+                        <option value="">-- Select category --</option>
+                        @foreach (var cat in Model.Categories)
+                        {
+                            <option value="@cat.Id">@cat.Name</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Form.CategoryId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12 col-md-4">
+                    <label asp-for="Form.PublisherId" class="form-label">Publisher</label>
+                    <select asp-for="Form.PublisherId" class="form-select">
+                        <option value="">-- Select publisher --</option>
+                        @foreach (var pub in Model.Publishers)
+                        {
+                            <option value="@pub.Id">@pub.Name</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Form.PublisherId" class="text-danger small"></span>
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label">Authors (select at least one)</label>
+                    <select asp-for="Form.AuthorIds" class="form-select" multiple size="5">
+                        @foreach (var author in Model.Authors)
+                        {
+                            <option value="@author.Id" selected="@(Model.Form.AuthorIds.Contains(author.Id))">@author.Name</option>
+                        }
+                    </select>
+                    <span asp-validation-for="Form.AuthorIds" class="text-danger small"></span>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">@(isEdit ? "Save Changes" : "Create Book")</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

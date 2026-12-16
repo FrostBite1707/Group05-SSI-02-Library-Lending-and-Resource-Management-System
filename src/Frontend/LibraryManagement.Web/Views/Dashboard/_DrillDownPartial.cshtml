@@ -1,0 +1,52 @@
+@model List<LibraryManagement.Web.Models.LoanDto>
+
+@if (ViewData["DrillDownError"] is string errorMsg && !string.IsNullOrWhiteSpace(errorMsg))
+{
+    <div class="alert alert-danger mb-0" role="alert">@errorMsg</div>
+}
+else if (Model.Count == 0)
+{
+    <div class="text-center text-muted py-4">No matching loan records found for this selection.</div>
+}
+else
+{
+    <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>#</th>
+                    <th>Reader</th>
+                    <th>Book</th>
+                    <th>Copy</th>
+                    <th>Loan Date</th>
+                    <th>Due Date</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var loan in Model)
+                {
+                    var badgeClass = loan.Status switch
+                    {
+                        "Active" => "bg-primary",
+                        "Renewed" => "bg-info text-dark",
+                        "Overdue" => "bg-danger",
+                        "Returned" => "bg-success",
+                        _ => "bg-secondary"
+                    };
+                    <tr>
+                        <td>
+                            <a asp-controller="Loans" asp-action="Details" asp-route-id="@loan.Id">#@loan.Id</a>
+                        </td>
+                        <td>@loan.ReaderName</td>
+                        <td>@loan.BookTitle</td>
+                        <td><code>@loan.CopyCode</code></td>
+                        <td class="text-nowrap">@loan.LoanDate.ToString("yyyy-MM-dd")</td>
+                        <td class="text-nowrap">@loan.DueDate.ToString("yyyy-MM-dd")</td>
+                        <td><span class="badge @badgeClass">@loan.Status</span></td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+}

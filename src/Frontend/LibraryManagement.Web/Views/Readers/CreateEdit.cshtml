@@ -1,0 +1,59 @@
+@model LibraryManagement.Web.Models.ReaderUpsertModel
+@{
+    var isEdit = Model.Id.HasValue;
+    ViewData["Title"] = isEdit ? "Edit Reader" : "Add Reader";
+}
+
+<div class="mb-3">
+    <a class="text-decoration-none small" asp-action="Index">&larr; Back to Readers</a>
+    <h1 class="h3 mt-1">@ViewData["Title"]</h1>
+</div>
+
+<div class="card shadow-sm">
+    <div class="card-body p-4">
+        <form asp-action="@(isEdit ? "Edit" : "Create")" asp-route-id="@Model.Id" method="post" novalidate>
+            @Html.AntiForgeryToken()
+            <div asp-validation-summary="ModelOnly" class="alert alert-danger py-2 small" role="alert"></div>
+
+            <div class="row g-3">
+                <div class="col-12 col-md-4">
+                    <label asp-for="ReaderCode" class="form-label">Reader Code (optional)</label>
+                    <input asp-for="ReaderCode" class="form-control" maxlength="30" placeholder="Auto-generated if blank" />
+                    <span asp-validation-for="ReaderCode" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-md-8">
+                    <label asp-for="FullName" class="form-label">Full Name</label>
+                    <input asp-for="FullName" class="form-control" maxlength="150" />
+                    <span asp-validation-for="FullName" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-md-5">
+                    <label asp-for="Email" class="form-label">Email</label>
+                    <input asp-for="Email" class="form-control" maxlength="120" />
+                    <span asp-validation-for="Email" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-md-4">
+                    <label asp-for="Phone" class="form-label">Phone</label>
+                    <input asp-for="Phone" class="form-control" maxlength="20" />
+                    <span asp-validation-for="Phone" class="text-danger small"></span>
+                </div>
+                <div class="col-12 col-md-3">
+                    <label asp-for="Tier" class="form-label">Membership Tier</label>
+                    <select asp-for="Tier" class="form-select">
+                        <option value="Standard">Standard</option>
+                        <option value="Student">Student</option>
+                        <option value="Premium">Premium</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-primary">@(isEdit ? "Save Changes" : "Create Reader")</button>
+                <a asp-action="Index" class="btn btn-outline-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

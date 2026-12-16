@@ -1,0 +1,147 @@
+@model LibraryManagement.Web.Models.ReaderDetailDto
+@using LibraryManagement.Web.Services
+@{
+    ViewData["Title"] = Model.FullName;
+    var role = Context.Session.GetString(AuthSessionKeys.Role);
+    var canManage = role is "Administrator" or "Librarian";
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <a class="text-decoration-none small" asp-action="Index">&larr; Back to Readers</a>
+        <h1 class="h3 mb-0 mt-1">@Model.FullName</h1>
+    </div>
+    @if (canManage)
+    {
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary btn-sm" asp-action="Edit" asp-route-id="@Model.Id">Edit</a>
+            <form asp-action="Delete" asp-route-id="@Model.Id" method="post" onsubmit="return confirm('Delete or deactivate this reader?');">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+            </form>
+        </div>
+    }
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body">
+        <div class="row g-3">
+            <div class="col-6 col-md-3"><strong>Code:</strong> <code>@Model.ReaderCode</code></div>
+            <div class="col-12 col-md-4"><strong>Email:</strong> @Model.Email</div>
+            <div class="col-6 col-md-2"><strong>Phone:</strong> @Model.Phone</div>
+            <div class="col-6 col-md-3"><strong>Tier:</strong> @(Model.EffectiveTier ?? "None")</div>
+        </div>
+    </div>
+</div>
+
+<h2 class="h5 mb-2">Memberships (@Model.Memberships.Count)</h2>
+<div class="table-responsive shadow-sm rounded border mb-3">
+    <table class="table table-sm table-hover align-middle mb-0">
+        <thead class="table-light">
+            <tr><th>Tier</th><th>Start</th><th>Expiry</th><th>Max Limit</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+            @if (Model.Memberships.Count == 0)
+            {
+                <tr><td colspan="5" class="text-center text-muted py-3">No membership records.</td></tr>
+            }
+            else
+            {
+                @foreach (var m in Model.Memberships)
+                {
+                    <tr>
+                        <td>@m.Tier</td>
+                        <td>@m.StartDate.ToString("yyyy-MM-dd")</td>
+                        <td>@m.ExpiryDate.ToString("yyyy-MM-dd")</td>
+                        <td>@m.MaxBorrowLimit</td>
+                        <td><span class="badge bg-info text-dark">@m.Status</span></td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+@if (canManage)
+{
+    <div class="card card-body bg-light shadow-sm mb-4">
+        <h3 class="h6 mb-2">Issue / Renew Membership</h3>
+        <form asp-action="AddMembership" asp-route-id="@Model.Id" method="post" class="row g-2 align-items-end">
+            @Html.AntiForgeryToken()
+            <div class="col-4 col-md-3">
+                <label class="form-label small mb-1" for="tier">Tier</label>
+                <select id="tier" name="tier" class="form-select form-select-sm">
+                    <option value="Standard">Standard</option>
+                    <option value="Student">Student</option>
+                    <option value="Premium">Premium</option>
+                </select>
+            </div>
+            <div class="col-4 col-md-3">
+                <label class="form-label small mb-1" for="durationMonths">Months</label>
+                <input id="durationMonths" name="durationMonths" type="number" min="1" max="60" value="12" class="form-control form-control-sm" />
+            </div>
+            <div class="col-4 col-md-3">
+                <label class="form-label small mb-1" for="maxBorrowLimit">Borrow Limit</label>
+                <input id="maxBorrowLimit" name="maxBorrowLimit" type="number" min="1" max="50" value="5" class="form-control form-control-sm" />
+            </div>
+            <div class="col-12 col-md-3">
+                <button type="submit" class="btn btn-primary btn-sm w-100">Issue Membership</button>
+            </div>
+        </form>
+    </div>
+}
+
+<h2 class="h5 mb-2">Loan History (@Model.Loans.Count)</h2>
+<div class="table-responsive shadow-sm rounded border mb-4">
+    <table class="table table-sm align-middle mb-0">
+        <thead class="table-light">
+            <tr><th>Book</th><th>Copy</th><th>Loan Date</th><th>Due Date</th><th>Status</th></tr>
+        </thead>
+        <tbody>
+            @if (Model.Loans.Count == 0)
+            {
+                <tr><td colspan="5" class="text-center text-muted py-3">No loan history.</td></tr>
+            }
+            else
+            {
+                @foreach (var l in Model.Loans)
+                {
+                    <tr>
+                        <td>@l.BookTitle</td>
+                        <td><code>@l.CopyCode</code></td>
+                        <td>@l.LoanDate.ToString("yyyy-MM-dd")</td>
+                        <td>@l.DueDate.ToString("yyyy-MM-dd")</td>
+                        <td><span class="badge bg-secondary">@l.Status</span></td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+
+<h2 class="h5 mb-2">Penalties (@Model.Penalties.Count)</h2>
+<div class="table-responsive shadow-sm rounded border">
+    <table class="table table-sm align-middle mb-0">
+        <thead class="table-light">
+            <tr><th>Amount</th><th>Reason</th><th>Status</th><th>Created</th></tr>
+        </thead>
+        <tbody>
+            @if (Model.Penalties.Count == 0)
+            {
+                <tr><td colspan="4" class="text-center text-muted py-3">No penalties.</td></tr>
+            }
+            else
+            {
+                @foreach (var p in Model.Penalties)
+                {
+                    <tr>
+                        <td>@p.Amount.ToString("N0")</td>
+                        <td>@p.Reason</td>
+                        <td><span class="badge bg-warning text-dark">@p.Status</span></td>
+                        <td>@p.CreatedAt.ToString("yyyy-MM-dd")</td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>

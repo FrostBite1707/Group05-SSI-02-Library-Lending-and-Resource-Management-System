@@ -32,3 +32,26 @@
 | [05-human-verification.md](05-human-verification.md) | Bằng chứng kiểm chứng thực tế do thành viên thực hiện (build, test, Docker, SQL, UI) |
 | [06-contribution-map.md](06-contribution-map.md) | Bản đồ phân công deliverables TV1–TV4 (phần AI hỗ trợ vs phần thành viên xác minh) |
 | [07-reflection.md](07-reflection.md) | Tổng kết bài học rút ra, tracker >= 3 cases Modified/Rejected và 1 business rule chỉnh sửa sau boundary testing |
+
+---
+
+## 3. Quy trình ghi nhật ký sau mỗi Phase (Hướng dẫn của TV4 — `TV4-P1-T3`)
+
+> Áp dụng cho **TV1, TV2, TV3, TV4**. TV4 rà soát tại mỗi milestone (M2–M5) và nhắc thành viên còn thiếu trước khi đóng Phase.
+
+**Mỗi lượt dùng AI có ý nghĩa = 1 mã duy nhất `AI-TVx-NNN`** (đánh số riêng theo thành viên, ví dụ `AI-TV4-001`) để tránh trùng khi làm song song.
+
+| Bước | File | Việc phải làm | Lỗi hay gặp cần tránh |
+|---|---|---|---|
+| 1 | `03-prompt-log.md` | Dán **nguyên văn toàn bộ prompt** (complete prompt); che secrets bằng `<REDACTED>` | Chỉ tóm tắt prompt; dán token/mật khẩu/connection string |
+| 2 | `04-output-evaluation.md` | Điểm AI làm đúng, điểm sai/thiếu/dư thừa, hành động sửa/từ chối | Ghi chung chung "AI làm tốt" |
+| 3 | `05-human-verification.md` | **Lệnh đã chạy + output thật** (HTTP status, `dotnet test`, row count SQL, screenshot ref) | Ghi `Passed` khi chưa chạy — phải để `Pending` |
+| 4 | `02-progress-timeline.md` | Đủ **8 trường Section VIII** (`Initial state` → `Reflection`) | Thiếu `Decision` hoặc `Verification` |
+| 5 | `01-ai-tool-register.md` | 1 dòng đúng **5 cột Section VII**, có commit hash sau khi commit | Thiếu commit hash / link chéo |
+| 6 | `07-reflection.md` | `Decision = Modified/Rejected` → thêm vào tracker §1; cập nhật tracker 6 hạng mục §4 | Quên cập nhật tracker |
+
+**Checklist cuối Phase (tự tick trong PR description):**
+- [ ] Đủ 5 file `01`–`05` cho mọi mã `AI-TVx-NNN` mới, link chéo đúng mã.
+- [ ] Không có secrets (`git diff --cached | grep -iE "password|secret|token|connectionstring"`).
+- [ ] Trạng thái verification phản ánh đúng sự thật (`Passed` chỉ khi đã chạy thật).
+- [ ] Commit/PR do chính thành viên thực hiện, PR có ít nhất 1 người review (Mục IV).

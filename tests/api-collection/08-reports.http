@@ -1,0 +1,128 @@
+### =====================================================================
+### 08 — Dashboard, Reports, Drill-down & Export  (TC-RPT-*, TC-BND-021/022)
+### So sánh từng response với SQL Q-RPT-1..7 (tests/evidence/test-plan.md §6.1)
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+@mgrToken = {{loginManager.response.body.$.accessToken}}
+@from = 2026-06-01
+@to = 2026-12-31
+@categoryId = 1
+@bookId = 1
+@month = 2026-11
+
+# @name loginManager
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv MANAGER_USERNAME}}", "password": "{{$dotenv MANAGER_PASSWORD}}" }
+
+###
+# TC-RPT-001..004, 007, 014 — mặc định 6 tháng gần nhất
+# @name dashboardDefault
+GET {{api}}/reports/dashboard
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-008 — theo khoảng ngày + category
+# @name dashboardFiltered
+GET {{api}}/reports/dashboard?fromDate={{from}}&toDate={{to}}&categoryId={{categoryId}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-BND-021 — toDate inclusive: loan ngày 31 phải được đếm (BH-03)
+# @name dashboardToDateInclusive
+GET {{api}}/reports/dashboard?fromDate=2026-12-01&toDate=2026-12-31
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-BND-022 — fromDate = toDate
+# @name dashboardSingleDay
+GET {{api}}/reports/dashboard?fromDate=2026-11-15&toDate=2026-11-15
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-005 — top 5, tie-break Title asc
+# @name popularTitles
+GET {{api}}/reports/popular-titles?fromDate={{from}}&toDate={{to}}&top=5
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-006 — Book-level
+# @name inactiveItems
+GET {{api}}/reports/inactive-items?fromDate={{from}}&toDate={{to}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-009 — fromDate > toDate: expect 400 cho cả 5 endpoint
+# @name reportsInvalidRange
+GET {{api}}/reports/dashboard?fromDate=2026-12-31&toDate=2026-01-01
+Authorization: Bearer {{mgrToken}}
+
+###
+GET {{api}}/reports/popular-titles?fromDate=2026-12-31&toDate=2026-01-01
+Authorization: Bearer {{mgrToken}}
+
+###
+GET {{api}}/reports/inactive-items?fromDate=2026-12-31&toDate=2026-01-01
+Authorization: Bearer {{mgrToken}}
+
+###
+GET {{api}}/reports/drill-down?dimension=active&fromDate=2026-12-31&toDate=2026-01-01
+Authorization: Bearer {{mgrToken}}
+
+###
+GET {{api}}/reports/export?format=json&fromDate=2026-12-31&toDate=2026-01-01
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-010 — số dòng == kpis.activeLoans
+# @name drillActive
+GET {{api}}/reports/drill-down?dimension=active&categoryId={{categoryId}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-010 — số dòng == kpis.overdueLoans
+# @name drillOverdue
+GET {{api}}/reports/drill-down?dimension=overdue&categoryId={{categoryId}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-010 — số dòng == số loan dùng tính averageLoanDurationDays
+# @name drillReturned
+GET {{api}}/reports/drill-down?dimension=returned&fromDate={{from}}&toDate={{to}}&categoryId={{categoryId}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-011 — tháng chỉ giao một phần khoảng ngày (fromDate giữa tháng)
+# @name drillMonthPartial
+GET {{api}}/reports/drill-down?dimension=month&value={{month}}&fromDate=2026-11-15&toDate={{to}}&categoryId={{categoryId}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-012 — khớp groupedByCategory.loanCount
+# @name drillCategory
+GET {{api}}/reports/drill-down?dimension=category&value={{categoryId}}&fromDate={{from}}&toDate={{to}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-012 — khớp popular-titles.borrowCount
+# @name drillBook
+GET {{api}}/reports/drill-down?dimension=book&value={{bookId}}&fromDate={{from}}&toDate={{to}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# TC-RPT-013 — expect text/csv; charset=utf-8 (dùng "Save Response Body" để lưu evidence)
+# @name exportCsv
+GET {{api}}/reports/export?format=csv&fromDate={{from}}&toDate={{to}}&categoryId={{categoryId}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# @name exportJson
+GET {{api}}/reports/export?format=json&fromDate={{from}}&toDate={{to}}&categoryId={{categoryId}}
+Authorization: Bearer {{mgrToken}}
+
+###
+# @name exportXmlReport
+GET {{api}}/reports/export?format=xml&fromDate={{from}}&toDate={{to}}&categoryId={{categoryId}}
+Authorization: Bearer {{mgrToken}}

@@ -1,0 +1,471 @@
+### =============================================================================
+### Group 05 — SSI-02 Library Lending and Resource Management System
+### REST Client API Collection (VS Code REST Client / JetBrains HTTP Client)
+### =============================================================================
+
+@baseUrl = http://localhost:8080/api
+@healthUrl = http://localhost:8080/health
+
+# Replace with real dev/demo credentials when running against a live instance
+@adminUser = admin
+@adminPass = Admin@123456
+@librarianUser = librarian
+@librarianPass = Librarian@123
+@managerUser = manager
+@managerPass = Manager@123
+@readerUser = reader1
+@readerPass = Reader@123
+
+# Captured tokens & IDs (REST Client named request variables or manual override)
+@adminToken = {{loginAdmin.response.body.accessToken}}
+@librarianToken = {{loginLibrarian.response.body.accessToken}}
+@managerToken = {{loginManager.response.body.accessToken}}
+@readerToken = {{loginReader.response.body.accessToken}}
+
+@bookId = 1
+@copyId = 1
+@copyCode = COPY-001
+@readerId = 1
+@loanId = 1
+@reservationId = 1
+@penaltyId = 1
+@userId = 2
+@categoryId = 1
+
+### =============================================================================
+### 1. HEALTH CHECK
+### =============================================================================
+
+### Health check (root)
+GET {{healthUrl}}
+
+### Health check (/api/health)
+GET {{baseUrl}}/health
+
+### =============================================================================
+### 2. AUTHENTICATION & REGISTRATION
+### =============================================================================
+
+### Register new reader (auto-assigns READER role & Standard Membership)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "username": "newreader01",
+  "email": "newreader01@library.local",
+  "password": "Password123!",
+  "fullName": "Nguyen Van Moi",
+  "phone": "0901234567"
+}
+
+### Login as Administrator
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{adminUser}}",
+  "password": "{{adminPass}}"
+}
+
+### Login as Librarian
+# @name loginLibrarian
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{librarianUser}}",
+  "password": "{{librarianPass}}"
+}
+
+### Login as Library Manager
+# @name loginManager
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{managerUser}}",
+  "password": "{{managerPass}}"
+}
+
+### Login as Reader
+# @name loginReader
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "username": "{{readerUser}}",
+  "password": "{{readerPass}}"
+}
+
+### Get current user profile
+GET {{baseUrl}}/auth/me
+Authorization: Bearer {{librarianToken}}
+
+### =============================================================================
+### 3. USERS & RBAC (ADMINISTRATOR ONLY)
+### =============================================================================
+
+### List users
+GET {{baseUrl}}/users?page=1&pageSize=20
+Authorization: Bearer {{adminToken}}
+
+### Create staff/librarian user
+POST {{baseUrl}}/users
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "username": "librarian_new",
+  "fullName": "Tran Thi Thu Thu",
+  "email": "librarian_new@library.local",
+  "password": "Password123!",
+  "roleName": "LIBRARIAN"
+}
+
+### Update user role (Admin only; self-demotion rejected)
+PUT {{baseUrl}}/users/{{userId}}/role
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "roleName": "LIBRARY_MANAGER"
+}
+
+### Update user active status (Admin only; self-lockout rejected)
+PUT {{baseUrl}}/users/{{userId}}/status
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "isActive": true
+}
+
+### Negative RBAC: Librarian cannot list users (expect 403)
+GET {{baseUrl}}/users
+Authorization: Bearer {{librarianToken}}
+
+### =============================================================================
+### 4. CATALOGUE (CATEGORIES, PUBLISHERS, AUTHORS, BOOKS, COPIES)
+### =============================================================================
+
+### List categories
+GET {{baseUrl}}/categories?page=1&pageSize=20
+Authorization: Bearer {{librarianToken}}
+
+### Create category
+POST {{baseUrl}}/categories
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "name": "Software Architecture",
+  "description": "Architecture & system design books"
+}
+
+### List publishers
+GET {{baseUrl}}/publishers?page=1&pageSize=20
+Authorization: Bearer {{librarianToken}}
+
+### Create publisher
+POST {{baseUrl}}/publishers
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "name": "O'Reilly Media",
+  "country": "USA"
+}
+
+### List authors
+GET {{baseUrl}}/authors?page=1&pageSize=20
+Authorization: Bearer {{librarianToken}}
+
+### Create author
+POST {{baseUrl}}/authors
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Martin Kleppmann"
+}
+
+### Search / filter / sort books
+GET {{baseUrl}}/books?q=Clean&availableOnly=false&sortBy=title&sortDir=asc&page=1&pageSize=10
+Authorization: Bearer {{readerToken}}
+
+### Get book detail
+GET {{baseUrl}}/books/{{bookId}}
+Authorization: Bearer {{readerToken}}
+
+### Create book (Librarian/Admin)
+POST {{baseUrl}}/books
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "isbn": "9780132350884",
+  "title": "Clean Code",
+  "publicationYear": 2008,
+  "categoryId": 1,
+  "publisherId": 1,
+  "authorIds": [1]
+}
+
+### Negative Boundary: Create book with invalid ISBN (expect 400)
+POST {{baseUrl}}/books
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "isbn": "1234",
+  "title": "Invalid ISBN Book",
+  "publicationYear": 2024,
+  "categoryId": 1,
+  "publisherId": 1,
+  "authorIds": [1]
+}
+
+### List copies of a book
+GET {{baseUrl}}/books/{{bookId}}/copies
+Authorization: Bearer {{librarianToken}}
+
+### Add physical copy to book
+POST {{baseUrl}}/books/{{bookId}}/copies
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "copyCode": "CP-TEST-001",
+  "status": "AVAILABLE"
+}
+
+### Update copy operational status (PUT or PATCH)
+PUT {{baseUrl}}/copies/{{copyId}}/status
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "status": "DAMAGED"
+}
+
+### =============================================================================
+### 5. READERS & MEMBERSHIPS
+### =============================================================================
+
+### List membership types
+GET {{baseUrl}}/membership-types
+Authorization: Bearer {{librarianToken}}
+
+### List readers
+GET {{baseUrl}}/readers?page=1&pageSize=20
+Authorization: Bearer {{librarianToken}}
+
+### Get current reader profile (Reader role)
+GET {{baseUrl}}/readers/me
+Authorization: Bearer {{readerToken}}
+
+### Get reader detail
+GET {{baseUrl}}/readers/{{readerId}}
+Authorization: Bearer {{librarianToken}}
+
+### Create reader
+POST {{baseUrl}}/readers
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "fullName": "Pham Thi Doc Gia",
+  "email": "phamthidocgia@library.local",
+  "phone": "0909111222",
+  "membershipTypeId": 1
+}
+
+### Issue / renew membership for reader
+POST {{baseUrl}}/readers/{{readerId}}/memberships
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "membershipTypeId": 1
+}
+
+### =============================================================================
+### 6. LOANS, RETURNS, RENEWALS & STATUS HISTORY
+### =============================================================================
+
+### List loans (Librarian sees all; Reader sees only own)
+GET {{baseUrl}}/loans?page=1&pageSize=20
+Authorization: Bearer {{librarianToken}}
+
+### Create loan
+POST {{baseUrl}}/loans
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "readerId": {{readerId}},
+  "copyCode": "{{copyCode}}"
+}
+
+### Get loan detail (includes LoanStatusHistory, Renewals, Return, Penalties)
+GET {{baseUrl}}/loans/{{loanId}}
+Authorization: Bearer {{librarianToken}}
+
+### Get loan status history
+GET {{baseUrl}}/loans/{{loanId}}/history
+Authorization: Bearer {{librarianToken}}
+
+### Renew loan (Librarian or owning Reader; LibraryManager -> 403)
+POST {{baseUrl}}/loans/{{loanId}}/renew
+Authorization: Bearer {{readerToken}}
+
+### Return loan
+POST {{baseUrl}}/loans/{{loanId}}/return
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "conditionOnReturn": "GOOD"
+}
+
+### =============================================================================
+### 7. RESERVATIONS (FIFO QUEUE)
+### =============================================================================
+
+### List reservations
+GET {{baseUrl}}/reservations?page=1&pageSize=20
+Authorization: Bearer {{librarianToken}}
+
+### Create reservation (Reader or Librarian; LibraryManager -> 403)
+POST {{baseUrl}}/reservations
+Authorization: Bearer {{readerToken}}
+Content-Type: application/json
+
+{
+  "bookId": {{bookId}}
+}
+
+### Cancel reservation
+DELETE {{baseUrl}}/reservations/{{reservationId}}
+Authorization: Bearer {{readerToken}}
+
+### =============================================================================
+### 8. PENALTIES & PAYMENTS
+### =============================================================================
+
+### List penalties
+GET {{baseUrl}}/penalties?page=1&pageSize=20
+Authorization: Bearer {{librarianToken}}
+
+### Pay penalty (Librarian/Admin — supports /pay or /payments)
+POST {{baseUrl}}/penalties/{{penaltyId}}/pay
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/json
+
+{
+  "paidAmount": 15000,
+  "method": "CASH"
+}
+
+### Waive penalty (LibraryManager/Admin only; Librarian -> 403)
+POST {{baseUrl}}/penalties/{{penaltyId}}/waive
+Authorization: Bearer {{managerToken}}
+Content-Type: application/json
+
+{
+  "reason": "First-time overdue waiver approved by library manager"
+}
+
+### =============================================================================
+### 9. XML CATALOG IMPORT & EXPORT (XSD VALIDATED)
+### =============================================================================
+
+### Export catalog as UTF-8 XML (no BOM, XSD valid)
+GET {{baseUrl}}/xml/catalog/export
+Authorization: Bearer {{librarianToken}}
+
+### Import valid XML catalog
+POST {{baseUrl}}/xml/catalog/import
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="utf-8"?>
+<LibraryCatalog xmlns="urn:ssi02:library-catalog:v1">
+  <Publication>
+    <ISBN>978-0132350884</ISBN>
+    <Title>Clean Code</Title>
+    <Authors>
+      <Author>Robert C. Martin</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>Prentice Hall</Publisher>
+    <Year>2008</Year>
+    <Copies>
+      <Copy code="COPY-HTTP-001" status="Available" />
+    </Copies>
+  </Publication>
+</LibraryCatalog>
+
+### Negative XML: Invalid XSD schema (expect 400 with camelCase errors[])
+POST {{baseUrl}}/xml/catalog/import
+Authorization: Bearer {{librarianToken}}
+Content-Type: application/xml
+
+<?xml version="1.0" encoding="utf-8"?>
+<LibraryCatalog xmlns="urn:ssi02:library-catalog:v1">
+  <Publication>
+    <ISBN>1234</ISBN>
+    <Title>Bad Schema</Title>
+    <Category>Software Engineering</Category>
+    <Publisher>Prentice Hall</Publisher>
+    <Year>1200</Year>
+    <Copies>
+      <Copy code="BAD-01" status="Broken" />
+    </Copies>
+  </Publication>
+</LibraryCatalog>
+
+### =============================================================================
+### 10. REPORTS, DRILL-DOWN & EXPORT
+### =============================================================================
+
+### Dashboard KPIs & aggregations
+GET {{baseUrl}}/reports/dashboard?fromDate=2026-06-01&toDate=2026-12-31
+Authorization: Bearer {{managerToken}}
+
+### Popular titles (Top 5)
+GET {{baseUrl}}/reports/popular-titles?top=5&fromDate=2026-06-01&toDate=2026-12-31
+Authorization: Bearer {{managerToken}}
+
+### Inactive items
+GET {{baseUrl}}/reports/inactive-items?fromDate=2026-06-01&toDate=2026-12-31
+Authorization: Bearer {{managerToken}}
+
+### Drill-down: active loans
+GET {{baseUrl}}/reports/drill-down?dimension=active
+Authorization: Bearer {{managerToken}}
+
+### Drill-down: overdue loans
+GET {{baseUrl}}/reports/drill-down?dimension=overdue
+Authorization: Bearer {{managerToken}}
+
+### Drill-down: returned loans in period
+GET {{baseUrl}}/reports/drill-down?dimension=returned&fromDate=2026-06-01&toDate=2026-12-31
+Authorization: Bearer {{managerToken}}
+
+### Drill-down: by category
+GET {{baseUrl}}/reports/drill-down?dimension=category&value={{categoryId}}&fromDate=2026-06-01&toDate=2026-12-31
+Authorization: Bearer {{managerToken}}
+
+### Drill-down: by month
+GET {{baseUrl}}/reports/drill-down?dimension=month&value=2026-12&fromDate=2026-06-01&toDate=2026-12-31
+Authorization: Bearer {{managerToken}}
+
+### Export report (CSV / JSON / XML)
+GET {{baseUrl}}/reports/export?format=csv&fromDate=2026-06-01&toDate=2026-12-31
+Authorization: Bearer {{managerToken}}
+
+### Negative Boundary: fromDate > toDate (expect 400)
+GET {{baseUrl}}/reports/dashboard?fromDate=2026-12-31&toDate=2026-01-01
+Authorization: Bearer {{managerToken}}

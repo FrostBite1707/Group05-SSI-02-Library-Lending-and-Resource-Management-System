@@ -8,10 +8,10 @@
 
 | Thành phần | Công nghệ sử dụng | Ghi chú / Trạng thái quyết định |
 |---|---|---|
-| **Backend API** | ASP.NET Core Web API (.NET 8 LTS đề xuất) | Đã thống nhất ASP.NET Core Web API; phiên bản .NET 8 LTS chờ TV1 xác nhận |
-| **ORM** | Entity Framework Core 8 | Sử dụng Code-First Migrations (`dotnet ef migrations add` / `MigrateAsync`); không dùng `EnsureCreated()` |
+| **Backend API** | ASP.NET Core Web API (`.NET 10`, `net10.0`, `LibraryManagement.slnx`) | TV1 triển khai tại `src/Backend/LibraryManagement/`; TV2 giữ nguyên cấu trúc & tích hợp XML/Reports/Glue |
+| **ORM** | Entity Framework Core `10.0` | Sử dụng Code-First Migrations (`20261205015752_FirstMigration`, `MigrateAsync()`); không dùng `EnsureCreated()` |
 | **Database** | Microsoft SQL Server 2022 (`2022-CU16-ubuntu-22.04`) | Chạy qua Docker Compose cho local & CI |
-| **Frontend** | ASP.NET Core MVC / Razor Pages (.NET) | Không dùng Node.js/React/Vite; gọi Backend API qua `HttpClient` |
+| **Frontend** | ASP.NET Core MVC / Razor Pages (`.NET 10`, `net10.0`) | Không dùng Node.js/React/Vite; gọi Backend API qua `HttpClient` (`src/Frontend/LibraryManagement.Web/`) |
 | **API Integration** | RESTful API + JSON + Swagger/OpenAPI | `Swashbuckle.AspNetCore` |
 | **XML Integration** | `System.Xml.Schema` (`XmlSchemaSet`, `XmlReader`) | Validate XSD trước khi mở/commit transaction DB |
 | **Authentication** | JWT Bearer + Role-Based Authorization | 4 roles: `Administrator`, `Librarian`, `Reader`, `LibraryManager` |
@@ -36,23 +36,25 @@ flowchart LR
 
 ## 3. Cấu trúc Backend đề xuất (Đơn giản, không overengineering)
 
-Ưu tiên một project ASP.NET Core Web API duy nhất (`src/Backend/LibraryManagement.Api/`) kèm một test project (`tests/LibraryManagement.Tests/`), không tách thành nhiều Class Library/Clean Architecture layers phức tạp:
+Ưu tiên một project ASP.NET Core Web API duy nhất (`src/Backend/LibraryManagement/`, solution `LibraryManagement.slnx`) kèm một test project (`tests/LibraryManagement.Tests/`), không tách thành nhiều Class Library/Clean Architecture layers phức tạp:
 
 ```text
-src/Backend/LibraryManagement.Api/
-├── Controllers/        # Nhận HTTP request, validate model, trả HTTP status codes (TV1 & TV2)
-├── Services/           # Business logic, XML/XSD service, Report aggregation service (TV1 & TV2)
-├── Models/             # EF Core Entities (TV1 sở hữu hoàn toàn)
-├── DTOs/               # Request/Response DTOs (dùng chung theo api-contract.md)
-├── Data/               # LibraryDbContext, EF Core Configurations, SeedData (TV1 sở hữu)
-├── Migrations/         # EF Core Migrations (TV1)
-├── Middleware/         # Global Exception Handling middleware (ProblemDetails)
-├── Schemas/            # File XSD (library-catalog.xsd) dùng cho XML validation (TV2)
-├── Program.cs          # DI, JWT Auth, Swagger, CORS, Middleware registration
+src/Backend/LibraryManagement/
+├── Controllers/        # 14 controllers của TV1 (gắn /api qua ApiRoutePrefixConvention) & XmlCatalogController, ReportsController (TV2)
+├── Services/           # Business logic (TV1), XmlCatalogService & ReportService (TV2)
+├── Models/             # 17 EF Core Entities + Enums.cs (TV1 sở hữu hoàn toàn)
+├── DTOs/               # Request/Response DTOs + XmlDtos.cs, ReportDtos.cs (TV2)
+├── Data/               # LibraryDbContext & DbSeeder (TV1 CSV 7.300 books + TV2 Seed:DemoData)
+├── Migrations/         # EF Core Migrations (TV1: 20261205015752_FirstMigration)
+├── Middleware/         # Global ExceptionHandlingMiddleware (camelCase ErrorResponse)
+├── Exceptions/         # ApiException
+├── Schemas/            # File XSD (library-catalog.xsd) copy từ /schemas dùng cho XML validation (TV2)
+├── google_books_dataset.csv  # Bộ dữ liệu 7.300 sách đã lọc (TV1)
+├── Program.cs          # DI, JWT Auth + OnTokenValidated, Swagger, DefaultCors, ApiRoutePrefixConvention, /health & /api/health
 └── appsettings.json    # Config đọc từ environment variables / connection strings
 ```
 
-> **Nguyên tắc sở hữu:** TV1 sở hữu `Models/`, `Data/LibraryDbContext.cs`, và `Migrations/`. TV2 sử dụng lại trực tiếp `LibraryDbContext` và các Entity của TV1 để viết `XmlCatalogService` và `ReportService`, tuyệt đối không tạo thêm `DbContext` hay Entity trùng lặp.
+> **Nguyên tắc sở hữu:** TV1 sở hữu `Models/`, `Data/LibraryDbContext.cs`, `Migrations/`, `Services/CirculationService.cs` và `google_books_dataset.csv`. TV2 sử dụng lại trực tiếp `LibraryDbContext` và các Entity của TV1 để viết `XmlCatalogService` và `ReportService`, tuyệt đối không tạo thêm `DbContext` hay Entity trùng lặp.
 
 ---
 
@@ -284,29 +286,21 @@ Mọi chuyển đổi trạng thái của `Loan` (`Active -> Renewed`, `Active/R
 
 ### 7.1. Nguyên tắc Bảo mật & Xử lý Đồng thời (Security & Concurrency Invariants)
 
-Giữ giải pháp thuần ASP.NET Core 8 + EF Core + SQL Server (không dùng Redis/distributed lock hay abstraction phức tạp):
+Giữ giải pháp thuần ASP.NET Core + EF Core + SQL Server (không dùng Redis/distributed lock hay abstraction phức tạp):
 
-- **JWT Signing Key bắt buộc từ môi trường:** `JWT_SECRET` (`Jwt:Secret`, tối thiểu 32 ký tự) **phải** đọc từ biến môi trường/cấu hình; **tuyệt đối không có hardcoded fallback secret** trong `Program.cs` (throw lỗi fail-fast khi thiếu hoặc quá ngắn).
-- **Đảm bảo nhất quán thực sự khi có request đồng thời:** Chỉ bọc các bước kiểm tra rồi ghi vào transaction `READ COMMITTED` mặc định **không ngăn được race condition**. TV1 áp dụng 3 cơ chế khóa/atomic ở tầng SQL Server:
-  1. *Một bản sao tối đa 1 phiếu mượn mở:* Kết hợp **Filtered Unique Index** `IX_Loans_CopyId_Open ON Loans(CopyId) WHERE Status <> 'Returned'` + cập nhật có điều kiện bên trong transaction (`UPDATE Copies SET Status = 'Loaned' WHERE Id = @CopyId AND Status = @ExpectedStatus`, kiểm tra `affectedRows == 1`), map xung đột/trùng khóa (`2601`/`2627`) về `409 Conflict`.
-  2. *Không vượt giới hạn mượn của độc giả (`MaxBorrowLimit`):* Trong cùng transaction tạo `Loan`, khóa hàng độc giả trước khi đếm phiếu mở (`SELECT Id FROM Readers WITH (UPDLOCK, HOLDLOCK) WHERE Id = @ReaderId`) rồi mới kiểm tra `Membership`, phạt `Unpaid`, đếm `openLoans < MaxBorrowLimit` và ghi `Loan`.
-  3. *Một khoản phạt chỉ được thu/miễn 1 lần:* Trong transaction của `Pay`/`Waive`, thực hiện cập nhật có điều kiện (`UPDATE Penalties SET Status = 'Paid' WHERE Id = @Id AND Status = 'Unpaid'`, tương tự cho `Waived`), kiểm tra `affectedRows == 1` trước khi chèn `Payment` + Unique Index `Payments(PenaltyId)` (theo đề xuất full-payment-only); trả `409 Conflict` nếu `affectedRows == 0` hoặc trùng khóa.
+- **JWT Signing Key bắt buộc từ môi trường & kiểm tra user khi xác thực token:** `JwtTokenService.ResolveSecret` đọc theo thứ tự `Jwt:Secret` → `Jwt:SecretKey` → `JWT_SECRET` (tối thiểu 32 ký tự, chặn mọi giá trị placeholder bắt đầu bằng `ReplaceWith`), throw lỗi fail-fast nếu thiếu hoặc không hợp lệ; `JwtBearerEvents.OnTokenValidated` kiểm tra lại trạng thái `IsActive` và `RoleName` trong DB để từ chối `401` nếu tài khoản bị khóa hoặc đổi quyền.
+- **Container & Export Security:** Cả container Backend và Frontend chạy dưới non-root `USER app`; `XmlCatalogService` tắt DTD (`DtdProcessing.Prohibit`, `XmlResolver = null`) và giới hạn payload `10 MB` (`11 MB` multipart); `ReportService` trung hòa CSV formula injection (CWE-1236) bằng dấu `'` trước `=`, `+`, `-`, `@`, `\t`, `\r`.
+- **Xử lý đồng thời (Concurrency):** `XmlCatalogService` chạy trong `IsolationLevel.Serializable` + rollback `409 Conflict` khi trùng `CopyCode`. Ở tầng lưu thông lõi (`Loans`, `Penalties`, `Copies` thuộc phạm vi TV1), kiến trúc mục tiêu kết hợp transaction SQL Server, filtered unique indexes và khóa hàng (`UPDLOCK, HOLDLOCK`) như đề xuất ở mục 6–7 (`LoanStatusHistory` và khóa nâng cao hiện chưa có trong schema `main` của TV1 — ghi nhận để TV1 xem xét bổ sung ở pha rà soát lõi).
 
 ---
 
-## 8. Các Technical Decisions chưa được xác nhận
+## 8. Các Technical Decisions & Trạng thái xác nhận trên `main`
 
-| Hạng mục | Đề xuất đơn giản hiện tại | Người xác nhận | Thời hạn |
+| Hạng mục | Thực tế hiện tại / Quyết định | Người xác nhận | Trạng thái |
 |---|---|---|---|
-| Phiên bản .NET & EF Core | .NET 8.0 LTS + EF Core 8.0 | TV1 | Trước TV1 Phase 1 |
-| Frontend Framework | ASP.NET Core MVC / Razor Pages (.NET) | TV3 | Đã chốt |
-| Tham số nghiệp vụ | 5/8 sách, 14 ngày, gia hạn 1 lần +7 ngày, giữ chỗ 3 ngày, phạt 5.000 VND/ngày, chặn mượn khi có phạt `Unpaid > 0` | Cả nhóm | Trước TV1 Phase 5 |
-| Biên quá hạn `DueDate` | So sánh mốc UTC timestamp (`DueDate < DateTime.UtcNow`) để xác định `Overdue`/chặn gia hạn; tính ngày phạt theo `(ReturnDate.Date - DueDate.Date).Days` | Cả nhóm + TV1 | Trước TV1 Phase 5 |
-| `Overdue` trong `LoanStatusHistory` | Suy diễn động khi `GET` + tự động ghi **1 lần** `Active/Renewed -> Overdue` khi trả sách trễ hạn (trước `Overdue -> Returned`) | Cả nhóm + TV1 | Trước TV1 Phase 6 |
-| Chính sách thanh toán phạt (`Payment`) | Thanh toán toàn phần 1 lần (`PaidAmount == Penalty.Amount`, từ chối trả thiếu/thừa `400`) kèm unique index `Payments(PenaltyId)` | Cả nhóm + TV1 | Trước TV1 Phase 6 |
-| Kiểm tra ISBN checksum | Chỉ kiểm tra cấu trúc và độ dài ISBN-10/13 (khớp XSD và DTO), chưa bắt buộc checksum mod 10/11 | Cả nhóm + TV2 | Trước TV2 Phase 4 |
-| Xử lý hết hạn giữ chỗ (`HoldExpiresAt`) | Lazy expiration tự động trong transaction khi mượn/trả/hủy đặt trước (không cần background worker) | Cả nhóm + TV1 | Trước TV1 Phase 5 |
-| Quy ước 7 chỉ số Báo cáo | Chi tiết tại `docs/integration.md` (`ActiveLoans` gồm mọi phiếu chưa trả, `PopularTitles` Top 5, `AvgDuration` theo giờ/24, `InactiveItems` mức Book, `Damaged` giữ trong mẫu số Availability) | Cả nhóm + TV2 | Trước TV2 Phase 6 |
-| Hosting Backend & SQL Server | Render / Railway / Azure Student / VPS | TV2 + nhóm | Trước TV2 Phase 8 |
-| Hosting Frontend | Render / Railway / Azure App Service / VPS | TV3 + TV2 | Trước TV3 Phase 7 |
-| Định dạng Export báo cáo | CSV + JSON + XML | TV2 + TV3 | Trước TV2 Phase 6 |
+| Phiên bản .NET & EF Core | Backend `.NET 10` (`net10.0`) + `EF Core 10.0`; Frontend `.NET 10` (`net10.0`) | TV1 & TV3 | Đã chốt & đồng bộ `.NET 10` |
+| Frontend Framework | ASP.NET Core MVC / Razor Pages (`.NET 10`) | TV3 | Đã chốt |
+| Enum `CopyStatus` & `LoanStatus` trên `main` | `CopyStatus`: `AVAILABLE`, `ON_LOAN`, `ON_HOLD`, `DAMAGED`, `LOST`, `WITHDRAWN`; `LoanStatus`: `ACTIVE`, `RETURNED`, `LOST` (`Overdue` suy diễn động khi `Return == null && DueDate < today`) | TV1 & TV2 | Đã đồng bộ trong `XmlCatalogService` & `ReportService` |
+| Quy ước 7 chỉ số Báo cáo | Chi tiết tại `docs/integration.md` (`ActiveLoans` gồm mọi phiếu `ACTIVE` chưa trả, `PopularTitles` Top 5, `AvgDuration` theo phút/1440, `InactiveItems` mức Book, `DAMAGED` giữ trong mẫu số `ActiveInventoryCopies`, loại `LOST`/`WITHDRAWN`) | TV2 & TV3 | Đã triển khai |
+| Định dạng Export báo cáo | CSV (chống CWE-1236) + JSON + XML (UTF-8 no-BOM) | TV2 & TV3 | Đã triển khai |
+| Hosting Backend & SQL Server / Frontend | Render / Railway / Azure Student / VPS | TV2 + TV3 | Chờ TV2 Phase 8 & TV3 Phase 7 |

@@ -11,14 +11,14 @@ FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
 # Copy solution and project files first to leverage Docker layer caching on restore.
-COPY ["src/Backend/LibraryManagement.Api/LibraryManagement.slnx", "src/Backend/LibraryManagement.Api/"]
-COPY ["src/Backend/LibraryManagement.Api/LibraryManagement.csproj", "src/Backend/LibraryManagement.Api/"]
+COPY ["src/Backend/LibraryManagement/LibraryManagement.slnx", "src/Backend/LibraryManagement/"]
+COPY ["src/Backend/LibraryManagement/LibraryManagement.csproj", "src/Backend/LibraryManagement/"]
 
-RUN dotnet restore "src/Backend/LibraryManagement.Api/LibraryManagement.csproj"
+RUN dotnet restore "src/Backend/LibraryManagement/LibraryManagement.csproj"
 
 # Copy remaining source code and publish in Release mode.
 COPY . .
-WORKDIR "/src/src/Backend/LibraryManagement.Api"
+WORKDIR "/src/src/Backend/LibraryManagement"
 RUN dotnet publish "LibraryManagement.csproj" -c Release -o /app/publish /p:UseAppHost=false
 
 # -----------------------------------------------------------------------------
@@ -33,8 +33,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf 
 ENV ASPNETCORE_URLS=http://+:8080
 EXPOSE 8080
 
-COPY --from=build /app/publish .
-COPY --from=build /src/schemas/library-catalog.xsd ./Schemas/library-catalog.xsd
-COPY --from=build /src/schemas/library-catalog.xsd ./schemas/library-catalog.xsd
+COPY --chown=app:app --from=build /app/publish .
+COPY --chown=app:app --from=build /src/schemas/library-catalog.xsd ./Schemas/library-catalog.xsd
+COPY --chown=app:app --from=build /src/schemas/library-catalog.xsd ./schemas/library-catalog.xsd
+COPY --chown=app:app --from=build /src/src/Backend/LibraryManagement/google_books_dataset.csv ./google_books_dataset.csv
+
+USER app
 
 ENTRYPOINT ["dotnet", "LibraryManagement.dll"]

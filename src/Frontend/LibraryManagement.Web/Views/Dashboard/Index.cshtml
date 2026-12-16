@@ -1,0 +1,368 @@
+@model LibraryManagement.Web.Models.DashboardViewModel
+@using System.Text.Json
+@{
+    ViewData["Title"] = "Dashboard & Reports";
+    var fromStr = Model.FromDate.ToString("yyyy-MM-dd");
+    var toStr = Model.ToDate.ToString("yyyy-MM-dd");
+
+    var monthlyJson = JsonSerializer.Serialize(Model.Dashboard.MonthlyLendingVolume, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    var popularJson = JsonSerializer.Serialize(Model.PopularTitles, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <h1 class="h3 mb-0">Dashboard &amp; Reports</h1>
+    <div class="d-flex flex-wrap gap-2">
+        <a asp-action="Export" asp-route-format="csv" asp-route-fromDate="@fromStr" asp-route-toDate="@toStr" asp-route-categoryId="@Model.CategoryId" class="btn btn-outline-success btn-sm">Export CSV</a>
+        <a asp-action="Export" asp-route-format="json" asp-route-fromDate="@fromStr" asp-route-toDate="@toStr" asp-route-categoryId="@Model.CategoryId" class="btn btn-outline-primary btn-sm">Export JSON</a>
+        <a asp-action="Export" asp-route-format="xml" asp-route-fromDate="@fromStr" asp-route-toDate="@toStr" asp-route-categoryId="@Model.CategoryId" class="btn btn-outline-secondary btn-sm">Export XML</a>
+    </div>
+</div>
+
+<div id="dashboardClientError" class="alert alert-danger d-none" role="alert"></div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger" role="alert">@Model.ErrorMessage</div>
+}
+
+<form id="dashboardFilterForm" method="get" class="card card-body bg-light mb-3 shadow-sm">
+    <div class="row g-2 align-items-end">
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1" for="fromDate">From Date</label>
+            <input id="fromDate" name="fromDate" type="date" value="@fromStr" class="form-control form-control-sm" required />
+        </div>
+        <div class="col-6 col-md-3">
+            <label class="form-label small mb-1" for="toDate">To Date</label>
+            <input id="toDate" name="toDate" type="date" value="@toStr" class="form-control form-control-sm" required />
+        </div>
+        <div class="col-12 col-md-4">
+            <label class="form-label small mb-1" for="categoryId">Category</label>
+            <select id="categoryId" name="categoryId" class="form-select form-select-sm">
+                <option value="">All Categories</option>
+                @foreach (var cat in Model.Categories)
+                {
+                    <option value="@cat.Id" selected="@(Model.CategoryId == cat.Id)">@cat.Name</option>
+                }
+            </select>
+        </div>
+        <div class="col-12 col-md-2">
+            <button id="applyFilterBtn" type="submit" class="btn btn-primary btn-sm w-100">Apply Filter</button>
+        </div>
+    </div>
+</form>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3">
+        <button type="button" class="card text-start w-100 h-100 shadow-sm border-primary btn btn-light p-0 drilldown-trigger"
+                data-dimension="active" data-value="" data-title="Active Loans">
+            <div class="card-body">
+                <div class="small text-muted">Active Loans</div>
+                <div class="h3 mb-0 text-primary">@Model.Dashboard.Kpis.ActiveLoans</div>
+                <div class="small text-primary mt-1">View details &rarr;</div>
+            </div>
+        </button>
+    </div>
+    <div class="col-6 col-lg-3">
+        <button type="button" class="card text-start w-100 h-100 shadow-sm border-danger btn btn-light p-0 drilldown-trigger"
+                data-dimension="overdue" data-value="" data-title="Overdue Loans">
+            <div class="card-body">
+                <div class="small text-muted">Overdue Loans</div>
+                <div class="h3 mb-0 text-danger">@Model.Dashboard.Kpis.OverdueLoans</div>
+                <div class="small text-danger mt-1">View details &rarr;</div>
+            </div>
+        </button>
+    </div>
+    <div class="col-6 col-lg-3">
+        <a asp-controller="Books" asp-action="Index" asp-route-availableOnly="true" asp-route-categoryId="@Model.CategoryId"
+           class="card text-start text-decoration-none w-100 h-100 shadow-sm border-success">
+            <div class="card-body">
+                <div class="small text-muted">Availability Rate</div>
+                <div class="h3 mb-0 text-success">@Model.Dashboard.Kpis.EffectiveAvailabilityRate.ToString("0.##")%</div>
+                <div class="small text-muted mt-1">
+                    @Model.Dashboard.Kpis.AvailableCopies / @Model.Dashboard.Kpis.ActiveInventoryCopies copies &rarr;
+                </div>
+            </div>
+        </a>
+    </div>
+    <div class="col-6 col-lg-3">
+        <button type="button" class="card text-start w-100 h-100 shadow-sm border-info btn btn-light p-0 drilldown-trigger"
+                data-dimension="returned" data-value="" data-title="Returned Loans (Avg Duration)">
+            <div class="card-body">
+                <div class="small text-muted">Avg Loan Duration</div>
+                <div class="h3 mb-0 text-info">@Model.Dashboard.Kpis.EffectiveAvgLoanDurationDays.ToString("0.##") <span class="fs-6">days</span></div>
+                <div class="small text-info mt-1">View returned &rarr;</div>
+            </div>
+        </button>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Monthly Lending Volume (click bar to drill down)</div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 280px;">
+                    <canvas id="monthlyVolumeChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Popular Titles — Top 5 (click bar to drill down)</div>
+            <div class="card-body">
+                <div class="chart-container" style="height: 280px;">
+                    <canvas id="popularTitlesChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12 col-lg-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold">Grouped Summary by Category (click row to drill down)</div>
+            <div class="table-responsive">
+                <table class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Category</th>
+                            <th class="text-end">Total</th>
+                            <th class="text-end">Available</th>
+                            <th class="text-end">Loans</th>
+                            <th class="text-end">Overdue</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.Dashboard.GroupedByCategory.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-3">No category data.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var cat in Model.Dashboard.GroupedByCategory)
+                            {
+                                <tr class="drilldown-trigger" style="cursor: pointer;"
+                                    data-dimension="category" data-value="@cat.CategoryId" data-title="Loans in Category: @cat.CategoryName">
+                                    <td class="fw-semibold text-primary">@cat.CategoryName</td>
+                                    <td class="text-end">@cat.TotalCopies</td>
+                                    <td class="text-end">@cat.AvailableCopies</td>
+                                    <td class="text-end">@cat.LoanCount</td>
+                                    <td class="text-end text-danger">@cat.OverdueCount</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+        @{
+            var totalInactiveCount = Model.TotalInactiveItemsCount > 0
+                ? Model.TotalInactiveItemsCount
+                : Model.InactiveItems.Count;
+            var isInactiveTruncated = totalInactiveCount > Model.InactiveItems.Count;
+        }
+        <div class="card shadow-sm h-100">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <span class="fw-semibold">Inactive Items (@totalInactiveCount.ToString("N0"))</span>
+                @if (isInactiveTruncated)
+                {
+                    <span class="badge bg-secondary">Showing top @Model.InactiveItems.Count of @totalInactiveCount.ToString("N0")</span>
+                }
+            </div>
+            <div class="table-responsive">
+                <table id="inactiveItemsTable" class="table table-sm table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Title</th>
+                            <th>Category</th>
+                            <th class="text-end">Copies</th>
+                            <th class="text-end">Inactive/Lost</th>
+                            <th class="text-end">Loans</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @if (Model.InactiveItems.Count == 0)
+                        {
+                            <tr><td colspan="5" class="text-center text-muted py-3">No inactive items.</td></tr>
+                        }
+                        else
+                        {
+                            @foreach (var item in Model.InactiveItems)
+                            {
+                                <tr>
+                                    <td>
+                                        <a asp-controller="Books" asp-action="Details" asp-route-id="@item.BookId">@item.Title</a>
+                                    </td>
+                                    <td>@item.CategoryName</td>
+                                    <td class="text-end">@item.TotalCopies</td>
+                                    <td class="text-end text-warning fw-semibold">@item.InactiveOrLostCopies</td>
+                                    <td class="text-end">@item.LoansInPeriod</td>
+                                </tr>
+                            }
+                        }
+                    </tbody>
+                </table>
+            </div>
+            @if (isInactiveTruncated)
+            {
+                <div class="card-footer bg-light d-flex flex-wrap justify-content-between align-items-center gap-2 small text-muted">
+                    <span>Showing top @Model.InactiveItems.Count of @totalInactiveCount.ToString("N0") inactive items — export CSV for full list.</span>
+                    <a asp-action="Export" asp-route-format="csv" asp-route-fromDate="@fromStr" asp-route-toDate="@toStr" asp-route-categoryId="@Model.CategoryId" class="btn btn-outline-success btn-sm">Export CSV</a>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="drillDownModal" tabindex="-1" aria-labelledby="drillDownModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="drillDownModalLabel">Drill-Down Details</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="drillDownModalBody">
+                <div class="text-center py-4 text-muted">Loading...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" crossorigin="anonymous"></script>
+    <script>
+        (function () {
+            const filterForm = document.getElementById('dashboardFilterForm');
+            const fromInput = document.getElementById('fromDate');
+            const toInput = document.getElementById('toDate');
+            const clientErr = document.getElementById('dashboardClientError');
+            const applyBtn = document.getElementById('applyFilterBtn');
+
+            if (filterForm && fromInput && toInput) {
+                filterForm.addEventListener('submit', function (e) {
+                    if (fromInput.value && toInput.value && fromInput.value > toInput.value) {
+                        e.preventDefault();
+                        if (clientErr) {
+                            clientErr.textContent = 'From Date must be on or before To Date.';
+                            clientErr.classList.remove('d-none');
+                        }
+                        return;
+                    }
+                    if (clientErr) clientErr.classList.add('d-none');
+                    if (applyBtn) {
+                        applyBtn.disabled = true;
+                        applyBtn.textContent = 'Loading...';
+                    }
+                });
+            }
+
+            const drillModalEl = document.getElementById('drillDownModal');
+            const drillTitleEl = document.getElementById('drillDownModalLabel');
+            const drillBodyEl = document.getElementById('drillDownModalBody');
+            const drillModal = drillModalEl ? new bootstrap.Modal(drillModalEl) : null;
+
+            async function openDrillDown(dimension, value, title) {
+                if (!drillModal || !drillBodyEl || !drillTitleEl) return;
+                drillTitleEl.textContent = title || 'Drill-Down Details';
+                drillBodyEl.innerHTML = '<div class="text-center py-4 text-muted">Loading...</div>';
+                drillModal.show();
+
+                const params = new URLSearchParams({
+                    dimension: dimension,
+                    value: value || '',
+                    fromDate: '@fromStr',
+                    toDate: '@toStr'
+                });
+                const catId = '@(Model.CategoryId?.ToString() ?? "")';
+                if (catId) params.set('categoryId', catId);
+
+                try {
+                    const response = await fetch('@Url.Action("DrillDown", "Dashboard")?' + params.toString(), {
+                        headers: { 'X-Requested-With': 'XMLHttpRequest' }
+                    });
+                    if (response.redirected) {
+                        window.location.href = response.url;
+                        return;
+                    }
+                    if (!response.ok) {
+                        drillBodyEl.innerHTML = '<div class="alert alert-danger mb-0">Failed to load drill-down data.</div>';
+                        return;
+                    }
+                    drillBodyEl.innerHTML = await response.text();
+                } catch {
+                    drillBodyEl.innerHTML = '<div class="alert alert-danger mb-0">Network error while loading drill-down data.</div>';
+                }
+            }
+
+            document.querySelectorAll('.drilldown-trigger').forEach(function (el) {
+                el.addEventListener('click', function () {
+                    openDrillDown(el.dataset.dimension, el.dataset.value, el.dataset.title);
+                });
+            });
+
+            const monthlyData = @Html.Raw(monthlyJson);
+            const monthlyCanvas = document.getElementById('monthlyVolumeChart');
+            if (monthlyCanvas && typeof Chart !== 'undefined') {
+                new Chart(monthlyCanvas, {
+                    type: 'bar',
+                    data: {
+                        labels: monthlyData.map(m => m.month),
+                        datasets: [{
+                            label: 'Loans',
+                            data: monthlyData.map(m => m.loanCount),
+                            backgroundColor: 'rgba(13, 110, 253, 0.75)',
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: function (_, elements) {
+                            if (elements.length > 0) {
+                                const idx = elements[0].index;
+                                const month = monthlyData[idx]?.month;
+                                if (month) openDrillDown('month', month, 'Loans in Month: ' + month);
+                            }
+                        },
+                        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
+                    }
+                });
+            }
+
+            const popularData = @Html.Raw(popularJson);
+            const popularCanvas = document.getElementById('popularTitlesChart');
+            if (popularCanvas && typeof Chart !== 'undefined') {
+                new Chart(popularCanvas, {
+                    type: 'bar',
+                    data: {
+                        labels: popularData.map(p => p.title),
+                        datasets: [{
+                            label: 'Borrows',
+                            data: popularData.map(p => p.borrowCount),
+                            backgroundColor: 'rgba(25, 135, 84, 0.75)',
+                            borderRadius: 4
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        onClick: function (_, elements) {
+                            if (elements.length > 0) {
+                                const idx = elements[0].index;
+                                const item = popularData[idx];
+                                if (item) openDrillDown('book', String(item.bookId), 'Loans for: ' + item.title);
+                            }
+                        },
+                        scales: { x: { beginAtZero: true, ticks: { precision: 0 } } }
+                    }
+                });
+            }
+        })();
+    </script>
+}

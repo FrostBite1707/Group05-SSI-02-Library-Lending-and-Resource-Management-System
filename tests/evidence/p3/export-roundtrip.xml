@@ -1,0 +1,203 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LibraryCatalog exportedAt="2026-12-15T15:54:39Z" xmlns="urn:ssi02:library-catalog:v1">
+  <Publication>
+    <ISBN>9780132350884</ISBN>
+    <Title>Clean Code</Title>
+    <Authors>
+      <Author>Robert C. Martin</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>Prentice Hall</Publisher>
+    <Year>2008</Year>
+    <Copies>
+      <Copy code="COPY-CC-001" status="Available" />
+      <Copy code="COPY-CC-002" status="Loaned" />
+      <Copy code="LIB-BK01-01" status="Loaned" />
+      <Copy code="LIB-BK01-02" status="Available" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780735619678</ISBN>
+    <Title>Code Complete</Title>
+    <Authors>
+      <Author>Steve McConnell</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>Prentice Hall</Publisher>
+    <Year>2004</Year>
+    <Copies>
+      <Copy code="LIB-BK08-01" status="Available" />
+      <Copy code="LIB-BK08-02" status="Damaged" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780201633610</ISBN>
+    <Title>Design Patterns</Title>
+    <Authors>
+      <Author>Erich Gamma</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>Addison-Wesley</Publisher>
+    <Year>1994</Year>
+    <Copies>
+      <Copy code="COPY-DP-001" status="Available" />
+      <Copy code="COPY-DP-002" status="Reserved" />
+      <Copy code="COPY-DP-003" status="Damaged" />
+      <Copy code="LIB-BK03-01" status="Loaned" />
+      <Copy code="LIB-BK03-02" status="Reserved" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9781491950357</ISBN>
+    <Title>Designing Data-Intensive Applications</Title>
+    <Authors>
+      <Author>Martin Kleppmann</Author>
+    </Authors>
+    <Category>Databases &amp; Systems</Category>
+    <Publisher>O'Reilly Media</Publisher>
+    <Year>2017</Year>
+    <Copies>
+      <Copy code="LIB-BK05-01" status="Loaned" />
+      <Copy code="LIB-BK05-02" status="Damaged" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780321125217</ISBN>
+    <Title>Domain-Driven Design</Title>
+    <Authors>
+      <Author>Eric Evans</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>Addison-Wesley</Publisher>
+    <Year>2003</Year>
+    <Copies>
+      <Copy code="LIB-BK07-01" status="Available" />
+      <Copy code="LIB-BK07-02" status="Inactive" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780441172719</ISBN>
+    <Title>Dune</Title>
+    <Authors>
+      <Author>Frank Herbert</Author>
+    </Authors>
+    <Category>Science fiction</Category>
+    <Publisher>Chilton Book Company</Publisher>
+    <Year>1965</Year>
+    <Copies>
+      <Copy code="LIB-BK10-01" status="Available" />
+      <Copy code="LIB-BK10-02" status="Available" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780134685991</ISBN>
+    <Title>Effective Java</Title>
+    <Authors>
+      <Author>Joshua Bloch</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>Addison-Wesley</Publisher>
+    <Year>2018</Year>
+    <Copies>
+      <Copy code="LIB-BK02-01" status="Loaned" />
+      <Copy code="LIB-BK02-02" status="Available" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780553293357</ISBN>
+    <Title>Foundation</Title>
+    <Authors>
+      <Author>Isaac Asimov</Author>
+    </Authors>
+    <Category>Science fiction</Category>
+    <Publisher>Chilton Book Company</Publisher>
+    <Year>1951</Year>
+    <Copies>
+      <Copy code="LIB-BK11-01" status="Available" />
+      <Copy code="LIB-BK11-02" status="Lost" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780596007126</ISBN>
+    <Title>Head First Design Patterns</Title>
+    <Authors>
+      <Author>Eric Freeman</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>O'Reilly Media</Publisher>
+    <Year>2004</Year>
+    <Copies>
+      <Copy code="LIB-BK04-01" status="Loaned" />
+      <Copy code="LIB-BK04-02" status="Reserved" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780262033848</ISBN>
+    <Title>Introduction to Algorithms</Title>
+    <Authors>
+      <Author>Thomas H. Cormen</Author>
+    </Authors>
+    <Category>Algorithms &amp; Theory</Category>
+    <Publisher>MIT Press</Publisher>
+    <Year>2009</Year>
+    <Copies>
+      <Copy code="LIB-BK09-01" status="Lost" />
+      <Copy code="LIB-BK09-02" status="Available" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780306406157</ISBN>
+    <Title>Introduction to Algorithms (Classic Edition)</Title>
+    <Authors>
+      <Author>Thomas H. Cormen</Author>
+      <Author>Charles E. Leiserson</Author>
+    </Authors>
+    <Category>Algorithms</Category>
+    <Publisher>MIT Press</Publisher>
+    <Year>2001</Year>
+    <Copies>
+      <Copy code="COPY-CLRS-001" status="Available" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9793138428075</ISBN>
+    <Title>Lập trình Hướng đối tượng 1215155428</Title>
+    <Authors>
+      <Author>QA Author P3 1215155428</Author>
+    </Authors>
+    <Category>QA Category P3 1215155428</Category>
+    <Publisher>QA Publisher P3 1215155428</Publisher>
+    <Year>2020</Year>
+    <Copies>
+      <Copy code="QAVI1215155428" status="Available" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780201896831</ISBN>
+    <Title>The Art of Computer Programming, Vol. 1</Title>
+    <Authors>
+      <Author>Donald E. Knuth</Author>
+    </Authors>
+    <Category>Mathematics</Category>
+    <Publisher>Addison-Wesley</Publisher>
+    <Year>1997</Year>
+    <Copies>
+      <Copy code="LIB-BK12-01" status="Available" />
+      <Copy code="LIB-BK12-02" status="Available" />
+    </Copies>
+  </Publication>
+  <Publication>
+    <ISBN>9780135957059</ISBN>
+    <Title>The Pragmatic Programmer</Title>
+    <Authors>
+      <Author>David Thomas</Author>
+    </Authors>
+    <Category>Software Engineering</Category>
+    <Publisher>Addison-Wesley</Publisher>
+    <Year>2019</Year>
+    <Copies>
+      <Copy code="LIB-BK06-01" status="Available" />
+      <Copy code="LIB-BK06-02" status="Available" />
+    </Copies>
+  </Publication>
+</LibraryCatalog>

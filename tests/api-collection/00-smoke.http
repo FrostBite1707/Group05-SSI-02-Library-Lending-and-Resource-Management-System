@@ -1,0 +1,47 @@
+### =====================================================================
+### 00 — Smoke, Swagger & Demo Accounts  (TC-SMK-001, 002, 006)
+### Công cụ: VS Code REST Client — biến lấy từ tests/api-collection/.env
+### =====================================================================
+@host = {{$dotenv HOST}}
+@api = {{host}}/api
+
+# TC-SMK-001 — expect 200
+# @name health
+GET {{host}}/health
+
+###
+# TC-SMK-002 — expect 200 (Swagger UI)
+# @name swagger
+GET {{host}}/swagger/index.html
+
+###
+# TC-SMK-006 — expect 200, user.role = Administrator
+# @name loginAdmin
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv ADMIN_USERNAME}}", "password": "{{$dotenv ADMIN_PASSWORD}}" }
+
+###
+# TC-SMK-006 — expect 200, user.role = Librarian
+# @name loginLibrarian
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv LIBRARIAN_USERNAME}}", "password": "{{$dotenv LIBRARIAN_PASSWORD}}" }
+
+###
+# TC-SMK-006 — expect 200, user.role = LibraryManager
+# @name loginManager
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv MANAGER_USERNAME}}", "password": "{{$dotenv MANAGER_PASSWORD}}" }
+
+###
+# TC-SMK-006 — expect 200, user.role = Reader, readerId != null
+# @name loginReader1
+POST {{api}}/auth/login
+Content-Type: application/json
+
+{ "username": "{{$dotenv READER1_USERNAME}}", "password": "{{$dotenv READER1_PASSWORD}}" }
