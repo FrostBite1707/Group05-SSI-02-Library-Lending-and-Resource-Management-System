@@ -1,0 +1,171 @@
+@model ProfileViewModel
+@{
+    ViewData["Title"] = "My Profile";
+    var user = Model.User;
+    var reader = Model.Reader;
+    var displayName = !string.IsNullOrWhiteSpace(user?.FullName)
+        ? user.FullName
+        : (!string.IsNullOrWhiteSpace(Model.SessionUser.Username) ? Model.SessionUser.Username : "User");
+    var displayUsername = !string.IsNullOrWhiteSpace(user?.Username) ? user.Username : Model.SessionUser.Username;
+    var displayEmail = !string.IsNullOrWhiteSpace(user?.Email) ? user.Email : Model.SessionUser.Email;
+    var displayRole = !string.IsNullOrWhiteSpace(user?.Role) ? user.Role : Model.SessionUser.Role;
+}
+
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h1 class="h3 mb-1">My Profile</h1>
+        <p class="text-muted mb-0">Account information and linked library membership details.</p>
+    </div>
+    <a class="btn btn-outline-secondary btn-sm" asp-controller="Home" asp-action="Index">Back to Home</a>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(Model.ErrorMessage))
+{
+    <div class="alert alert-danger">@Model.ErrorMessage</div>
+}
+
+<div class="row g-3">
+    <div class="col-12 @(reader is not null ? "col-lg-6" : "col-lg-8")">
+        <div class="card shadow-sm h-100">
+            <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                <span>Account Information</span>
+                @if (user is not null)
+                {
+                    <span class="badge @(user.IsActive ? "bg-success" : "bg-danger")">
+                        @(user.IsActive ? "Active" : "Disabled")
+                    </span>
+                }
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4 text-muted">Full Name</dt>
+                    <dd class="col-sm-8 fw-semibold">@displayName</dd>
+
+                    <dt class="col-sm-4 text-muted">Username</dt>
+                    <dd class="col-sm-8"><code>@displayUsername</code></dd>
+
+                    <dt class="col-sm-4 text-muted">Email</dt>
+                    <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(displayEmail) ? "—" : displayEmail)</dd>
+
+                    <dt class="col-sm-4 text-muted">Role</dt>
+                    <dd class="col-sm-8">
+                        <span class="badge bg-primary">@displayRole</span>
+                    </dd>
+
+                    @if (user is not null)
+                    {
+                        <dt class="col-sm-4 text-muted">Created At</dt>
+                        <dd class="col-sm-8">@user.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</dd>
+
+                        <dt class="col-sm-4 text-muted">Last Login</dt>
+                        <dd class="col-sm-8">
+                            @(user.LastLoginAt.HasValue ? user.LastLoginAt.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm") : "—")
+                        </dd>
+                    }
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    @if (reader is not null)
+    {
+        var tierClass = (reader.EffectiveTier ?? string.Empty).ToLowerInvariant() switch
+        {
+            "premium" => "badge-tier-premium",
+            "student" => "badge-tier-student",
+            _ => "badge-tier-standard"
+        };
+        var statusClass = (reader.Status ?? string.Empty).Equals("Active", StringComparison.OrdinalIgnoreCase)
+            ? "bg-success"
+            : "bg-danger";
+
+        <div class="col-12 col-lg-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header fw-semibold d-flex justify-content-between align-items-center">
+                    <span>Reader Profile</span>
+                    <span class="badge @statusClass">@(reader.Status ?? "Active")</span>
+                </div>
+                <div class="card-body">
+                    <dl class="row mb-3">
+                        <dt class="col-sm-4 text-muted">Reader Code</dt>
+                        <dd class="col-sm-8"><code>@reader.ReaderCode</code></dd>
+
+                        <dt class="col-sm-4 text-muted">Phone</dt>
+                        <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(reader.Phone) ? "—" : reader.Phone)</dd>
+
+                        <dt class="col-sm-4 text-muted">Address</dt>
+                        <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(reader.Address) ? "—" : reader.Address)</dd>
+
+                        <dt class="col-sm-4 text-muted">Membership Tier</dt>
+                        <dd class="col-sm-8">
+                            <span class="badge @tierClass">@(reader.EffectiveTier ?? "Standard")</span>
+                            @if (reader.EffectiveExpiryDate.HasValue)
+                            {
+                                <small class="text-muted ms-2">Expires @reader.EffectiveExpiryDate.Value.ToString("yyyy-MM-dd")</small>
+                            }
+                        </dd>
+
+                        <dt class="col-sm-4 text-muted">Active Loans</dt>
+                        <dd class="col-sm-8">
+                            @reader.ActiveLoanCount@(reader.MaxBorrowLimit.HasValue ? $" / {reader.MaxBorrowLimit}" : "")
+                        </dd>
+
+                        <dt class="col-sm-4 text-muted">Unpaid Penalties</dt>
+                        <dd class="col-sm-8">
+                            @if (reader.UnpaidPenaltyTotal > 0)
+                            {
+                                <span class="text-danger fw-semibold">@reader.UnpaidPenaltyTotal.ToString("N0") VND</span>
+                            }
+                            else
+                            {
+                                <span class="text-success">0 VND</span>
+                            }
+                        </dd>
+
+                        <dt class="col-sm-4 text-muted">Borrow Eligibility</dt>
+                        <dd class="col-sm-8">
+                            @if (reader.CanBorrow)
+                            {
+                                <span class="badge bg-success">Eligible</span>
+                            }
+                            else
+                            {
+                                <span class="badge bg-danger">Blocked</span>
+                                @if (!string.IsNullOrWhiteSpace(reader.BlockReason))
+                                {
+                                    <div class="small text-danger mt-1">@reader.BlockReason</div>
+                                }
+                            }
+                        </dd>
+                    </dl>
+
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="btn btn-primary btn-sm" asp-controller="Readers" asp-action="Details" asp-route-id="@reader.Id">Full Reader Details</a>
+                        <a class="btn btn-outline-primary btn-sm" asp-controller="Loans" asp-action="Index">My Loans</a>
+                        <a class="btn btn-outline-secondary btn-sm" asp-controller="Reservations" asp-action="Index">My Reservations</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+    else
+    {
+        <div class="col-12 col-lg-4">
+            <div class="card shadow-sm h-100">
+                <div class="card-header fw-semibold">Library Membership</div>
+                <div class="card-body">
+                    <p class="text-muted mb-3">
+                        This account is configured as <strong>@displayRole</strong> and does not have a linked Reader profile.
+                    </p>
+                    <div class="d-flex flex-wrap gap-2">
+                        <a class="btn btn-primary btn-sm" asp-controller="Books" asp-action="Index">Browse Catalogue</a>
+                        @if (displayRole is "Administrator" or "Librarian" or "LibraryManager")
+                        {
+                            <a class="btn btn-amber btn-sm" asp-controller="Dashboard" asp-action="Index">KPI Dashboard</a>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    }
+</div>

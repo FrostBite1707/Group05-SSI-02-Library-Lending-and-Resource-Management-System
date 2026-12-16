@@ -300,3 +300,12 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
   - Còn mở: BUG-05 (renew `200` khi có reservation `READY`), BUG-09 (`404` thay vì `400`), BUG-10, BUG-11, BUG-12, BUG-13 (ISBN-10), BUG-14, BUG-15.
   - Case mới: Admin đổi role/status, tự hạ quyền/tự khóa `409` (Pass); register mượn ngay `201` (Pass); XXE `400 XML_VALIDATION_FAILED`, không lộ file, DB không đổi (Pass); CSV export thêm `'` trước `=`/`+`/`-`/`@` (Pass).
 - **Evidence:** `tests/evidence/p2|p3|p4|p5-local/results.json` + `api-test-report.md`; kết quả trước regression trong commit `f51026a`.
+
+---
+
+## `AI-TV3-006` — Kiểm chứng Preview Giao diện Warm Academic Library (`2026-12-16`, `TV3`)
+
+- **Trạng thái hiện tại:** `Passed` (Visual Browser Preview) / `Pending` (Áp dụng vào `LibraryManagement.Web` & Docker Build)
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. Mở trực tiếp 4 file preview HTML (`preview-warm-academic.html`, `preview-books.html`, `preview-loans.html`, `preview-login.html`) trên trình duyệt, kiểm tra chuyển trang qua lại, hiệu ứng nút nổi 3D, `pointerdown` trên menu, trạng thái nút Home khi ấn giữ, độ tương phản badge và error box đỏ.
+  2. Kiểm tra `git branch --show-current` (`feat/tv3-ui-redesign`) và đảm bảo `src/Frontend/LibraryManagement.Web/` chưa bị chỉnh sửa trước khi có xác nhận hoàn thành.

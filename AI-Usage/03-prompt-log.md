@@ -275,3 +275,16 @@ Lưu trữ **complete prompt log** (nguyên văn các prompt đã sử dụng v�
   > co, doi chieu va gop lai, neu on thi commit va tao pr
 - **Ngữ cảnh AI tự đọc:** `D:\SSI\tv04` (bản sao phần TV4 của `feat/complete-ssi02`), `git diff d69abd8..origin/main` (Backend/Frontend/docs), `docs/api-contract.md` (bản mới), `tests/evidence/boundary-rule-revision.md`, `tests/LibraryManagement.Tests/*`, các file xung đột merge.
 - **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV4-006`, `04-output-evaluation.md#AI-TV4-006`, `05-human-verification.md#AI-TV4-006`
+
+---
+
+## `AI-TV3-006`
+- **Ngày & Thành viên:** `2026-12-16` — `TV3`
+- **Phase:** `TV3 UI Redesign Preview` (Thử nghiệm giao diện mới trên nhánh `feat/tv3-ui-redesign`)
+- **Công cụ:** Antigravity Coding Agent
+- **Complete Prompt:**
+  > Chuyển sang nhánh Frontend (`feat/tv3-ui-redesign`), giữ nguyên mã nguồn `src/Frontend/LibraryManagement.Web/` (chưa áp dụng vào ứng dụng thật cho đến khi tôi xác nhận hoàn thành) và tạo bộ 4 trang preview HTML liên kết qua lại (`Dashboard`, `Books`, `Loans`, `Login`) theo phong cách **Warm Academic Library** với các yêu cầu sau:
+  > 1. **Bảng màu & Hình ảnh:** Nền kem giấy `#FAF7F2`, card trắng `#FFFFFF` (viền `#E7E0D3`), header xanh rêu `#1F4E46` có viền nhấn vàng đồng `#B45309`; đồng bộ cùng một màu cho các KPI box có chức năng tương tự, đa dạng màu sắc hài hòa trong từng box nhưng không để chữ trùng màu nền; thêm hình minh họa SVG thư viện ở Hero banner và trang Login (không chèn ảnh vào bảng dữ liệu); toàn bộ box/input lỗi hiển thị nền đỏ `#FEF2F2` và viền đỏ `#DC2626`.
+  > 2. **Typography & Spacing:** Dùng cặp font `Newsreader` + `Inter`, tăng cỡ chữ tổng thể (`17px`), tăng margin/padding cho chữ, card, ô bảng, textbox và trạng thái `on focus`; tăng kích thước và độ tương phản cho các badge `Status` và bỏ khung trắng bao quanh phần tên + role.
+  > 3. **Nút nổi 3D & Header:** Tạo hiệu ứng nút nổi 3D (có trạng thái hover nhấc nhẹ, ấn lún xuống, và không đổi màu sau khi bấm) cho các nút thao tác, nút `View details`/`Details`, và nút role/profile màu vàng góc phải; nút menu đang chọn nổi màu vàng kem `#FEF3C7` còn các nút menu khác nổi màu xanh `#296258`, chiều cao nút trên header gọn hơn nhưng vẫn giữ nguyên tỉ lệ header; nút Home (`SSI-02 Library`) gồm icon + chữ nổi 3D, đổi màu tạm thời khi ấn giữ rồi trả lại màu cũ khi nhả; sử dụng `pointerdown` (kèm hoàn tác khi `pointerleave`/`pointercancel`) để nút menu đổi màu ngay khi vừa ấn xuống trước khi nhả chuột.
+- **Tham chiếu kết quả:** `01-ai-tool-register.md#AI-TV3-006`, `04-output-evaluation.md#AI-TV3-006`, `05-human-verification.md#AI-TV3-006`
