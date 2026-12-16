@@ -300,3 +300,14 @@ Lưu bằng chứng kiểm chứng thực tế do các thành viên (**TV1**, **
   - Còn mở: BUG-05 (renew `200` khi có reservation `READY`), BUG-09 (`404` thay vì `400`), BUG-10, BUG-11, BUG-12, BUG-13 (ISBN-10), BUG-14, BUG-15.
   - Case mới: Admin đổi role/status, tự hạ quyền/tự khóa `409` (Pass); register mượn ngay `201` (Pass); XXE `400 XML_VALIDATION_FAILED`, không lộ file, DB không đổi (Pass); CSV export thêm `'` trước `=`/`+`/`-`/`@` (Pass).
 - **Evidence:** `tests/evidence/p2|p3|p4|p5-local/results.json` + `api-test-report.md`; kết quả trước regression trong commit `f51026a`.
+
+---
+
+## `AI-TV3-006` — Kiểm chứng Giao diện Warm Academic Library & `LibraryManagement.Web` (`2026-12-16`, `TV3`)
+
+- **Trạng thái hiện tại:** `Passed` *(Visual Browser Preview, `dotnet format --verify-no-changes` & `dotnet build -c Release` trên `feat/tv3-ui-redesign` / PR #12)*
+- **Lệnh / Thao tác đã chạy & Kết quả quan sát thực tế:**
+  1. **Visual Browser Preview:** Mở trực tiếp 4 file preview HTML (`preview-warm-academic.html`, `preview-books.html`, `preview-loans.html`, `preview-login.html`) trên trình duyệt, kiểm tra chuyển trang qua lại, hiệu ứng nút nổi 3D, `pointerdown` trên menu, trạng thái nút Home khi ấn giữ, độ tương phản badge và error box đỏ.
+  2. **Áp dụng vào `LibraryManagement.Web` & sửa review PR #12 (`feat/tv3-ui-redesign`):** Cập nhật theme vào `wwwroot/css/site.css`, `_Layout.cshtml`, `Home/Index.cshtml`, `Account/Login.cshtml`, `Dashboard/Index.cshtml`, `Readers/Index.cshtml` và bổ sung `Account/Profile.cshtml`; chuẩn hóa `displayRole` qua `AuthService.NormalizeRole(...)` trong `Profile.cshtml` và truy vấn `.navbar-warm .nav-link.active, .navbar-warm .navbar-brand.active` trong handler `pointerdown` của `_Layout.cshtml`.
+  3. **Kiểm tra format (`docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet format src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj --verify-no-changes`):** Exited `0` (sạch, không có lỗi format).
+  4. **Kiểm tra Release build (`docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 dotnet build src/Frontend/LibraryManagement.Web/LibraryManagement.Web.csproj -c Release`):** Exited `0` — `Build succeeded. 0 Warning(s), 0 Error(s)`, xuất `LibraryManagement.Web -> /src/src/Frontend/LibraryManagement.Web/bin/Release/net10.0/LibraryManagement.Web.dll`.

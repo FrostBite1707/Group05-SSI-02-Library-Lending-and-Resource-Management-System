@@ -261,3 +261,16 @@ Ghi nhận quá trình các thành viên (**TV1**, **TV2**, **TV3**) đánh giá
 - **Điểm cần TV4 soát:** Cách gộp `test-plan.md` (giữ v1.3, PR #8 qua §10 + git); trạng thái phase trong plan (P2/P4 để `IN PROGRESS` vì BUG-05, BUG-15 chạm tiêu chí nghiệm thu); `TC-SEC-019` có thao tác tự hạ quyền Admin (runner tự khôi phục qua SQL nếu guard hỏng — chỉ chạy trên DB QA); OQ-07.
 - **Hành động chỉnh sửa hoặc từ chối:** `Pending`.
 - **Kết luận đánh giá:** `Pending`
+
+---
+
+## `AI-TV3-006` — Đánh giá Preview Giao diện Warm Academic Library (`2026-12-16`, `TV3`)
+
+- **Điểm đạt yêu cầu:**
+  - Bộ 4 trang preview liên kết trơn tru (`Dashboard`, `Books`, `Loans`, `Login`), giữ được bản sắc thư viện học thuật, dễ đọc trên nền kem và không ảnh hưởng tới code `.NET 10` đang chạy ổn định.
+  - Xử lý tốt hiệu ứng nút nổi 3D không bị Bootstrap override màu sau khi click, đồng thời bắt `pointerdown` kèm hoàn tác `pointerleave`/`pointercancel` cho cảm giác phản hồi tức thì.
+- **Điểm sai / thiếu / chưa ưng ý phát hiện bởi con người:**
+  1. Ban đầu AI tô 4 KPI box bằng 4 màu khác nhau (xanh, đỏ, trắng, vàng) gây rối mắt và dễ nhầm với hộp báo lỗi; cũng có lúc đặt chữ xanh trên nền xanh làm giảm độ tương phản.
+  2. Badge `Status` và nút role ban đầu nhỏ, chật, có khung thừa bao quanh tên + role; nút trên header cao làm header mất cân đối khi lên 3D.
+- **Hành động chỉnh sửa hoặc từ chối:** Yêu cầu AI đồng bộ 4 KPI box cùng tông, tách màu chữ khỏi màu nền box, làm to & đậm badge, bỏ khung thừa ở name tag, hạ chiều cao nút header và bổ sung nút Home icon+chữ đổi màu tạm khi ấn.
+- **Kết luận đánh giá:** `Modified` — Đã tinh chỉnh đạt yêu cầu trên bản preview, chờ TV3 xác nhận hoàn thành để áp dụng vào `LibraryManagement.Web`.

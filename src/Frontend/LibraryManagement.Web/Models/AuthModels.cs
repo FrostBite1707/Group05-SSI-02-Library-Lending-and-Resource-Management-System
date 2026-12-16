@@ -64,3 +64,14 @@ public class CurrentUserInfo
     public string Role { get; init; } = string.Empty;
     public int? ReaderId { get; init; }
 }
+
+/// <summary>
+/// View model for the authenticated user's profile page.
+/// </summary>
+public class ProfileViewModel
+{
+    public UserDto? User { get; set; }
+    public ReaderDto? Reader { get; set; }
+    public CurrentUserInfo SessionUser { get; set; } = new();
+    public string? ErrorMessage { get; set; }
+}
