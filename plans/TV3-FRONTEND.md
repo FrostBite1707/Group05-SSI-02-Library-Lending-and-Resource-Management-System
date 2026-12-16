@@ -3,7 +3,7 @@
 - **Owner:** TV3 (Frontend Lead)
 - **Objective:** Xây dựng Web Frontend (>= 5 business screens), giao diện đăng nhập & điều hướng theo vai trò (4 roles), client-side validation, tích hợp đầy đủ REST APIs của TV1 & TV2, màn hình XML Import/Export, Dashboard (KPIs, grouped table, 2 chart types, filters, drill-down, export) và deploy Frontend gọi được Deployed Backend.
 - **Dependencies:** `docs/api-contract.md`; Backend Auth/CRUD của TV1; XML & Reporting APIs + Deployed Backend URL từ TV2.
-- **Current status:** `DONE` *(Phases 1–7 `DONE`: đã đồng bộ lên `.NET 10` (`net10.0`), triển khai public trên Azure `https://ssi02-group05.eastasia.cloudapp.azure.com` & pass `29/29` Playwright E2E Desktop `1440x900` + Mobile `390x844`)*
+- **Current status:** `DONE` *(Phases 1–7 `DONE`: đã đồng bộ lên `.NET 10` (`net10.0`), triển khai public trên Azure `https://ssi02-group05.eastasia.cloudapp.azure.com`, pass `29/29` Playwright E2E Desktop `1440x900` + Mobile `390x844`, và hoàn thiện giao diện **EmberVault — Warm Academic Library** + trang `/Account/Profile`)*
 - **Danh sách Phase:**
   - Phase 1: Frontend Setup
   - Phase 2: Authentication & Role-based UI

@@ -4,6 +4,20 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
+## [2026-12-16] — TV3 / Group 05 (EmberVault UI Redesign, Profile Page, Report & Slides)
+
+- **Member / Scope:** `TV3` (Frontend Lead) & Group 05 Documentation
+- **Plan & Phase:** `plans/TV3-FRONTEND.md` — Phases 1–7 `DONE` + UI Redesign & Branding (`EmberVault`)
+- **Changes:**
+  - Áp dụng giao diện **Warm Academic Library** (`#FAF7F2`, `#1F4E46`, `#B45309`, font `Newsreader` + `Inter`) trên `src/Frontend/LibraryManagement.Web/wwwroot/css/site.css`, hệ thống nút 3D, căn chỉnh baseline nút cạnh input/select, đồng bộ kích thước badge `Status`/`Membership` (`min-width: 122px`), và cân chỉnh hàng nút trên trang chủ (`Views/Home/Index.cshtml`).
+  - Bổ sung trang **My Profile** (`/Account/Profile`: `AccountController.Profile`, `ProfileViewModel`, `Views/Account/Profile.cshtml`) lấy dữ liệu thật từ `GET /api/auth/me` và `GET /api/readers/me`, liên kết trực tiếp từ nút role màu vàng trên header (`_Layout.cshtml`).
+  - Định danh thương hiệu **EmberVault** trên Web UI (`_Layout.cshtml`, `Home/Index.cshtml`, `Account/Login.cshtml`), cập nhật ảnh chụp thực tế mới vào `docs/report/SSI02-Group05-Final-Report.docx` (`v1.1`), tạo bộ slide `docs/report/EmberVault-SSI02-Group05-Presentation.pptx` (`11 slides`), và cập nhật `AI-Usage/` (`AI-TV3-006`).
+- **Verification:**
+  - `docker build -f docker/frontend.Dockerfile -t ssi02-frontend .` (`dotnet publish -c Release` sạch lỗi); kiểm tra `http://localhost:3000` (`/` → `200`, `/Account/Profile` → `302` redirect login khi chưa đăng nhập) và chụp 9 màn hình thực tế bằng Chrome DevTools (`1440x900` & `390x844`).
+  - Kiểm tra toàn vẹn ZIP/XML trên `docs/report/SSI02-Group05-Final-Report.docx` và `docs/report/EmberVault-SSI02-Group05-Presentation.pptx` hợp lệ.
+
+---
+
 ## [2026-12-15] — TV4 (Regression sau PR #8 & hợp nhất tài liệu)
 
 - **Member:** `TV4` (QA, AI Docs & Report Lead)

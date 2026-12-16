@@ -1,6 +1,6 @@
-# Group 05 — SSI-02: Library Lending and Resource Management System
+# EmberVault — Group 05 — SSI-02: Library Lending and Resource Management System
 
-Dự án capstone của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: Library Lending and Resource Management System**. Hệ thống được thiết kế theo định hướng **đơn giản, rõ ràng, thực dụng (no overengineering)**, tập trung vào nghiệp vụ quản lý thư viện, tích hợp hệ thống (REST/JSON, XML/XSD), tổng hợp dữ liệu báo cáo (Data Aggregation & Reporting) và triển khai thực tế 2 tầng (Backend + Database và Web Frontend).
+Dự án capstone **EmberVault** của **Nhóm 05** (4 thành viên) cho chủ đề **SSI-02: Library Lending and Resource Management System**. Hệ thống được thiết kế theo định hướng **đơn giản, rõ ràng, thực dụng (no overengineering)**, tập trung vào nghiệp vụ quản lý thư viện, tích hợp hệ thống (REST/JSON, XML/XSD), tổng hợp dữ liệu báo cáo (Data Aggregation & Reporting) và triển khai thực tế 2 tầng (Backend + Database và Web Frontend với giao diện **Warm Academic Library**).
 
 ---
 
@@ -140,6 +140,8 @@ Khi khởi chạy với `SEED_DEMO_DATA=true` (mặc định trong `docker-compo
 | **LibraryManager** | `manager` | `manager@library.local` | `Manager@1234` | Dashboard KPIs, Báo cáo, Drill-down, Export (CSV/JSON/XML), Miễn phạt (`Waive`) |
 | **Reader** | `reader` *(cùng `reader2`–`reader4`)* | `reader@library.local` | `Reader@1234` | Tra cứu danh mục, đặt trước sách, xem/gia hạn phiếu mượn & tiền phạt của chính mình |
 
+> **Lưu ý môi trường Azure Live:** Tài khoản `admin` mặc định đã được vô hiệu hóa (`401 ACCOUNT_DISABLED`) trên môi trường live và thay thế bằng tài khoản quản trị riêng `group05admin` (`group05admin@library.local`). Các tài khoản `librarian`, `manager`, `reader` vẫn hoạt động bình thường.
+>
 > **URL truy cập local (Docker Compose mặc định):**
 > - Web Frontend (ASP.NET Core MVC): `http://localhost:3000`
 > - Backend API & Swagger UI: `http://localhost:8080/swagger` (`/health`, `/api/health`)
@@ -201,8 +203,9 @@ docker run --rm -v "$PWD":/src -w /src mcr.microsoft.com/dotnet/sdk:10.0 \
 - [Môi trường, Docker & Deployment](docs/deployment.md)
 
 ### Báo cáo cuối kỳ, Slides & Kịch bản Demo (`docs/report/`)
-- Final Report (DOCX): `docs/report/SSI02-Group05-Final-Report.docx`
-- Presentation Slides (PPTX): `docs/report/SSI02-Group05-Presentation.pptx`
+- Final Report (DOCX — `EmberVault`, kèm ảnh thực tế giao diện mới): `docs/report/SSI02-Group05-Final-Report.docx`
+- Presentation Slides (PPTX — `EmberVault`, theme Warm Academic Library, 11 slides): `docs/report/EmberVault-SSI02-Group05-Presentation.pptx`
+- Presentation Slides (bản gốc): `docs/report/SSI02-Group05-Presentation.pptx`
 - Demo Script (sẵn sàng ghi hình video 7–10 phút): `docs/report/demo-script.md`
 
 ### Lộ trình & Kế hoạch từng thành viên (`plans/`)
