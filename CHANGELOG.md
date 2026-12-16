@@ -4,6 +4,28 @@ Mọi thay đổi quan trọng của dự án được ghi nhận theo ngày, th
 
 ---
 
+## [2026-12-16] — Security Hardening, Live Azure Admin Rotation & Azure CD Secrets Support (`feat/complete-ssi02`)
+
+- **Scope:** Production Security Hardening (`src/Backend/`, `tests/`, `.env.example`), Live Azure Admin Rotation & Port Check, Azure CD Workflow & Deployment Docs (`.github/workflows/cd-azure.yml`, `docs/deployment.md`)
+- **Changes:**
+  - **`DbSeeder` Security Hardening (`src/Backend/LibraryManagement/Data/DbSeeder.cs`):**
+    - Loại bỏ việc seed mặc định tài khoản `admin` trước bước kiểm tra `SEED_DEMO_DATA`; biến `SEED_DEMO_DATA` / `Seed:DemoData` (case-insensitive) kiểm soát toàn bộ việc seed demo accounts (`admin`, `librarian`, `manager`, `reader*`), demo readers, demo catalog và dữ liệu mượn/trả mẫu.
+    - Khi `SEED_DEMO_DATA=false`, hệ thống vẫn khởi tạo dữ liệu tham chiếu (`4` Roles, `3` MembershipTypes, và tùy chọn catalog CSV khi có user `CreatedBy`) với `0` demo users mặc định.
+    - Bổ sung `SeedBootstrapAdminUserAsync`: khi `BOOTSTRAP_ADMIN_USERNAME`, `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (hoặc `BootstrapAdmin:*`) đều có giá trị và chưa tồn tại username/email trùng, khởi tạo tài khoản `ADMINISTRATOR` active bằng `IPasswordHasher<User>` (`PasswordHasher<User>`), không hardcode mật khẩu trong source code.
+  - **xUnit Tests (`tests/LibraryManagement.Tests/DbSeederTests.cs`):** Bổ sung `6` test cases kiểm tra `SEED_DEMO_DATA=false` (`0` demo users), `BOOTSTRAP_ADMIN_*` idempotency + `PasswordHasher` verification, `SEED_DEMO_DATA=true`, và `WebApplicationFactory` `/api/auth/login` + `/api/auth/me`.
+  - **Azure CD Workflow & Env Template (`.github/workflows/cd-azure.yml`, `.env.example`):**
+    - Cập nhật `.github/workflows/cd-azure.yml` hỗ trợ đầy đủ 5 GitHub Secrets (`AZURE_SSH_HOST`, `AZURE_SSH_USER`, `AZURE_SSH_PORT` mặc định `22`, `AZURE_APP_DIR` mặc định `~/app`, `AZURE_SSH_KEY`), SSH `-p "$SSH_PORT"`, `StrictHostKeyChecking=accept-new`, `BatchMode=yes`, giả định SSH user thuộc nhóm `docker` (không `sudo`), pull `main`, `docker compose up -d --build --wait`, và health check `/health`, `/swagger/index.html`, `/`.
+    - Cập nhật `.env.example`: đặt mặc định an toàn `SEED_DEMO_DATA=false` và thêm placeholder rỗng cho `BOOTSTRAP_ADMIN_USERNAME=`, `BOOTSTRAP_ADMIN_EMAIL=`, `BOOTSTRAP_ADMIN_PASSWORD=` (tuyệt đối không lưu mật khẩu thật).
+  - **Deployment Docs (`docs/deployment.md`):** Hướng dẫn chi tiết cấu hình 5 GitHub Secrets, thêm SSH deploy user vào nhóm `docker`, tạo dedicated CI SSH key, hardening Production (`SEED_DEMO_DATA=false`, `BOOTSTRAP_ADMIN_*`, NSG chỉ mở public `80`/`443` và chặn `1433`/`3000`/`8080`/`8081`), và ghi rõ CD GitHub Actions cần repository owner thêm secrets & chạy kiểm chứng thực tế.
+- **Verification (Observed `2026-12-16`):**
+  - **Live Azure Admin Rotation (`https://ssi02-group05.eastasia.cloudapp.azure.com`):** Tạo mới `group05admin` (`userId=9`, `group05admin@library.local`, `ADMINISTRATOR`, `POST /api/users` -> `201`), xác nhận `POST /api/auth/login` -> `200 OK` và `GET /api/auth/me` -> `200 OK`; vô hiệu hóa tài khoản `admin` mặc định (`PUT /api/users/1/status` `{"isActive":false}` -> `200 OK`); xác nhận đăng nhập `admin` mặc định bị chặn (`401 ACCOUNT_DISABLED`) trong khi `group05admin` vẫn đăng nhập `200 OK`.
+  - **Azure Public Port Check (`ssi02-group05.eastasia.cloudapp.azure.com`):** `80` & `443` `OPEN`; `1433`, `1434`, `3000`, `8080`, `8081` `CLOSED/FILTERED` (`TimeoutError: timed out`).
+  - **Backend Format, Release Build & xUnit (`mcr.microsoft.com/dotnet/sdk:10.0`):** `dotnet format --verify-no-changes` (LibraryManagement & LibraryManagement.Tests) PASS; `dotnet build -c Release` `0 Error(s)`; `dotnet test -c Release` **51/51 PASSED** (`0` failed, `0` skipped).
+  - **YAML & Compose Config:** `yaml.safe_load` trên `.github/workflows/cd-azure.yml` PASS; `docker compose --env-file .env.example config --quiet` PASS.
+  - **Pending Owner Action:** GitHub Actions CD workflow run chưa chạy live (chờ repository owner thêm 5 GitHub Secrets và kích hoạt run thật).
+
+---
+
 ## [2026-12-15] — Azure Live Deployment Verification & CD Wiring (`feat/complete-ssi02`)
 
 - **Members / Scope:** `TV2` (Phases 8–9), `TV3` (Phase 7), `TV4` (Phase 5 Live Deployed E2E)
