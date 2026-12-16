@@ -27,20 +27,59 @@ public static partial class DbSeeder
 
         await SeedRolesAsync(db);
         await SeedMembershipTypesAsync(db);
-        await SeedAdminUserAsync(db, passwordHasher);
-        await SeedBooksFromCsvAsync(db, scope.ServiceProvider, logger);
+        await SeedBootstrapAdminUserAsync(db, passwordHasher, configuration, logger);
 
-        var configuredDemoData = configuration?.GetValue<bool?>("Seed:DemoData");
-        var seedDemoData = configuredDemoData ?? (environment?.IsDevelopment() ?? false);
+        var seedDemoData = ResolveSeedDemoData(configuration, environment);
+        if (seedDemoData)
+        {
+            await SeedDemoUsersAndReadersAsync(db, passwordHasher);
+        }
+
+        await SeedBooksFromCsvAsync(db, scope.ServiceProvider, configuration, logger);
+
         if (!seedDemoData)
         {
             logger.LogInformation("Seed:DemoData is disabled; skipping demo users and sample circulation data.");
             return;
         }
 
-        await SeedDemoUsersAndReadersAsync(db, passwordHasher);
         await SeedDemoCatalogAsync(db);
         await SeedDemoCirculationDataAsync(db);
+    }
+
+    private static bool ResolveSeedDemoData(IConfiguration? configuration, IHostEnvironment? environment)
+    {
+        var configured = ResolveBoolSetting(configuration, "Seed:DemoData", "SEED_DEMO_DATA");
+        return configured ?? (environment?.IsDevelopment() ?? false);
+    }
+
+    private static bool? ResolveBoolSetting(IConfiguration? configuration, string configKey, string envKey)
+    {
+        var raw = ResolveSetting(configuration, configKey, envKey);
+        if (!string.IsNullOrWhiteSpace(raw) && bool.TryParse(raw.Trim(), out var parsed))
+        {
+            return parsed;
+        }
+
+        return null;
+    }
+
+    private static string? ResolveSetting(IConfiguration? configuration, string configKey, string envKey)
+    {
+        var value = configuration?[configKey];
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            return value;
+        }
+
+        value = configuration?[envKey];
+        if (!string.IsNullOrWhiteSpace(value))
+        {
+            return value;
+        }
+
+        value = Environment.GetEnvironmentVariable(envKey);
+        return string.IsNullOrWhiteSpace(value) ? null : value;
     }
 
     private static async Task SeedRolesAsync(LibraryDbContext db)
@@ -119,9 +158,37 @@ public static partial class DbSeeder
         await db.SaveChangesAsync();
     }
 
-    private static async Task SeedAdminUserAsync(LibraryDbContext db, IPasswordHasher<User> passwordHasher)
+    private static async Task SeedBootstrapAdminUserAsync(
+        LibraryDbContext db,
+        IPasswordHasher<User> passwordHasher,
+        IConfiguration? configuration,
+        ILogger logger)
     {
-        if (await db.Users.AnyAsync())
+        var username = ResolveSetting(configuration, "BootstrapAdmin:Username", "BOOTSTRAP_ADMIN_USERNAME")?.Trim();
+        var email = ResolveSetting(configuration, "BootstrapAdmin:Email", "BOOTSTRAP_ADMIN_EMAIL")?.Trim();
+        var password = ResolveSetting(configuration, "BootstrapAdmin:Password", "BOOTSTRAP_ADMIN_PASSWORD");
+
+        if (string.IsNullOrWhiteSpace(username) ||
+            string.IsNullOrWhiteSpace(email) ||
+            string.IsNullOrWhiteSpace(password))
+        {
+            if (!string.IsNullOrWhiteSpace(username) ||
+                !string.IsNullOrWhiteSpace(email) ||
+                !string.IsNullOrWhiteSpace(password))
+            {
+                logger.LogWarning(
+                    "Partial bootstrap admin configuration detected; BOOTSTRAP_ADMIN_USERNAME, BOOTSTRAP_ADMIN_EMAIL, and BOOTSTRAP_ADMIN_PASSWORD must all be non-empty.");
+            }
+
+            return;
+        }
+
+        var normalizedUsername = username.ToLowerInvariant();
+        var normalizedEmail = email.ToLowerInvariant();
+        var exists = await db.Users.AnyAsync(u =>
+            u.Username.ToLower() == normalizedUsername ||
+            u.Email.ToLower() == normalizedEmail);
+        if (exists)
         {
             return;
         }
@@ -135,23 +202,35 @@ public static partial class DbSeeder
         var admin = new User
         {
             RoleId = adminRole.RoleId,
-            Username = "admin",
+            Username = username,
             FullName = "System Administrator",
-            Email = "admin@library.local",
+            Email = email,
             IsActive = true,
             CreatedAt = DateTime.UtcNow
         };
-        admin.PasswordHash = passwordHasher.HashPassword(admin, "Admin@1234");
+        admin.PasswordHash = passwordHasher.HashPassword(admin, password);
 
         db.Users.Add(admin);
         await db.SaveChangesAsync();
+        logger.LogInformation("Bootstrapped administrator account '{Username}'.", username);
     }
 
     /// <summary>
     /// Seeds books and related publishers, categories, and authors from <see cref="CsvFileName"/> when the books table is empty.
     /// </summary>
-    private static async Task SeedBooksFromCsvAsync(LibraryDbContext db, IServiceProvider serviceProvider, ILogger logger)
+    private static async Task SeedBooksFromCsvAsync(
+        LibraryDbContext db,
+        IServiceProvider serviceProvider,
+        IConfiguration? configuration,
+        ILogger logger)
     {
+        var seedCatalogCsv = ResolveBoolSetting(configuration, "Seed:CatalogCsv", "SEED_CATALOG_CSV") ?? true;
+        if (!seedCatalogCsv)
+        {
+            logger.LogInformation("Seed:CatalogCsv is disabled; skipping CSV book seeding.");
+            return;
+        }
+
         if (await db.Books.AnyAsync())
         {
             return;
@@ -166,6 +245,8 @@ public static partial class DbSeeder
 
         var createdByUserId = await db.Users
             .OrderByDescending(u => u.Username == "admin")
+            .ThenByDescending(u => u.Role.RoleName == nameof(RoleName.ADMINISTRATOR))
+            .ThenBy(u => u.UserId)
             .Select(u => (long?)u.UserId)
             .FirstOrDefaultAsync();
 
